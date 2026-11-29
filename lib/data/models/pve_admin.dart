@@ -37,19 +37,6 @@ class TaskLogLine {
   final String text;
 }
 
-/// A resource pool (`/pools`).
-class PvePool {
-  const PvePool({required this.id, this.comment = ''});
-
-  factory PvePool.fromJson(Map<String, dynamic> json) => PvePool(
-    id: json['poolid']?.toString() ?? '',
-    comment: json['comment']?.toString() ?? '',
-  );
-
-  final String id;
-  final String comment;
-}
-
 /// Backup modes accepted by vzdump.
 enum BackupMode { snapshot, suspend, stop }
 

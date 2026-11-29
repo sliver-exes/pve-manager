@@ -19,6 +19,9 @@ extension GuestActionLocalizations on GuestAction {
       GuestAction.shutdown => l10n.shutdown,
       GuestAction.reboot => l10n.reboot,
       GuestAction.stop => l10n.stop,
+      GuestAction.suspend => l10n.guestSuspend,
+      GuestAction.resume => l10n.guestResume,
+      GuestAction.reset => l10n.guestReset,
     };
   }
 }

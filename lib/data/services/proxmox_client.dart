@@ -943,6 +943,12 @@ class ProxmoxClient {
       throw const ProxmoxApiException(ProxmoxErrorCode.guestActionOnly);
     }
 
+    if (!action.isAvailableFor(guest.type)) {
+      throw const ProxmoxApiException(
+        ProxmoxErrorCode.unsupportedResourceType,
+      );
+    }
+
     final path = switch (guest.type) {
       'qemu' => '/nodes/${guest.node}/qemu/${guest.vmid}/status/${action.api}',
       'lxc' => '/nodes/${guest.node}/lxc/${guest.vmid}/status/${action.api}',
@@ -1254,20 +1260,6 @@ class ProxmoxClient {
     }
     await updateGuestConfig(guest, slot, 'none,media=cdrom');
   }
-
-  Future<List<PvePool>> getPools() async {
-    final response = await _request('GET', '/pools');
-    final data = response['data'];
-    if (data is! List) {
-      return const <PvePool>[];
-    }
-    return data
-        .whereType<Map<String, dynamic>>()
-        .map(PvePool.fromJson)
-        .where((p) => p.id.isNotEmpty)
-        .toList();
-  }
-
 
   String _guestApiPath(PveResource guest) {
     return switch (guest.type) {

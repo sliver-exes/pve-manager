@@ -17,6 +17,7 @@ import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/core/widgets/performance_history_card.dart';
+import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 import 'package:pve_manager/view/guest/guest_config_screen.dart';
 import 'package:pve_manager/view/guest/guest_console_card.dart';
 import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
@@ -305,7 +306,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: GuestAction.values.map((action) {
+          children: GuestAction.values
+              .where((action) => action.isAvailableFor(widget.guest.type))
+              .map((action) {
             return ListTile(
               leading: Icon(action.icon),
               title: Text(action.localizedLabel(context.l10n)),
@@ -316,8 +319,42 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       ),
     );
 
-    if (action != null && mounted) {
-      await _runAction(action);
+    if (action == null || !mounted) {
+      return;
+    }
+    if (action.needsConfirm) {
+      final ok = await confirmGuestAction(
+        context,
+        actionLabel: action.localizedLabel(context.l10n),
+        guestName: widget.guest.name,
+      );
+      if (!ok || !mounted) {
+        return;
+      }
+    }
+    await _runAction(action);
+  }
+
+  Future<void> _onMoreSelected(String value) async {
+    final guest = widget.guest;
+    switch (value) {
+      case 'backup':
+        await startBackupFlow(context, widget.client, guest);
+      case 'restore':
+        final restored = await startRestoreFlow(context, widget.client, guest);
+        if (restored && mounted) {
+          await _refreshData();
+        }
+      case 'delete':
+        final deleted = await startDeleteFlow(context, widget.client, guest);
+        if (!deleted || !mounted) {
+          return;
+        }
+        if (widget.embedded) {
+          widget.onActionCompleted?.call();
+        } else {
+          Navigator.of(context).pop(true);
+        }
     }
   }
 
@@ -422,6 +459,19 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
             tooltip: l10n.powerActions,
             onPressed: _isActionRunning ? null : _showPowerActions,
             icon: const Icon(Icons.power_settings_new_rounded),
+          ),
+          PopupMenuButton<String>(
+            key: const Key('guestMoreMenu'),
+            tooltip: l10n.moreActions,
+            onSelected: _onMoreSelected,
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'backup', child: Text(l10n.backupNow)),
+              PopupMenuItem(
+                value: 'restore',
+                child: Text(l10n.restoreBackup),
+              ),
+              PopupMenuItem(value: 'delete', child: Text(l10n.deleteGuest)),
+            ],
           ),
         ],
       ),

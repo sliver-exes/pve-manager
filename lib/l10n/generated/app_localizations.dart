@@ -2241,6 +2241,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lines kept for scrolling back. Less uses less memory. Applies to the next terminal you open.'**
   String get terminalScrollbackSubtitle;
+
+  /// No description provided for @backupNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup now'**
+  String get backupNow;
+
+  /// No description provided for @backupStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup storage'**
+  String get backupStorage;
+
+  /// No description provided for @backupMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get backupMode;
+
+  /// No description provided for @backupModeSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshot'**
+  String get backupModeSnapshot;
+
+  /// No description provided for @backupModeSuspend.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend'**
+  String get backupModeSuspend;
+
+  /// No description provided for @backupModeStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get backupModeStop;
+
+  /// No description provided for @backupCompression.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression'**
+  String get backupCompression;
+
+  /// No description provided for @backupCompressNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get backupCompressNone;
+
+  /// No description provided for @backupStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start backup'**
+  String get backupStart;
+
+  /// No description provided for @backupNoStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'No storage on this node accepts backups.'**
+  String get backupNoStorage;
+
+  /// No description provided for @restoreBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get restoreBackup;
+
+  /// No description provided for @restoreSelectBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get restoreSelectBackup;
+
+  /// No description provided for @restoreNoBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'No backups of this guest on this storage.'**
+  String get restoreNoBackups;
+
+  /// No description provided for @restoreWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring overwrites guest {vmid} with the backup. Current data is lost.'**
+  String restoreWarning(Object vmid);
+
+  /// No description provided for @restoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get restoreAction;
+
+  /// No description provided for @typeVmidToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Type {vmid} to confirm'**
+  String typeVmidToConfirm(Object vmid);
+
+  /// No description provided for @guestSuspend.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend'**
+  String get guestSuspend;
+
+  /// No description provided for @guestResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get guestResume;
+
+  /// No description provided for @guestReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get guestReset;
+
+  /// No description provided for @guestActionConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{action} {name}?'**
+  String guestActionConfirmTitle(Object action, Object name);
+
+  /// No description provided for @guestActionConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The guest is affected immediately and unsaved data may be lost.'**
+  String get guestActionConfirmBody;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get moreActions;
+
+  /// No description provided for @deleteGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete guest'**
+  String get deleteGuest;
+
+  /// No description provided for @deleteGuestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String deleteGuestTitle(Object name);
+
+  /// No description provided for @deleteGuestWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The guest and all its disks are removed permanently. This cannot be undone.'**
+  String get deleteGuestWarning;
+
+  /// No description provided for @taskLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Task log'**
+  String get taskLog;
+
+  /// No description provided for @taskStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop task'**
+  String get taskStop;
+
+  /// No description provided for @taskStopConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop this task?'**
+  String get taskStopConfirm;
+
+  /// No description provided for @taskStopRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop requested'**
+  String get taskStopRequested;
+
+  /// No description provided for @taskLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The log is empty.'**
+  String get taskLogEmpty;
+
+  /// No description provided for @search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get search;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filterAll;
+
+  /// No description provided for @filterPool.
+  ///
+  /// In en, this message translates to:
+  /// **'Pool: {pool}'**
+  String filterPool(Object pool);
+
+  /// No description provided for @noMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches the filter.'**
+  String get noMatches;
+
+  /// No description provided for @snapshotEditDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit description'**
+  String get snapshotEditDescription;
+
+  /// No description provided for @snapshotDescriptionSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Description saved'**
+  String get snapshotDescriptionSaved;
+
+  /// No description provided for @diskActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk actions'**
+  String get diskActions;
+
+  /// No description provided for @diskResize.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize disk'**
+  String get diskResize;
+
+  /// No description provided for @diskResizeSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size, for example +10G or 32G'**
+  String get diskResizeSize;
+
+  /// No description provided for @diskResizeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a size such as +10G.'**
+  String get diskResizeInvalid;
+
+  /// No description provided for @diskMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move disk'**
+  String get diskMove;
+
+  /// No description provided for @diskMoveTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target storage'**
+  String get diskMoveTarget;
+
+  /// No description provided for @diskMoveDeleteSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the source after moving'**
+  String get diskMoveDeleteSource;
+
+  /// No description provided for @diskMoveNoStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'No storage available for this disk.'**
+  String get diskMoveNoStorage;
+
+  /// No description provided for @isoMount.
+  ///
+  /// In en, this message translates to:
+  /// **'Mount ISO'**
+  String get isoMount;
+
+  /// No description provided for @isoEject.
+  ///
+  /// In en, this message translates to:
+  /// **'Eject ISO'**
+  String get isoEject;
+
+  /// No description provided for @isoSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'ISO image'**
+  String get isoSelect;
+
+  /// No description provided for @isoNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No ISO images found.'**
+  String get isoNone;
+
+  /// No description provided for @isoEjectConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Eject the medium from {slot}?'**
+  String isoEjectConfirm(Object slot);
 }
 
 class _AppLocalizationsDelegate

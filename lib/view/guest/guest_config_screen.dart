@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/data/models/guest_config.dart';
+import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
@@ -496,7 +498,9 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        trailing: editable
+                        trailing: _isAdminDiskKey(entry.key)
+                            ? _diskMenu(entry.key, entry.value)
+                            : editable
                             ? null
                             : Tooltip(
                                 message: l10n.notEditable,
@@ -882,6 +886,48 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
     return RegExp(
       r'^(ide|sata|scsi|virtio|efidisk|tpmstate|mp)\d+$',
     ).hasMatch(key);
+  }
+
+  bool _isAdminDiskKey(String key) =>
+      diskKeyPattern.hasMatch(key) && !key.startsWith('unused');
+
+  Widget _diskMenu(String key, String value) {
+    final l10n = context.l10n;
+    final isQemu = widget.guest.type == 'qemu';
+    final cdrom = isQemu && isCdromValue(value);
+    final empty = value.startsWith('none');
+    return PopupMenuButton<String>(
+      key: Key('diskMenu-$key'),
+      tooltip: l10n.diskActions,
+      enabled: !_isSaving,
+      onSelected: (action) => _runDiskAction(action, key, value),
+      itemBuilder: (_) => [
+        if (cdrom) ...[
+          PopupMenuItem(value: 'mount', child: Text(l10n.isoMount)),
+          if (!empty)
+            PopupMenuItem(value: 'eject', child: Text(l10n.isoEject)),
+        ] else ...[
+          if (!key.startsWith('efidisk') && !key.startsWith('tpmstate'))
+            PopupMenuItem(value: 'resize', child: Text(l10n.diskResize)),
+          PopupMenuItem(value: 'move', child: Text(l10n.diskMove)),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _runDiskAction(String action, String key, String value) async {
+    final client = widget.client;
+    final guest = widget.guest;
+    final changed = switch (action) {
+      'resize' => await startResizeFlow(context, client, guest, key),
+      'move' => await startMoveFlow(context, client, guest, key, value),
+      'mount' => await startMountIsoFlow(context, client, guest, key),
+      'eject' => await startEjectIsoFlow(context, client, guest, key),
+      _ => false,
+    };
+    if (changed && mounted) {
+      await _refresh();
+    }
   }
 
   bool _isPciKey(String key) => RegExp(r'^hostpci\d+$').hasMatch(key);
