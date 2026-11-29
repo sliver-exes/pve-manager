@@ -64,6 +64,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   int _toastRequestId = 0;
   bool _ubuntuPrompt = true;
   double _fontSize = terminalFontSizeDefault;
+  StreamSubscription<double>? _fontSizeSub;
   double _zoomStartSize = terminalFontSizeDefault;
   TerminalFont _font = TerminalFont.defaultFont;
 
@@ -74,6 +75,13 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   void initState() {
     super.initState();
     _surface = createTerminalSurface(scrollback: terminalScrollbackDefault);
+    // A surface that zooms by itself (Termux) reports the new size here.
+    _fontSizeSub = _surface.fontSizeChanges.listen((size) {
+      if (mounted) {
+        setState(() => _fontSize = size);
+      }
+      _zoomEnd();
+    });
     _io = TerminalIo(
       surface: _surface,
       serial: widget.serialPort != null,
@@ -98,6 +106,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _disposed = true;
     _surface.inputEnabled = false; // also hides the keyboard
     _pingTimer?.cancel();
+    unawaited(_fontSizeSub?.cancel());
     unawaited(_socketSubscription?.cancel());
     unawaited(_connection?.close());
     _io.dispose();

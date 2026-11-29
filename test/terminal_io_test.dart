@@ -72,6 +72,8 @@ class FakeSurface implements TerminalSurface {
   @override
   bool get handlesPinchZoom => false;
   @override
+  Stream<double> get fontSizeChanges => const Stream<double>.empty();
+  @override
   void requestKeyboard() {}
   @override
   void hideKeyboard() {}

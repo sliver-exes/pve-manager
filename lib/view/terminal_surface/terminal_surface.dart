@@ -86,6 +86,10 @@ abstract class TerminalSurface {
 
   void scrollToBottom();
 
+  /// New font sizes after a pinch the surface handled itself (see
+  /// [handlesPinchZoom]), so the screen can keep and persist them.
+  Stream<double> get fontSizeChanges => const Stream<double>.empty();
+
   /// Whether the surface zooms by itself (pinch). When false the screen wraps
   /// the view in its own pinch detector and calls [applyFont].
   bool get handlesPinchZoom;
