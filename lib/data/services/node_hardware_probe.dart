@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'dart:io' show HandshakeException, TlsException, SocketException;
 
 import 'package:pve_manager/data/models/node_hardware.dart';
+import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 
 /// Sent once before the probe. Keeps the probe out of root's shell history
@@ -14,7 +16,7 @@ const nodeHardwareProbeInit =
 
 /// Fixed, read-only POSIX sh probe. No user input is interpolated into it.
 const nodeHardwareProbeScript =
-    r'''for h in /sys/class/hwmon/hwmon*; do n=$(cat $h/name 2>/dev/null); for t in $h/temp*_input; do [ -r "$t" ] || continue; b=${t%_input}; printf 'T|%s|%s|%s|%s\n' "$n" "${b##*/}" "$(cat ${b}_label 2>/dev/null)" "$(cat $t 2>/dev/null)"; done; for f in $h/fan*_input; do [ -r "$f" ] || continue; b=${f%_input}; printf 'F|%s|%s|%s|%s\n' "$n" "${b##*/}" "$(cat ${b}_label 2>/dev/null)" "$(cat $f 2>/dev/null)"; done; done; for z in /sys/class/thermal/thermal_zone*; do printf 'Z|%s|%s\n' "$(cat $z/type 2>/dev/null)" "$(cat $z/temp 2>/dev/null)"; done; for i in /sys/class/net/*; do [ -e $i/device ] || [ -d $i/bonding ] || continue; printf 'N|%s|%s|%s|%s\n' "${i##*/}" "$(cat $i/speed 2>/dev/null)" "$(cat $i/duplex 2>/dev/null)" "$(cat $i/operstate 2>/dev/null)"; done''';
+    r'''for h in /sys/class/hwmon/hwmon*; do n=$(cat $h/name 2>/dev/null); for t in $h/temp*_input; do [ -r "$t" ] || continue; b=${t%_input}; printf 'T|%s|%s|%s|%s\n' "$n" "${b##*/}" "$(cat ${b}_label 2>/dev/null)" "$(cat $t 2>/dev/null)"; done; for f in $h/fan*_input; do [ -r "$f" ] || continue; b=${f%_input}; printf 'F|%s|%s|%s|%s|%s\n' "$n" "${b##*/}" "$(cat ${b}_label 2>/dev/null)" "$(cat $f 2>/dev/null)" "$(cat ${b}_fault 2>/dev/null)"; done; done; for z in /sys/class/thermal/thermal_zone*; do printf 'Z|%s|%s\n' "$(cat $z/type 2>/dev/null)" "$(cat $z/temp 2>/dev/null)"; done; for i in /sys/class/net/*; do [ -e $i/device ] || [ -d $i/bonding ] || continue; printf 'N|%s|%s|%s|%s\n' "${i##*/}" "$(cat $i/speed 2>/dev/null)" "$(cat $i/duplex 2>/dev/null)" "$(cat $i/operstate 2>/dev/null)"; done''';
 
 final _ansiPattern = RegExp(
   r'\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[@-Z\\-_])',
@@ -79,13 +81,72 @@ abstract class ProbeTransport {
 
 typedef ProbeTransportFactory = Future<ProbeTransport> Function();
 
+/// Why a probe ended unavailable. [label] is the short text shown in the UI.
+enum ProbeFailure {
+  tls('tls'),
+  auth('auth'),
+  connect('connect'),
+  timeout('timeout'),
+  closed('closed'),
+  parse('parse');
+
+  const ProbeFailure(this.label);
+  final String label;
+}
+
+/// Thrown by a transport when the session cannot be opened.
+class ProbeException implements Exception {
+  const ProbeException(this.failure);
+  final ProbeFailure failure;
+
+  @override
+  String toString() => 'ProbeException(${failure.label})';
+}
+
+/// Maps an error from opening the session to a short failure reason.
+ProbeFailure classifyProbeError(Object error) {
+  if (error is ProbeException) {
+    return error.failure;
+  }
+  if (error is TimeoutException) {
+    return ProbeFailure.timeout;
+  }
+  if (error is HandshakeException || error is TlsException) {
+    return ProbeFailure.tls;
+  }
+  if (error is ProxmoxApiException) {
+    return switch (error.code) {
+      ProxmoxErrorCode.sessionExpired ||
+      ProxmoxErrorCode.twoFactorRequired => ProbeFailure.auth,
+      _ => ProbeFailure.connect,
+    };
+  }
+  if (error is SocketException) {
+    return ProbeFailure.connect;
+  }
+  final text = error.toString().toLowerCase();
+  if (text.contains('certificate') || text.contains('handshake')) {
+    return ProbeFailure.tls;
+  }
+  if (text.contains('401') || text.contains('403')) {
+    return ProbeFailure.auth;
+  }
+  return ProbeFailure.connect;
+}
+
 /// Node shell over the existing termproxy + vncwebsocket transport.
 class NodeShellProbeTransport implements ProbeTransport {
   NodeShellProbeTransport._(this._connection) {
     _subscription = _connection.socket.listen(
       _onMessage,
-      onDone: () => unawaited(_controller.close()),
-      onError: (Object _) => unawaited(_controller.close()),
+      onDone: () {
+        _failAuth(const ProbeException(ProbeFailure.closed));
+        unawaited(_controller.close());
+      },
+      onError: (Object _) {
+        _failAuth(const ProbeException(ProbeFailure.closed));
+        unawaited(_controller.close());
+      },
     );
     _ping = Timer.periodic(const Duration(seconds: 30), (_) {
       _connection.socket.add('2');
@@ -102,17 +163,36 @@ class NodeShellProbeTransport implements ProbeTransport {
       session: session,
     );
     final transport = NodeShellProbeTransport._(connection);
-    connection.socket
-      ..add('${session.user}:${session.ticket}\n')
-      ..add('1:500:50:');
+    connection.socket.add('${session.user}:${session.ticket}\n');
+    // Like the terminal screen: nothing else is sent until the server has
+    // answered "OK". Frames sent before that are dropped by termproxy, which
+    // left the probe waiting for markers that never came.
+    try {
+      await transport._authenticated.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => throw const ProbeException(ProbeFailure.timeout),
+      );
+    } on Object {
+      await transport.close();
+      rethrow;
+    }
+    connection.socket.add('1:500:50:');
     return transport;
   }
+
+  final Completer<void> _authenticated = Completer<void>();
 
   final ProxmoxTerminalConnection _connection;
   final StreamController<String> _controller = StreamController<String>();
   late final StreamSubscription<dynamic> _subscription;
   late final Timer _ping;
   var _authDone = false;
+
+  void _failAuth(ProbeException error) {
+    if (!_authenticated.isCompleted) {
+      _authenticated.completeError(error);
+    }
+  }
 
   @override
   Stream<String> get output => _controller.stream;
@@ -130,12 +210,15 @@ class NodeShellProbeTransport implements ProbeTransport {
       return;
     }
     if (!_authDone) {
-      // The first reply is "OK" on success; anything else is a failure and
-      // yields no markers, so the probe times out as unavailable.
+      // The first reply is "OK" on success; anything else is an auth failure.
       if (!text.startsWith('OK')) {
+        _failAuth(const ProbeException(ProbeFailure.auth));
         return;
       }
       _authDone = true;
+      if (!_authenticated.isCompleted) {
+        _authenticated.complete();
+      }
       text = text.substring(2);
     }
     if (text.isNotEmpty && !_controller.isClosed) {
@@ -151,6 +234,7 @@ class NodeShellProbeTransport implements ProbeTransport {
   @override
   Future<void> close() async {
     _ping.cancel();
+    _failAuth(const ProbeException(ProbeFailure.closed));
     await _subscription.cancel();
     await _controller.close();
     await _connection.close();
@@ -165,7 +249,7 @@ class NodeHardwareProbe extends ChangeNotifier {
   NodeHardwareProbe({
     required this.transportFactory,
     this.interval = const Duration(seconds: 20),
-    this.beginTimeout = const Duration(seconds: 8),
+    this.beginTimeout = const Duration(seconds: 20),
     this.shouldRun,
     String? nonce,
   }) : nonce = nonce ?? _randomNonce();
@@ -188,6 +272,11 @@ class NodeHardwareProbe extends ChangeNotifier {
 
   NodeHardwareProbeState get state => _state;
   NodeHardware? get hardware => _hardware;
+
+  ProbeFailure? _failure;
+
+  /// Why the probe ended unavailable, or null.
+  ProbeFailure? get failure => _failure;
 
   static String _randomNonce() {
     final random = Random.secure();
@@ -220,7 +309,7 @@ class NodeHardwareProbe extends ChangeNotifier {
         _onOutput,
         onDone: () {
           if (_state != NodeHardwareProbeState.unavailable) {
-            _markUnavailable();
+            _markUnavailable(ProbeFailure.closed);
           }
         },
       );
@@ -228,7 +317,7 @@ class NodeHardwareProbe extends ChangeNotifier {
       transport.send(_probeCommand);
       _beginTimer = Timer(beginTimeout, () {
         if (_state == NodeHardwareProbeState.connecting) {
-          _markUnavailable();
+          _markUnavailable(ProbeFailure.timeout);
         }
       });
       _intervalTimer = Timer.periodic(interval, (_) {
@@ -237,8 +326,8 @@ class NodeHardwareProbe extends ChangeNotifier {
           _transport?.send(_probeCommand);
         }
       });
-    } on Object {
-      _markUnavailable();
+    } on Object catch (error) {
+      _markUnavailable(classifyProbeError(error));
     }
   }
 
@@ -257,12 +346,22 @@ class NodeHardwareProbe extends ChangeNotifier {
       if (lines == null) {
         break;
       }
-      _hardware = NodeHardware.parse(lines);
+      final parsed = NodeHardware.parse(lines);
+      if (parsed.isEmpty) {
+        if (_state == NodeHardwareProbeState.connecting) {
+          _markUnavailable(ProbeFailure.parse);
+          return;
+        }
+        continue;
+      }
+      _hardware = parsed;
       _setState(NodeHardwareProbeState.available);
     }
   }
 
-  void _markUnavailable() {
+  void _markUnavailable(ProbeFailure failure) {
+    _failure = failure;
+    debugPrint('[hwprobe] unavailable: ${failure.label}');
     _beginTimer?.cancel();
     _intervalTimer?.cancel();
     _setState(NodeHardwareProbeState.unavailable);

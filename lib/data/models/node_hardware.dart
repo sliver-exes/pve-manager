@@ -26,11 +26,17 @@ class HardwareFan {
     required this.chip,
     required this.label,
     required this.rpm,
+    this.fault = false,
   });
 
   final String chip;
   final String label;
+
+  /// 0 when the fan reports no reading (for example while faulted).
   final int rpm;
+
+  /// True when hwmon reports `fanN_fault` = 1.
+  final bool fault;
 }
 
 class HardwareNic {
@@ -129,14 +135,16 @@ class NodeHardware {
           );
         case 'F' when parts.length >= 5:
           final rpm = int.tryParse(parts[4].trim());
-          if (rpm == null || rpm < 0) {
+          final fault = parts.length >= 6 && parts[5].trim() == '1';
+          if (!fault && (rpm == null || rpm < 0)) {
             continue;
           }
           fans.add(
             HardwareFan(
               chip: parts[1],
               label: parts[3].trim().isEmpty ? parts[2] : parts[3].trim(),
-              rpm: rpm,
+              rpm: rpm == null || rpm < 0 ? 0 : rpm,
+              fault: fault,
             ),
           );
         case 'N' when parts.length >= 5:
@@ -179,6 +187,9 @@ class NodeHardware {
 
   List<HardwareTemperature> ofKind(HardwareTempKind kind) =>
       temperatures.where((t) => t.kind == kind).toList();
+
+  /// Fans that report a fault (not spinning).
+  List<HardwareFan> get faultedFans => fans.where((f) => f.fault).toList();
 
   List<HardwareTemperature> get cpu =>
       temperatures.where((t) => t.isCpu).toList();

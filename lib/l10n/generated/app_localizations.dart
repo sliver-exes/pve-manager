@@ -1378,6 +1378,18 @@ abstract class AppLocalizations {
   /// **'CPU temperatures, fans and link speed need shell access (root@pam). Disk temperatures are from SMART.'**
   String get hardwareUnavailable;
 
+  /// No description provided for @hardwareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor read failed: {reason}'**
+  String hardwareFailed(String reason);
+
+  /// No description provided for @fanFault.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: not spinning (fault)'**
+  String fanFault(String name);
+
   /// No description provided for @hardwareProbeSetting.
   ///
   /// In en, this message translates to:

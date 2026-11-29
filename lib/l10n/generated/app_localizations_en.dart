@@ -692,6 +692,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'CPU temperatures, fans and link speed need shell access (root@pam). Disk temperatures are from SMART.';
 
   @override
+  String hardwareFailed(String reason) {
+    return 'Sensor read failed: $reason';
+  }
+
+  @override
+  String fanFault(String name) {
+    return '$name: not spinning (fault)';
+  }
+
+  @override
   String get hardwareProbeSetting => 'Read hardware sensors via node shell';
 
   @override

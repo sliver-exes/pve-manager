@@ -26,6 +26,7 @@ const _intel = [
 ];
 
 void main() {
+  probeRealLayoutTests();
   test('Intel coretemp, cros_ec, nvme and zones', () {
     final hw = NodeHardware.parse(_intel);
     expect(hw.cpuPackage!.celsius, 52);
@@ -181,4 +182,45 @@ class _FakeTransport implements ProbeTransport {
   Future<void> close() async {
     closed = true;
   }
+}
+
+void probeRealLayoutTests() {
+  const real = [
+    'T|coretemp|temp1|Package id 0|53000',
+    'T|coretemp|temp2|Core 0|52000',
+    'T|coretemp|temp3|Core 1|53000',
+    'T|coretemp|temp4|Core 2|52000',
+    'T|coretemp|temp5|Core 3|51000',
+    'T|pch_skylake|temp1||52000',
+    'T|cros_ec|temp1|TMP431_Internal|49900',
+    'T|cros_ec|temp2|TMP431_Sensor_1|49900',
+    'F|cros_ec|fan1|||1',
+    'T|nvme|temp1|Composite|39900',
+    'T|iwlwifi_1|temp1||',
+    'Z|x86_pkg_temp|53000',
+    'Z|acpitz|',
+  ];
+  test('real Chromebox layout: package 53, fan fault, unreadable skipped', () {
+    final hw = NodeHardware.parse(real);
+    expect(hw.cpuPackage!.celsius, 53);
+    expect(hw.cpuCores, hasLength(4));
+    expect(hw.faultedFans, hasLength(1));
+    expect(hw.faultedFans.single.rpm, 0);
+    expect(hw.ofKind(HardwareTempKind.nvme).single.celsius, closeTo(39.9, .01));
+    expect(hw.temperatures.any((t) => t.chip == 'iwlwifi_1'), isFalse);
+    expect(hw.temperatures.any((t) => t.chip == 'pch_skylake'), isTrue);
+  });
+
+  test('probe failure reasons', () {
+    expect(classifyProbeError(TimeoutException('x')), ProbeFailure.timeout);
+    expect(
+      classifyProbeError(const ProbeException(ProbeFailure.auth)),
+      ProbeFailure.auth,
+    );
+    expect(
+      classifyProbeError(Exception('CERTIFICATE_VERIFY_FAILED')),
+      ProbeFailure.tls,
+    );
+    expect(classifyProbeError(Exception('boom')), ProbeFailure.connect);
+  });
 }

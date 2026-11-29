@@ -26,6 +26,7 @@ import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:pve_manager/view/node/node_tasks_logs_screen.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/ui/status_glow_chip.dart';
 
 class NodeDetailScreen extends StatefulWidget {
   const NodeDetailScreen({
@@ -441,6 +442,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
                 _SystemInfoCard(
                   status: detailData.status,
                   thermalState: detailData.thermalState,
+                  probeHardware: _probe?.hardware,
                   isDiskDetailsLoading:
                       _isExtendedThermalLoading &&
                       _shouldLoadExtendedThermalState(detailData.thermalState),
@@ -524,10 +526,12 @@ class _SystemInfoCard extends StatelessWidget {
     required this.status,
     required this.thermalState,
     required this.isDiskDetailsLoading,
+    this.probeHardware,
   });
 
   final NodeStatus status;
   final NodeThermalState thermalState;
+  final NodeHardware? probeHardware;
   final bool isDiskDetailsLoading;
 
   @override
@@ -572,7 +576,7 @@ class _SystemInfoCard extends StatelessWidget {
           ),
           _InfoRow(
             label: l10n.cpuTemperature,
-            value: _formatCpuTemperature(l10n, thermalState),
+            value: _formatCpuTemperature(l10n, thermalState, probeHardware),
           ),
           _DiskTemperatureRows(
             diskTemperatures: diskTemperatures,
@@ -659,6 +663,7 @@ String _formatCpuFrequency(AppLocalizations l10n, CpuInfo? cpuInfo) {
 String _formatCpuTemperature(
   AppLocalizations l10n,
   NodeThermalState thermalState,
+  NodeHardware? probeHardware,
 ) {
   final values = <String>[];
   final packageSensor = thermalState.cpuPackageSensor;
@@ -689,6 +694,17 @@ String _formatCpuTemperature(
   if (values.isEmpty) {
     final primarySensor = thermalState.primaryCpuSensor;
     if (primarySensor == null) {
+      // The API has no CPU temperature: use the shell probe (coretemp package,
+      // else the hottest core, k10temp Tctl, x86_pkg_temp).
+      final probeCpu = probeHardware?.cpuPackage;
+      if (probeCpu != null) {
+        return l10n.temperatureValue(
+          NodeTemperatureSensor(
+            label: 'Temperature',
+            celsius: probeCpu.celsius,
+          ).formatTemperature(),
+        );
+      }
       return '-';
     }
     return l10n.temperatureValue(primarySensor.formatTemperature());
@@ -972,10 +988,13 @@ class _HardwareSection extends StatelessWidget {
     final l10n = context.l10n;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     if (probe.state == NodeHardwareProbeState.unavailable) {
+      final reason = probe.failure?.label;
       return Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text(
-          l10n.hardwareUnavailable,
+          reason == null
+              ? l10n.hardwareUnavailable
+              : '${l10n.hardwareFailed(reason)}\n${l10n.hardwareUnavailable}',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted),
         ),
       );
@@ -1022,7 +1041,20 @@ class _HardwareSection extends StatelessWidget {
                   _CardTitle(title: l10n.fansTitle),
                   const SizedBox(height: 8),
                   for (final fan in hardware.fans)
-                    _InfoRow(label: fan.label, value: '${fan.rpm} RPM'),
+                    if (fan.fault)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: StatusGlowChip(
+                            label: l10n.fanFault(_fanName(fan.label)),
+                            color: Colors.red,
+                            icon: Icons.warning_amber_rounded,
+                          ),
+                        ),
+                      )
+                    else
+                      _InfoRow(label: fan.label, value: '${fan.rpm} RPM'),
                 ],
               ],
             ),
@@ -1134,4 +1166,10 @@ class _NicRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "fan1" -> "Fan 1"; other labels are kept.
+String _fanName(String label) {
+  final match = RegExp(r'^fan(\d+)$', caseSensitive: false).firstMatch(label);
+  return match == null ? label : 'Fan ${match.group(1)}';
 }
