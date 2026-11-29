@@ -1,0 +1,112 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show KeyEvent;
+import 'package:flutter/widgets.dart';
+
+import 'package:pve_manager/core/settings/terminal_font.dart';
+import 'package:pve_manager/core/terminal/terminal_keys.dart';
+import 'package:pve_manager/view/terminal_visuals.dart';
+
+/// Cursor shapes a surface may draw. The app only uses [block] today.
+enum TerminalSurfaceCursor { block, underline, bar }
+
+/// Grid size in character cells.
+class TerminalSurfaceSize {
+  const TerminalSurfaceSize(this.cols, this.rows);
+
+  final int cols;
+  final int rows;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TerminalSurfaceSize && other.cols == cols && other.rows == rows;
+
+  @override
+  int get hashCode => Object.hash(cols, rows);
+
+  @override
+  String toString() => 'TerminalSurfaceSize($cols x $rows)';
+}
+
+/// The terminal renderer behind the terminal screen: emulator state, the view
+/// widget, selection, focus and the soft keyboard. The screen talks to the
+/// session only through this interface, so xterm.dart ([XtermSurface]) and the
+/// Termux terminal view (`TermuxSurface`) are interchangeable.
+///
+/// Contract for implementations:
+///  * [writeOutput] draws remote output (already decoded text, already passed
+///    through the prompt injector and suppressor).
+///  * [input] emits what the user typed or pasted, as text. Sticky Ctrl/Alt of
+///    the shortcut bar are applied by the session (`TerminalIo`), not here.
+///  * [resizes] fires whenever the cell grid changes size.
+abstract class TerminalSurface {
+  /// Draws [text] (VT100/xterm escape sequences included).
+  void writeOutput(String text);
+
+  /// Keystrokes and pastes, to be sent to the remote.
+  Stream<String> get input;
+
+  /// Grid size changes.
+  Stream<TerminalSurfaceSize> get resizes;
+
+  int get cols;
+  int get rows;
+
+  /// DECCKM: true when the remote app asked for application cursor keys
+  /// (`ESC [ ? 1 h`), so arrows are `ESC O A` instead of `ESC [ A`.
+  bool get applicationCursorKeys;
+
+  /// Scrollback lines. Only valid before the first [writeOutput].
+  void setScrollback(int lines);
+
+  void applyFont(TerminalFont font, double size);
+
+  /// [choice] is the settings theme (black/Tango, ...).
+  void applyTheme(TerminalThemeChoice choice, {required bool boldAsBright});
+
+  void applyCursor(TerminalSurfaceCursor cursor);
+
+  /// Emits the bytes of [key] on [input]. Synchronous: listeners run before
+  /// this returns.
+  void sendSpecialKey(
+    TerminalSpecialKey key, {
+    bool ctrl = false,
+    bool alt = false,
+  });
+
+  /// Pastes [text] (bracketed paste when the remote enabled it) into [input].
+  void paste(String text);
+
+  /// Selected text, or null when nothing is selected.
+  String? get selectedText;
+  bool get hasSelection;
+  void clearSelection();
+
+  /// Notifies when the selection changes (drives the copy button).
+  Listenable get selectionChanges;
+
+  void scrollToBottom();
+
+  /// Whether the surface zooms by itself (pinch). When false the screen wraps
+  /// the view in its own pinch detector and calls [applyFont].
+  bool get handlesPinchZoom;
+
+  // Focus and soft keyboard.
+  void requestKeyboard();
+  void hideKeyboard();
+
+  /// Allows or forbids focus (false while connecting or disconnected: the
+  /// keyboard is hidden too).
+  set inputEnabled(bool value);
+
+  /// The terminal widget. [onKeyEvent] is the hardware-key hook of the screen
+  /// (copy/paste chords, Ctrl+punctuation); surfaces with their own key
+  /// handling may ignore it.
+  Widget buildView(
+    BuildContext context, {
+    required bool autofocus,
+    KeyEventResult Function(FocusNode node, KeyEvent event)? onKeyEvent,
+  });
+
+  void dispose();
+}

@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:xterm/xterm.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/node_terminal_session.dart';
@@ -14,7 +12,9 @@ import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/core/terminal/pinch_zoom.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
-import 'package:pve_manager/data/services/terminal_prompt.dart';
+import 'package:pve_manager/view/terminal_surface/terminal_io.dart';
+import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
+import 'package:pve_manager/view/terminal_surface/terminal_surface_factory.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 
@@ -50,12 +50,8 @@ class LocalTerminalScreen extends StatefulWidget {
 }
 
 class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
-  late Terminal _terminal;
-  late final GlobalKey<TerminalViewState> _terminalViewKey;
-  late final TerminalController _controller;
-  late final FocusNode _focusNode;
-  late final StreamController<List<int>> _outputBytesController;
-  late final StreamSubscription<String> _outputTextSubscription;
+  late final TerminalSurface _surface;
+  late final TerminalIo _io;
 
   ProxmoxTerminalConnection? _connection;
   StreamSubscription<dynamic>? _socketSubscription;
@@ -65,43 +61,30 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   String? _statusMessage;
   bool _disposed = false;
   bool _reconnectInFlight = false;
-  final StickyModifier _ctrl = StickyModifier();
-  final StickyModifier _alt = StickyModifier();
   int _toastRequestId = 0;
-  TerminalThemeChoice _themeChoice = TerminalThemeChoice.terminalBlack;
   bool _ubuntuPrompt = true;
-  bool _brightBold = true;
-  UbuntuPromptInjector? _promptInjector;
-  Timer? _promptCapTimer;
-  TerminalFont _font = TerminalFont.defaultFont;
   double _fontSize = terminalFontSizeDefault;
   double _zoomStartSize = terminalFontSizeDefault;
-  String _recentOutput = '';
-  final StringBuffer _pendingOutput = StringBuffer();
-  Timer? _outputFlushTimer;
-  final PromptSetupSuppressor _suppressor = PromptSetupSuppressor();
-  Timer? _suppressTimer;
-  final StringBuffer _pendingInput = StringBuffer();
-  bool _inputFlushScheduled = false;
+  TerminalFont _font = TerminalFont.defaultFont;
+
+  StickyModifier get _ctrl => _io.ctrl;
+  StickyModifier get _alt => _io.alt;
 
   @override
   void initState() {
     super.initState();
-    _terminalViewKey = GlobalKey<TerminalViewState>();
-    _controller = TerminalController(
-      pointerInputs: const PointerInputs({
-        PointerInput.tap,
-        PointerInput.scroll,
-        PointerInput.drag,
-        PointerInput.move,
-      }),
+    _surface = createTerminalSurface(scrollback: terminalScrollbackDefault);
+    _io = TerminalIo(
+      surface: _surface,
+      serial: widget.serialPort != null,
+      isConnected: () => _connectionState == _TerminalConnectionState.connected,
+      sendFrame: (frame) => _connection?.socket.add(frame),
+      onModifiersChanged: () {
+        if (mounted) {
+          setState(() {});
+        }
+      },
     );
-    _focusNode = FocusNode(skipTraversal: true, canRequestFocus: false);
-    _terminal = _createTerminal(terminalScrollbackDefault);
-    _outputBytesController = StreamController<List<int>>();
-    _outputTextSubscription = _outputBytesController.stream
-        .transform(const Utf8Decoder(allowMalformed: true))
-        .listen(_writeOutput);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_disposed) {
@@ -110,31 +93,15 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     });
   }
 
-  Terminal _createTerminal(int maxLines) => Terminal(
-    maxLines: maxLines,
-    platform: _terminalPlatform(),
-    onOutput: _onTerminalOutput,
-    onResize: _sendResize,
-  );
-
   @override
   void dispose() {
     _disposed = true;
-    _outputFlushTimer?.cancel();
-    _suppressTimer?.cancel();
-    _inputFlushScheduled = false;
-    _hideKeyboard();
-    _focusNode
-      ..canRequestFocus = false
-      ..unfocus();
+    _surface.inputEnabled = false; // also hides the keyboard
     _pingTimer?.cancel();
-    _promptCapTimer?.cancel();
     unawaited(_socketSubscription?.cancel());
     unawaited(_connection?.close());
-    unawaited(_outputTextSubscription.cancel());
-    _outputBytesController.close();
-    _focusNode.dispose();
-    _controller.dispose();
+    _io.dispose();
+    _surface.dispose();
     super.dispose();
   }
 
@@ -149,16 +116,15 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       final scrollback = await settings.getTerminalScrollback();
       if (mounted) {
         setState(() {
-          _themeChoice = choice;
+          _surface
+            ..applyTheme(choice, boldAsBright: brightBold)
+            ..applyFont(font, fontSize)
+            // Nothing has been written yet (still connecting), so the buffer
+            // can be rebuilt with the chosen scrollback.
+            ..setScrollback(scrollback);
           _ubuntuPrompt = prompt;
-          _brightBold = brightBold;
           _font = font;
           _fontSize = fontSize;
-          // Nothing has been written yet (still connecting), so the buffer
-          // can be rebuilt with the chosen scrollback.
-          if (scrollback != _terminal.maxLines) {
-            _terminal = _createTerminal(scrollback);
-          }
         });
       }
     } on Object {
@@ -166,86 +132,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
   }
 
-  /// Starts watching the output for the first shell prompt. The Ubuntu-style
-  /// prompt is then typed once, for this session only; nothing changes on the
-  /// server. Node and LXC shells give up after 20 s without a prompt, serial
-  /// consoles keep waiting (the login can take longer).
-  void _startPromptWatch() {
-    _promptCapTimer?.cancel();
-    final injector = UbuntuPromptInjector(
-      enabled: _ubuntuPrompt,
-      serial: widget.serialPort != null,
-    );
-    _promptInjector = injector;
-    if (widget.serialPort == null) {
-      _promptCapTimer = Timer(const Duration(seconds: 20), injector.cancel);
-    }
-  }
-
-  /// All session output goes through here: draw it, and look for the prompt.
-  void _writeOutput(String data) {
-    _pendingOutput.write(data);
-    if (_pendingOutput.length > 65536) {
-      _flushOutput();
-      return;
-    }
-    _outputFlushTimer ??= Timer(const Duration(milliseconds: 16), _flushOutput);
-  }
-
-  /// Hands everything received since the last frame to xterm in one write.
-  void _flushOutput() {
-    _outputFlushTimer?.cancel();
-    _outputFlushTimer = null;
-    if (_disposed || _pendingOutput.isEmpty) {
-      _pendingOutput.clear();
-      return;
-    }
-    final data = _pendingOutput.toString();
-    _pendingOutput.clear();
-    if (_suppressor.active) {
-      final out = _suppressor.feed(data);
-      if (out != null) {
-        _suppressTimer?.cancel();
-        _render(out);
-      }
-      return;
-    }
-    _render(data);
-    final injector = _promptInjector;
-    if (injector == null) {
-      return;
-    }
-    final input = injector.onOutput(
-      data,
-      rows: _terminal.viewHeight,
-      cols: _terminal.viewWidth,
-    );
-    if (input != null) {
-      _promptCapTimer?.cancel();
-      // Erase the old plain prompt locally, hide the echo of the setup line
-      // and show only the new prompt. Nothing is cleared on screen.
-      _terminal.write('\r\x1b[2K');
-      _suppressor.begin();
-      _suppressTimer?.cancel();
-      _suppressTimer = Timer(const Duration(seconds: 2), () {
-        if (_suppressor.active && !_disposed) {
-          _render(_suppressor.flush());
-        }
-      });
-      _sendInput(input);
-    }
-  }
-
-  void _render(String text) {
-    if (text.isEmpty) {
-      return;
-    }
-    _terminal.write(text);
-    _recentOutput += text;
-    if (_recentOutput.length > 1024) {
-      _recentOutput = _recentOutput.substring(_recentOutput.length - 1024);
-    }
-  }
+  /// Starts watching the output for the first shell prompt (see [TerminalIo]).
+  void _startPromptWatch() => _io.startPromptWatch(enabled: _ubuntuPrompt);
 
   Future<void> _connect() async {
     final l10n = context.l10n;
@@ -354,19 +242,19 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       }
 
       _setConnectionState(_TerminalConnectionState.connected, null);
-      _sendCurrentSize();
+      _io.sendCurrentSize();
       _wakeSerialConsole();
       _startPromptWatch();
       _requestKeyboardAfterFrame(clearSelection: false);
       final remaining = data.substring(2);
       if (remaining.isNotEmpty) {
-        _writeOutput(remaining);
+        _io.writeOutput(remaining);
       }
       return;
     }
 
     if (_connectionState == _TerminalConnectionState.connected) {
-      _writeOutput(data);
+      _io.writeOutput(data);
     }
   }
 
@@ -382,87 +270,32 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       }
 
       _setConnectionState(_TerminalConnectionState.connected, null);
-      _sendCurrentSize();
+      _io.sendCurrentSize();
       _wakeSerialConsole();
       _startPromptWatch();
       _requestKeyboardAfterFrame(clearSelection: false);
       if (bytes.length > 2) {
-        _outputBytesController.add(bytes.sublist(2));
+        _io.addOutputBytes(bytes.sublist(2));
       }
       return;
     }
 
     if (_connectionState == _TerminalConnectionState.connected) {
-      _outputBytesController.add(bytes);
+      _io.addOutputBytes(bytes);
     }
-  }
-
-  /// Output of the xterm engine: hardware-key sequences and soft-keyboard
-  /// text. A single typed character picks up the Ctrl/Alt of the extra-keys
-  /// row here, which is what makes "Ctrl, then c" work from the soft keyboard.
-  void _onTerminalOutput(String data) {
-    if (data.runes.length == 1 && (_ctrl.active || _alt.active)) {
-      final ctrl = _ctrl.consume();
-      final alt = _alt.consume();
-      if (mounted) {
-        setState(() {});
-      }
-      _sendInput(applyModifiersToText(data, ctrl: ctrl, alt: alt));
-      return;
-    }
-    _sendInput(data);
-  }
-
-  void _sendInput(String data) {
-    if (_connectionState != _TerminalConnectionState.connected) {
-      return;
-    }
-
-    // Several writes in the same event-loop turn (paste, key plus modifier)
-    // become one websocket frame.
-    _pendingInput.write(data);
-    if (_pendingInput.length > 4096) {
-      _flushInput();
-      return;
-    }
-    if (!_inputFlushScheduled) {
-      _inputFlushScheduled = true;
-      scheduleMicrotask(_flushInput);
-    }
-  }
-
-  void _flushInput() {
-    _inputFlushScheduled = false;
-    if (_pendingInput.isEmpty) {
-      return;
-    }
-    final data = _pendingInput.toString();
-    _pendingInput.clear();
-    if (_connectionState != _TerminalConnectionState.connected || _disposed) {
-      return;
-    }
-    _connection?.socket.add(terminalInputFrame(data));
-  }
-
-  void _sendResize(int columns, int rows, int pixelWidth, int pixelHeight) {
-    if (_connectionState != _TerminalConnectionState.connected) {
-      return;
-    }
-    _flushInput();
-    _connection?.socket.add('1:$columns:$rows:');
   }
 
   /// A serial getty only prints its login prompt after receiving input.
   void _wakeSerialConsole() {
     if (widget.serialPort != null) {
-      _sendInput('\r');
+      _io.sendInput('\r');
     }
   }
 
   /// Serial consoles get no resize events, so set the size with stty.
   void _fitSerialSize() {
-    _sendInput(
-      'stty rows ${_terminal.viewHeight} cols ${_terminal.viewWidth}\r',
+    _io.sendInput(
+      'stty rows ${_surface.rows} cols ${_surface.cols}\r',
     );
   }
 
@@ -471,6 +304,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   void _zoomUpdate(double scale) {
     final next = zoomedTerminalFontSize(_zoomStartSize, scale);
     if (next != _fontSize) {
+      _surface.applyFont(_font, next);
       setState(() => _fontSize = next);
     }
   }
@@ -489,15 +323,11 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
     Timer(const Duration(milliseconds: 300), () {
       if (_disposed ||
-          !shouldSendSttyAfterZoom(serial: true, recentOutput: _recentOutput)) {
+          !shouldSendSttyAfterZoom(serial: true, recentOutput: _io.recentOutput)) {
         return;
       }
-      _sendInput(sttyCommand(_terminal.viewHeight, _terminal.viewWidth));
+      _io.sendInput(sttyCommand(_surface.rows, _surface.cols));
     });
-  }
-
-  void _sendCurrentSize() {
-    _sendResize(_terminal.viewWidth, _terminal.viewHeight, 0, 0);
   }
 
   void _startPing() {
@@ -528,7 +358,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       if (connection != null) {
         await connection.close();
       }
-      _terminal.write('\r\n');
+      _io.writeLocal('\r\n');
       await _connect();
     } finally {
       _reconnectInFlight = false;
@@ -539,13 +369,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   }
 
   Future<void> _copySelection() async {
-    final selection = _controller.selection;
-    if (selection == null) {
-      return;
-    }
-
-    final text = _terminal.buffer.getText(selection);
-    if (text.isEmpty) {
+    final text = _surface.selectedText;
+    if (text == null || text.isEmpty) {
       return;
     }
 
@@ -586,8 +411,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     if (text == null || text.isEmpty) {
       return;
     }
-    _terminal.paste(text);
-    _controller.clearSelection();
+    _surface.paste(text);
+    _surface.clearSelection();
     _focusKeyboard(clearSelection: false);
     if (!mounted) {
       return;
@@ -606,17 +431,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     if (!_isInputEnabled) {
       return;
     }
-    final ctrl = _ctrl.consume();
-    final alt = _alt.consume();
+    _io.sendSpecialKey(key);
     setState(() {});
-    _sendInput(
-      specialKeySequence(
-        key,
-        ctrl: ctrl,
-        alt: alt,
-        applicationCursor: _terminal.cursorKeysMode,
-      ),
-    );
     _focusKeyboard(clearSelection: false);
   }
 
@@ -625,10 +441,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     if (!_isInputEnabled) {
       return;
     }
-    final ctrl = _ctrl.consume();
-    final alt = _alt.consume();
+    _io.sendShortcutText(text);
     setState(() {});
-    _sendInput(applyModifiersToText(text, ctrl: ctrl, alt: alt));
     _focusKeyboard(clearSelection: false);
   }
 
@@ -654,15 +468,12 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
 
     if (clearSelection) {
-      _controller.clearSelection();
+      _surface.clearSelection();
     }
-    _terminalViewKey.currentState?.requestKeyboard();
+    _surface.requestKeyboard();
   }
 
-  void _hideKeyboard() {
-    _terminalViewKey.currentState?.closeKeyboard();
-    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
-  }
+  void _hideKeyboard() => _surface.hideKeyboard();
 
   void _toggleKeyboard() {
     if (!_isInputEnabled) {
@@ -720,7 +531,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       if (!isLetter && char != null && char.runes.length == 1) {
         final byte = controlByte(char.runes.single);
         if (byte != null) {
-          _sendInput(String.fromCharCode(byte));
+          _io.sendInput(String.fromCharCode(byte));
           return KeyEventResult.handled;
         }
       }
@@ -740,18 +551,23 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     });
   }
 
-  bool get _hasSelection => _controller.selection != null;
+  bool get _hasSelection => _surface.hasSelection;
   bool get _isInputEnabled =>
       _connectionState == _TerminalConnectionState.connected && !_disposed;
 
   void _syncFocusAvailability(_TerminalConnectionState state) {
-    final canRequestFocus = state == _TerminalConnectionState.connected;
-    _focusNode.canRequestFocus = canRequestFocus;
-    if (!canRequestFocus) {
-      _focusNode.unfocus();
-      _hideKeyboard();
-    }
+    _surface.inputEnabled = state == _TerminalConnectionState.connected;
   }
+
+  /// xterm has no pinch zoom of its own; a surface that does opts out.
+  Widget _withPinchZoom(Widget view) => _surface.handlesPinchZoom
+      ? view
+      : PinchZoomDetector(
+          onStart: _zoomStart,
+          onScale: _zoomUpdate,
+          onEnd: _zoomEnd,
+          child: view,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -765,7 +581,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
         title: Text(widget.title),
         actions: [
           AnimatedBuilder(
-            animation: _controller,
+            animation: _surface.selectionChanges,
             builder: (context, _) {
               return IconButton(
                 tooltip: MaterialLocalizations.of(context).copyButtonLabel,
@@ -808,35 +624,10 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                     ignoring:
                         _connectionState == _TerminalConnectionState.connecting,
                     child: RepaintBoundary(
-                      child: PinchZoomDetector(
-                        onStart: _zoomStart,
-                        onScale: _zoomUpdate,
-                        onEnd: _zoomEnd,
-                        child: TerminalView(
-                          _terminal,
-                          key: _terminalViewKey,
-                          controller: _controller,
-                          focusNode: _focusNode,
+                      child: _withPinchZoom(
+                        _surface.buildView(
+                          context,
                           autofocus: _isInputEnabled,
-                          theme: buildTerminalThemeFor(
-                            _themeChoice,
-                            colorScheme,
-                          ),
-                          boldAsBright: _brightBold,
-                          textScaler: TextScaler.noScaling,
-                          textStyle: TerminalStyle(
-                            fontSize: _fontSize,
-                            height: 1.18,
-                            fontFamily: _font.family,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          keyboardType: TextInputType.visiblePassword,
-                          cursorType: TerminalCursorType.block,
-                          alwaysShowCursor: true,
-                          deleteDetection: true,
                           onKeyEvent: _handleTerminalKeyEvent,
                         ),
                       ),
@@ -863,7 +654,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
             ),
             if (_connectionState != _TerminalConnectionState.connecting)
               AnimatedBuilder(
-                animation: _controller,
+                animation: _surface.selectionChanges,
                 builder: (context, _) {
                   return TerminalExtraKeysBar(
                     ctrl: _ctrl.state,
@@ -881,10 +672,6 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
         ),
       ),
     );
-  }
-
-  static TerminalTargetPlatform _terminalPlatform() {
-    return TerminalTargetPlatform.android;
   }
 }
 
