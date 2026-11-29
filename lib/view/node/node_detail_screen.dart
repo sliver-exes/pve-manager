@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
+
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/alerts/node_alert_store.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
@@ -45,7 +47,7 @@ class NodeDetailScreen extends StatefulWidget {
 
 class _NodeDetailScreenState extends State<NodeDetailScreen> {
   late Future<_NodeDetailData> _detailFuture;
-  Timer? _refreshTimer;
+  RefreshScheduler? _scheduler;
   bool _isDetailLoading = false;
   bool _isExtendedThermalLoading = false;
   int _extendedThermalGeneration = 0;
@@ -155,20 +157,18 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   @override
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
-    _refreshTimer?.cancel();
+    _scheduler?.stop();
     _probe?.dispose();
     super.dispose();
   }
 
   void _startRefreshTimer() {
-    _refreshTimer?.cancel();
-    _refreshTimer = Timer.periodic(widget.autoRefreshIntervalListenable.value, (
-      _,
-    ) {
-      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-        _refresh();
-      }
-    });
+    final scheduler = _scheduler ??= RefreshScheduler(
+      interval: () => widget.autoRefreshIntervalListenable.value,
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: _refresh,
+    );
+    scheduler.start();
   }
 
   Future<_NodeDetailData> _loadDetail() async {
@@ -207,9 +207,10 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     }
   }
 
-  Future<void> _refresh() async {
+  /// Returns false when the refresh failed (drives the retry backoff).
+  Future<bool> _refresh() async {
     if (_isDetailLoading) {
-      return;
+      return true;
     }
 
     final future = _loadDetailTracked();
@@ -219,8 +220,10 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
 
     try {
       await future;
+      return true;
     } on Object {
       // FutureBuilder renders the error state when there is no cached detail.
+      return false;
     }
   }
 

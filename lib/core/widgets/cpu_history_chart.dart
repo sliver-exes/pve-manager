@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
@@ -313,8 +314,9 @@ class _MetricHistoryPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MetricHistoryPainter oldDelegate) {
-    return oldDelegate.values != values ||
-        oldDelegate.timestamps != timestamps ||
+    // Compare contents: a refresh that brings the same points repaints nothing.
+    return !listEquals(oldDelegate.values, values) ||
+        !listEquals(oldDelegate.timestamps, timestamps) ||
         oldDelegate.maxValue != maxValue ||
         oldDelegate.lineColor != lineColor ||
         oldDelegate.fillColor != fillColor ||

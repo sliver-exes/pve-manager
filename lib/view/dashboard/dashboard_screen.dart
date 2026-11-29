@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
+import 'package:pve_manager/data/repositories/snapshot_cache.dart';
+
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/node_status.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
@@ -41,7 +44,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const double _splitLayoutWidth = 840;
 
   late Future<PveSnapshot> _snapshotFuture;
-  Timer? _refreshTimer;
+  RefreshScheduler? _scheduler;
   bool _isSnapshotLoading = false;
   PveSnapshot? _lastSnapshot;
   _DashboardSelection? _selection;
@@ -50,6 +53,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _snapshotFuture = _loadSnapshotTracked();
+    unawaited(_seedFromCache());
     widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
     _startRefreshTimer();
   }
@@ -70,20 +74,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
-    _refreshTimer?.cancel();
+    _scheduler?.stop();
     widget.client.close();
     super.dispose();
   }
 
+  /// Paints the last known snapshot right away; the live refresh that is
+  /// already running replaces it.
+  Future<void> _seedFromCache() async {
+    final cached = await SnapshotCache.instance.load(
+      widget.client.origin,
+      widget.client.username,
+    );
+    if (!mounted || cached == null || _lastSnapshot != null) {
+      return;
+    }
+    setState(() => _lastSnapshot = cached);
+  }
+
   void _startRefreshTimer() {
-    _refreshTimer?.cancel();
-    _refreshTimer = Timer.periodic(widget.autoRefreshIntervalListenable.value, (
-      _,
-    ) {
-      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-        _refreshSnapshot();
-      }
-    });
+    final scheduler = _scheduler ??= RefreshScheduler(
+      interval: () => widget.autoRefreshIntervalListenable.value,
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: _refreshSnapshot,
+    );
+    scheduler.start();
   }
 
   Future<PveSnapshot> _loadSnapshot() async {
@@ -130,6 +145,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       storagePermissionDenied: snapshot.storagePermissionDenied,
     );
     _lastSnapshot = snapshotWithNodeUsage;
+    unawaited(
+      SnapshotCache.instance
+          .save(
+            widget.client.origin,
+            widget.client.username,
+            snapshotWithNodeUsage,
+          )
+          .catchError((Object _) {}),
+    );
     return snapshotWithNodeUsage;
   }
 
@@ -251,9 +275,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _refreshSnapshot() async {
+  /// Returns false when the refresh failed (drives the retry backoff).
+  Future<bool> _refreshSnapshot() async {
     if (_isSnapshotLoading) {
-      return;
+      return true;
     }
 
     final future = _loadSnapshotTracked();
@@ -263,8 +288,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     try {
       await future;
+      return true;
     } on Object {
       // FutureBuilder renders the error state when there is no cached snapshot.
+      return false;
     }
   }
 

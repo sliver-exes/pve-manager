@@ -10,6 +10,30 @@ class PveSnapshot {
     this.storagePermissionDenied = false,
   });
 
+  factory PveSnapshot.fromCacheJson(Map<String, dynamic> json) => PveSnapshot(
+    nodes: [
+      for (final n in (json['nodes'] as List<dynamic>? ?? const []))
+        PveNode.fromCacheJson(n as Map<String, dynamic>),
+    ],
+    resources: [
+      for (final r in (json['resources'] as List<dynamic>? ?? const []))
+        PveResource.fromCacheJson(r as Map<String, dynamic>),
+    ],
+    clusterStatus: {'name': json['clusterName']},
+    nodePermissionDenied: json['nodeDenied'] == true,
+    storagePermissionDenied: json['storageDenied'] == true,
+  );
+
+  /// Only what the dashboard shows is cached: names and usage numbers, never
+  /// credentials. The cluster status is reduced to its name.
+  Map<String, dynamic> toCacheJson() => {
+    'nodes': [for (final n in nodes) n.toCacheJson()],
+    'resources': [for (final r in resources) r.toCacheJson()],
+    'clusterName': clusterStatus['name']?.toString(),
+    'nodeDenied': nodePermissionDenied,
+    'storageDenied': storagePermissionDenied,
+  };
+
   final List<PveNode> nodes;
   final List<PveResource> resources;
   final Map<String, dynamic> clusterStatus;

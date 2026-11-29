@@ -82,6 +82,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   var _brightBold = true;
   var _font = TerminalFont.defaultFont;
   var _fontSize = terminalFontSizeDefault;
+  var _scrollback = terminalScrollbackDefault;
 
   @override
   void initState() {
@@ -96,6 +97,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
       final brightBold = await _repo.getBrightBold();
       final font = await _repo.getTerminalFont();
       final fontSize = await _repo.getTerminalFontSize();
+      final scrollback = await _repo.getTerminalScrollback();
       if (mounted) {
         setState(() {
           _choice = choice;
@@ -103,6 +105,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           _brightBold = brightBold;
           _font = font;
           _fontSize = fontSize;
+          _scrollback = scrollback;
         });
       }
     } on Object {
@@ -229,6 +232,33 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
             ),
             trailing: Text(
               l10n.terminalFontSizeValue(_fontSize.round().toString()),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        GlassCard(
+          child: ListTile(
+            leading: const Icon(Icons.history_rounded),
+            title: Text(l10n.terminalScrollbackSetting),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.terminalScrollbackSubtitle),
+                const SizedBox(height: 8),
+                SegmentedButton<int>(
+                  key: const Key('terminalScrollbackButtons'),
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final n in terminalScrollbackOptions)
+                      ButtonSegment(value: n, label: Text('$n')),
+                  ],
+                  selected: {_scrollback},
+                  onSelectionChanged: (v) {
+                    setState(() => _scrollback = v.first);
+                    unawaited(_repo.setTerminalScrollback(v.first));
+                  },
+                ),
+              ],
             ),
           ),
         ),

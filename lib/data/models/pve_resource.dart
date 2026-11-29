@@ -45,6 +45,35 @@ class PveResource {
     );
   }
 
+  /// Cache form (see SnapshotCache); not the API shape.
+  factory PveResource.fromCacheJson(Map<String, dynamic> json) => PveResource(
+    id: json['id']?.toString() ?? '-',
+    type: json['type']?.toString() ?? 'unknown',
+    name: json['name']?.toString() ?? '-',
+    node: json['node']?.toString() ?? '-',
+    status: json['status']?.toString() ?? 'unknown',
+    cpu: asDouble(json['cpu']),
+    memoryUsed: asInt(json['memoryUsed']),
+    memoryTotal: asInt(json['memoryTotal']),
+    diskUsed: asInt(json['diskUsed']),
+    diskTotal: asInt(json['diskTotal']),
+    vmid: asNullableInt(json['vmid']),
+  );
+
+  Map<String, dynamic> toCacheJson() => {
+    'id': id,
+    'type': type,
+    'name': name,
+    'node': node,
+    'status': status,
+    'cpu': cpu,
+    'memoryUsed': memoryUsed,
+    'memoryTotal': memoryTotal,
+    'diskUsed': diskUsed,
+    'diskTotal': diskTotal,
+    'vmid': vmid,
+  };
+
   final String id;
   final String type;
   final String name;

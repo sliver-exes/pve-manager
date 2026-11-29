@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
+
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
@@ -38,7 +40,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final List<PveServerConfig> _servers = <PveServerConfig>[];
   final ServerRepository _repository = ServerRepository.instance;
-  Timer? _refreshTimer;
+  RefreshScheduler? _scheduler;
   bool _isInitializing = true;
   bool _isLoading = false;
   Object? _connectingServerKey;
@@ -68,28 +70,25 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
-    _refreshTimer?.cancel();
+    _scheduler?.stop();
     super.dispose();
   }
 
   void _startRefreshTimer() {
-    _refreshTimer?.cancel();
-    _refreshTimer = Timer.periodic(widget.autoRefreshIntervalListenable.value, (
-      _,
-    ) {
-      if (mounted &&
-          !_isLoading &&
-          (ModalRoute.of(context)?.isCurrent ?? true)) {
-        _loadServers();
-      }
-    });
+    final scheduler = _scheduler ??= RefreshScheduler(
+      interval: () => widget.autoRefreshIntervalListenable.value,
+      isVisible: () =>
+          mounted && !_isLoading && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: _loadServers,
+    );
+    scheduler.start();
   }
 
-  Future<void> _loadServers() async {
+  Future<bool> _loadServers() async {
     try {
       final servers = await _repository.getServers();
       if (!mounted) {
-        return;
+        return true;
       }
       setState(() {
         _servers
@@ -97,14 +96,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ..addAll(servers);
         _isInitializing = false;
       });
+      return true;
     } on Object catch (error) {
       if (!mounted) {
-        return;
+        return false;
       }
       setState(() {
         _error = localizedError(context.l10n, error);
         _isInitializing = false;
       });
+      return false;
     }
   }
 

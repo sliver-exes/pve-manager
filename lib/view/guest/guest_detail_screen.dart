@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
+
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
@@ -47,7 +49,7 @@ class GuestDetailScreen extends StatefulWidget {
 class _GuestDetailScreenState extends State<GuestDetailScreen> {
   late PveResource _guest;
   late Future<List<GuestRrdPoint>> _historyFuture;
-  Timer? _refreshTimer;
+  RefreshScheduler? _scheduler;
   bool _isRefreshing = false;
   bool _isGuestStatusRefreshing = false;
   bool _isActionRunning = false;
@@ -97,19 +99,17 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   @override
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
-    _refreshTimer?.cancel();
+    _scheduler?.stop();
     super.dispose();
   }
 
   void _startRefreshTimer() {
-    _refreshTimer?.cancel();
-    _refreshTimer = Timer.periodic(widget.autoRefreshIntervalListenable.value, (
-      _,
-    ) {
-      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-        _refreshData();
-      }
-    });
+    final scheduler = _scheduler ??= RefreshScheduler(
+      interval: () => widget.autoRefreshIntervalListenable.value,
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: _refreshData,
+    );
+    scheduler.start();
   }
 
   Future<List<GuestRrdPoint>> _loadHistory() async {
@@ -121,9 +121,10 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     return history;
   }
 
-  Future<void> _refreshData() async {
+  /// Returns false when the refresh failed (drives the retry backoff).
+  Future<bool> _refreshData() async {
     if (_isRefreshing) {
-      return;
+      return true;
     }
 
     _isRefreshing = true;
@@ -136,8 +137,10 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
 
     try {
       await historyFuture;
+      return true;
     } on Object {
       // FutureBuilder renders the error when there is no cached history.
+      return false;
     } finally {
       _isRefreshing = false;
     }

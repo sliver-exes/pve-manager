@@ -2211,6 +2211,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.'**
   String get reduceTransparencySettingSubtitle;
+
+  /// No description provided for @terminalScrollbackSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrollback'**
+  String get terminalScrollbackSetting;
+
+  /// No description provided for @terminalScrollbackLines.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} lines'**
+  String terminalScrollbackLines(String count);
+
+  /// No description provided for @terminalScrollbackSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines kept for scrolling back. Less uses less memory. Applies to the next terminal you open.'**
+  String get terminalScrollbackSubtitle;
 }
 
 class _AppLocalizationsDelegate

@@ -34,6 +34,9 @@ class ProxmoxClient {
     this.ignoreCertificateErrors = false,
   }) : _httpClient = HttpClient() {
     _httpClient.connectionTimeout = const Duration(seconds: 15);
+    // One keep-alive client per server: connections stay open between the
+    // periodic refreshes instead of redoing the TLS handshake every time.
+    _httpClient.idleTimeout = const Duration(seconds: 90);
     _httpClient.badCertificateCallback =
         (X509Certificate cert, String host, int port) =>
             ignoreCertificateErrors;

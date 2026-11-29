@@ -20,6 +20,25 @@ class PveNode {
     );
   }
 
+  /// Cache form (see SnapshotCache); not the API shape.
+  factory PveNode.fromCacheJson(Map<String, dynamic> json) => PveNode(
+    name: json['name']?.toString() ?? '-',
+    status: json['status']?.toString() ?? 'unknown',
+    cpu: asDouble(json['cpu']),
+    memoryUsed: asInt(json['memoryUsed']),
+    memoryTotal: asInt(json['memoryTotal']),
+    hasDetailPermission: json['perm'] != false,
+  );
+
+  Map<String, dynamic> toCacheJson() => {
+    'name': name,
+    'status': status,
+    'cpu': cpu,
+    'memoryUsed': memoryUsed,
+    'memoryTotal': memoryTotal,
+    'perm': hasDetailPermission,
+  };
+
   final String name;
   final String status;
   final double cpu;

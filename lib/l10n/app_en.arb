@@ -639,5 +639,15 @@
   "accentGreen": "Green",
   "accentDynamic": "Dynamic (Material You)",
   "reduceTransparencySetting": "Reduce transparency",
-  "reduceTransparencySettingSubtitle": "Solid surfaces instead of blur and glass. Faster on older devices and easier to read."
+  "reduceTransparencySettingSubtitle": "Solid surfaces instead of blur and glass. Faster on older devices and easier to read.",
+  "terminalScrollbackSetting": "Scrollback",
+  "terminalScrollbackLines": "{count} lines",
+  "@terminalScrollbackLines": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "terminalScrollbackSubtitle": "Lines kept for scrolling back. Less uses less memory. Applies to the next terminal you open."
 }

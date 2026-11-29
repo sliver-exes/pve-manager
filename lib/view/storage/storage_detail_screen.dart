@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
+
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
@@ -37,7 +39,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   late Future<PveStorageDetail> _detailFuture;
   final Map<_StorageSection, Future<List<PveStorageContent>>> _contentFutures =
       {};
-  Timer? _refreshTimer;
+  RefreshScheduler? _scheduler;
   PveStorageDetail? _lastDetail;
   _StorageSection _section = _StorageSection.overview;
   bool _isRefreshing = false;
@@ -73,19 +75,17 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   @override
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
-    _refreshTimer?.cancel();
+    _scheduler?.stop();
     super.dispose();
   }
 
   void _startRefreshTimer() {
-    _refreshTimer?.cancel();
-    _refreshTimer = Timer.periodic(widget.autoRefreshIntervalListenable.value, (
-      _,
-    ) {
-      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
-        unawaited(_refresh());
-      }
-    });
+    final scheduler = _scheduler ??= RefreshScheduler(
+      interval: () => widget.autoRefreshIntervalListenable.value,
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: _refresh,
+    );
+    scheduler.start();
   }
 
   Future<PveStorageDetail> _loadDetail() async {
@@ -117,9 +117,10 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     return future;
   }
 
-  Future<void> _refresh() async {
+  /// Returns false when the refresh failed (drives the retry backoff).
+  Future<bool> _refresh() async {
     if (_isRefreshing) {
-      return;
+      return true;
     }
 
     _isRefreshing = true;
@@ -142,8 +143,10 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
       if (section.contentType != null) {
         await _loadContent(section);
       }
+      return true;
     } on Object {
       // FutureBuilder shows the error while keeping the last detail visible.
+      return false;
     } finally {
       _isRefreshing = false;
     }

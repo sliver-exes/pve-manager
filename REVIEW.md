@@ -59,3 +59,12 @@ The node hardware probe is a fixed, read-only sysfs command (`/sys/class/hwmon`,
 ## Update 2026-11-29 (vendored xterm)
 
 The `xterm` dependency is no longer a git reference. The exact source of `leynier/xterm.dart` commit `9bfa02d74b6c2137173bf4b32002841486ea65a8` is copied into `packages/xterm/` (MIT licence kept in `packages/xterm/LICENSE`; provenance in `packages/xterm/NOTICE.md`; original by TerminalStudio, fork by leynier). Our only change is a bold-as-bright option, about 45 lines in `lib/src/ui/painter.dart`, `lib/src/ui/render.dart` and `lib/src/terminal_view.dart`: with `TerminalView(boldAsBright: true)`, a bold cell whose foreground is ANSI colour 0-7 is drawn with colour 8-15. Default off in the package, on in the app (Settings, "Bright bold colours"). Covered by `test/bold_as_bright_test.dart`. The pubspec now has no git dependency.
+
+## Update 2026-11-29 (release r10)
+
+- New assets: terminal fonts in `assets/fonts/` (Ubuntu Mono, Ubuntu Font Licence 1.0; JetBrains Mono, Fira Code and Source Code Pro, SIL OFL 1.1), Regular and Bold only, about 1.9 MB. Licence files, sources and sha256 are in `assets/fonts/FONTS.md`. They are bundled in the APK and loaded from assets; nothing is fetched at runtime.
+- No new network destinations in `lib/`: the app still talks only to the Proxmox servers you configure. A grep of the r10 diff for URLs, new clients and sockets finds none. Still one HttpClient per server (now with a longer keep-alive).
+- New local data: the dashboard cache in shared preferences holds node and guest names, status and usage numbers per server and user, for up to 7 days. It holds no credentials, tickets or tokens. It is app-private like the other settings.
+- R8 code shrinking (`minifyEnabled`/`shrinkResources`) was considered and skipped on purpose: it adds build time, the size gain for a Flutter app is small, and missing keep rules could crash plugins at runtime in a way that cannot be fully tested here.
+- Terminal prompt setup no longer runs `clear`. It still types one line into the shell (session only, removed from history) and now hides its echo locally; if no new prompt appears within 2 s, or output exceeds 64 KB, everything buffered is shown unchanged.
+
