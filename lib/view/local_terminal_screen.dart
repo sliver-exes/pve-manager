@@ -19,12 +19,14 @@ class LocalTerminalScreen extends StatefulWidget {
     required String node,
     super.key,
   }) : _node = node,
-       _guest = null;
+       _guest = null,
+       serialPort = null;
 
   const LocalTerminalScreen.guest({
     required this.title,
     required this.client,
     required PveResource guest,
+    this.serialPort,
     super.key,
   }) : _node = null,
        _guest = guest;
@@ -33,6 +35,9 @@ class LocalTerminalScreen extends StatefulWidget {
   final ProxmoxClient client;
   final String? _node;
   final PveResource? _guest;
+
+  /// Serial port (for example `serial0`) when attaching to a QEMU VM console.
+  final String? serialPort;
 
   @override
   State<LocalTerminalScreen> createState() => _LocalTerminalScreenState();
@@ -169,7 +174,10 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   Future<NodeTerminalSession> _createSession() {
     final guest = widget._guest;
     if (guest != null) {
-      return widget.client.createGuestTerminalSession(guest);
+      return widget.client.createGuestTerminalSession(
+        guest,
+        serial: widget.serialPort,
+      );
     }
     return widget.client.createNodeTerminalSession(widget._node!);
   }
@@ -207,6 +215,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
 
       _setConnectionState(_TerminalConnectionState.connected, null);
       _sendCurrentSize();
+      _wakeSerialConsole();
       _requestKeyboardAfterFrame(clearSelection: false);
       final remaining = data.substring(2);
       if (remaining.isNotEmpty) {
@@ -233,6 +242,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
 
       _setConnectionState(_TerminalConnectionState.connected, null);
       _sendCurrentSize();
+      _wakeSerialConsole();
       _requestKeyboardAfterFrame(clearSelection: false);
       if (bytes.length > 2) {
         _outputBytesController.add(bytes.sublist(2));
@@ -259,6 +269,20 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       return;
     }
     _connection?.socket.add('1:$columns:$rows:');
+  }
+
+  /// A serial getty only prints its login prompt after receiving input.
+  void _wakeSerialConsole() {
+    if (widget.serialPort != null) {
+      _sendInput('\r');
+    }
+  }
+
+  /// Serial consoles get no resize events, so set the size with stty.
+  void _fitSerialSize() {
+    _sendInput(
+      'stty rows ${_terminal.viewHeight} cols ${_terminal.viewWidth}\r',
+    );
   }
 
   void _sendCurrentSize() {
@@ -537,6 +561,14 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
             onPressed: _pasteClipboard,
             icon: const Icon(Icons.content_paste_rounded),
           ),
+          if (widget.serialPort != null)
+            IconButton(
+              tooltip: context.l10n.fitSize,
+              onPressed: _connectionState == _TerminalConnectionState.connected
+                  ? _fitSerialSize
+                  : null,
+              icon: const Icon(Icons.fit_screen_rounded),
+            ),
           IconButton(
             tooltip: context.l10n.reconnect,
             onPressed:

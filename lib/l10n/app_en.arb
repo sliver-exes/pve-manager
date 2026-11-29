@@ -294,6 +294,23 @@
       "name": {}
     }
   },
+  "openTerminal": "Terminal",
+  "openDisplayVnc": "Display (VNC)",
+  "hasDesktopPreference": "Has desktop",
+  "hasDesktopPreferenceHint": "Make Display (VNC) the main button for this VM",
+  "serialTerminalTitle": "{name} ({port})",
+  "@serialTerminalTitle": {
+    "placeholders": {
+      "name": {},
+      "port": {}
+    }
+  },
+  "fitSize": "Fit size",
+  "noSerialConsoleIntro": "No serial console. To use the terminal:",
+  "noSerialConsoleStepHost": "On the Proxmox host run",
+  "noSerialConsoleStepGuest": "Fully power-cycle the VM, then inside the VM run",
+  "copyCommand": "Copy command",
+  "commandCopied": "Command copied",
   "guestActionSent": "{name} {action} request sent",
   "@guestActionSent": {
     "placeholders": {

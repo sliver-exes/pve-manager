@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/guest_config.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
+import 'package:pve_manager/data/models/guest_terminal_info.dart';
 import 'package:pve_manager/data/models/node_log_entry.dart';
 import 'package:pve_manager/data/models/node_power_action.dart';
 import 'package:pve_manager/data/models/node_rrd_point.dart';
@@ -862,10 +863,31 @@ class ProxmoxClient {
     return _createTerminalSession(nodeTerminalApiPath(node));
   }
 
+  /// Opens a terminal session. For QEMU VMs [serial] (for example `serial0`)
+  /// selects the serial port that termproxy attaches to.
   Future<NodeTerminalSession> createGuestTerminalSession(
-    PveResource guest,
-  ) async {
-    return _createTerminalSession(guestTerminalApiPath(guest));
+    PveResource guest, {
+    String? serial,
+  }) async {
+    return _createTerminalSession(
+      guestTerminalApiPath(guest),
+      serial: guest.type == 'qemu' ? serial : null,
+    );
+  }
+
+  /// Reads the serial port and `vga` settings of a QEMU VM.
+  Future<GuestTerminalInfo> getGuestTerminalInfo(PveResource guest) async {
+    if (!guest.isGuest || guest.type != 'qemu') {
+      throw const ProxmoxApiException(ProxmoxErrorCode.guestActionOnly);
+    }
+    final response = await _request(
+      'GET',
+      '/nodes/${guest.node}/qemu/${guest.vmid}/config',
+    );
+    final data = response['data'];
+    return GuestTerminalInfo.fromConfig(
+      data is Map<String, dynamic> ? data : const <String, dynamic>{},
+    );
   }
 
   String nodeTerminalApiPath(String node) {
@@ -873,11 +895,11 @@ class ProxmoxClient {
   }
 
   String guestTerminalApiPath(PveResource guest) {
-    if (!guest.isGuest || guest.type != 'lxc') {
+    if (!guest.isGuest || (guest.type != 'lxc' && guest.type != 'qemu')) {
       throw const ProxmoxApiException(ProxmoxErrorCode.guestActionOnly);
     }
 
-    return '/nodes/${guest.node}/lxc/${guest.vmid}';
+    return '/nodes/${guest.node}/${guest.type}/${guest.vmid}';
   }
 
   Future<ProxmoxTerminalConnection> connectTerminalWebSocket({
@@ -961,8 +983,15 @@ class ProxmoxClient {
     _httpClient.close(force: true);
   }
 
-  Future<NodeTerminalSession> _createTerminalSession(String apiPath) async {
-    final response = await _request('POST', '$apiPath/termproxy');
+  Future<NodeTerminalSession> _createTerminalSession(
+    String apiPath, {
+    String? serial,
+  }) async {
+    final response = await _request(
+      'POST',
+      '$apiPath/termproxy',
+      body: serial == null ? null : {'serial': serial},
+    );
     final data = response['data'];
 
     if (data is! Map<String, dynamic>) {

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
+import 'package:pve_manager/data/models/guest_terminal_info.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/data/services/remote_console_launcher.dart';
@@ -14,6 +16,7 @@ import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/core/widgets/performance_history_card.dart';
 import 'package:pve_manager/view/guest/guest_config_screen.dart';
+import 'package:pve_manager/view/guest/guest_console_card.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 
 class GuestDetailScreen extends StatefulWidget {
@@ -48,6 +51,10 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   int _guestStatusGeneration = 0;
   List<GuestRrdPoint>? _lastHistory;
   String _timeframe = 'hour';
+  GuestTerminalInfo? _terminalInfo;
+  bool _isTerminalInfoLoading = false;
+  bool _preferDisplay = false;
+  int _terminalInfoGeneration = 0;
 
   static const _timeframes = <String>['hour', 'day', 'week', 'month', 'year'];
 
@@ -56,6 +63,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     super.initState();
     _guest = widget.client.applyCachedGuestDiskUsage(widget.guest);
     _historyFuture = _loadHistory();
+    unawaited(_loadTerminalInfo());
     unawaited(_refreshGuestStatus(notifyStart: false));
     widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
     _startRefreshTimer();
@@ -70,6 +78,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       _guest = widget.client.applyCachedGuestDiskUsage(widget.guest);
       _lastHistory = null;
       _historyFuture = _loadHistory();
+      unawaited(_loadTerminalInfo());
       unawaited(_refreshGuestStatus(notifyStart: false));
     }
     if (oldWidget.autoRefreshIntervalListenable !=
@@ -171,11 +180,86 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     });
   }
 
-  Future<void> _openConsole() async {
+  /// Loads the VM's serial/vga settings and the per-VM display preference.
+  /// Any failure leaves [_terminalInfo] null, which falls back to Display.
+  Future<void> _loadTerminalInfo() async {
+    final guest = widget.guest;
+    final vmid = guest.vmid;
+    final generation = ++_terminalInfoGeneration;
+    if (guest.type != 'qemu' || vmid == null) {
+      _terminalInfo = null;
+      _isTerminalInfoLoading = false;
+      return;
+    }
+    _isTerminalInfoLoading = true;
+    _terminalInfo = null;
+    GuestTerminalInfo? info;
+    var prefer = false;
+    try {
+      info = await widget.client.getGuestTerminalInfo(guest);
+    } on Object {
+      info = null;
+    }
+    try {
+      prefer = await AppSettingsRepository.instance.getPreferDisplay(
+        widget.client.origin,
+        vmid,
+      );
+    } on Object {
+      prefer = false;
+    }
+    if (!mounted || generation != _terminalInfoGeneration) {
+      return;
+    }
+    setState(() {
+      _terminalInfo = info;
+      _preferDisplay = prefer;
+      _isTerminalInfoLoading = false;
+    });
+  }
+
+  Future<void> _setPreferDisplay(bool value) async {
+    final vmid = widget.guest.vmid;
+    setState(() => _preferDisplay = value);
+    if (vmid == null) {
+      return;
+    }
+    try {
+      await AppSettingsRepository.instance.setPreferDisplay(
+        widget.client.origin,
+        vmid,
+        value,
+      );
+    } on Object {
+      // The preference stays in memory for this session.
+    }
+  }
+
+  Future<void> _openSerialTerminal() async {
+    final guest = widget.guest;
+    final port = _terminalInfo?.serialPort;
+    if (port == null) {
+      return;
+    }
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LocalTerminalScreen.guest(
+          title: context.l10n.serialTerminalTitle(guest.name, port),
+          client: widget.client,
+          guest: guest,
+          serialPort: port,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDisplay() => _openConsole(forceDisplay: true);
+
+  Future<void> _openConsole({bool forceDisplay = false}) async {
     final guest = widget.guest;
     final l10n = context.l10n;
     try {
-      if (guest.type == 'lxc') {
+      if (guest.type == 'lxc' && !forceDisplay) {
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute<void>(
             builder: (_) => LocalTerminalScreen.guest(
@@ -396,25 +480,36 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Card(
-            color: Theme.of(context).colorScheme.surfaceContainerLowest,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton.tonalIcon(
-                onPressed: _openConsole,
-                icon: Icon(
-                  guest.type == 'qemu'
-                      ? Icons.desktop_windows_rounded
-                      : Icons.terminal_rounded,
-                ),
-                label: Text(
-                  guest.type == 'qemu'
-                      ? l10n.openRemoteVnc
-                      : l10n.openRemoteTerminal,
+          if (guest.type == 'qemu' && guest.vmid != null)
+            GuestConsoleCard(
+              vmid: guest.vmid!,
+              info: _terminalInfo,
+              isLoading: _isTerminalInfoLoading,
+              preferDisplay: _preferDisplay,
+              onPreferDisplayChanged: _setPreferDisplay,
+              onOpenTerminal: _openSerialTerminal,
+              onOpenDisplay: _openDisplay,
+            )
+          else
+            Card(
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: FilledButton.tonalIcon(
+                  onPressed: _openConsole,
+                  icon: Icon(
+                    guest.type == 'qemu'
+                        ? Icons.desktop_windows_rounded
+                        : Icons.terminal_rounded,
+                  ),
+                  label: Text(
+                    guest.type == 'qemu'
+                        ? l10n.openRemoteVnc
+                        : l10n.openRemoteTerminal,
+                  ),
                 ),
               ),
             ),
-          ),
           const SizedBox(height: 16),
           _GuestTimeframeSelector(
             values: _timeframes,

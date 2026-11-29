@@ -11,6 +11,7 @@ This repository is a copy of [Canary233/PVE_Manager](https://github.com/Canary23
 - The update checker was removed, so the app now connects only to your Proxmox server.
 - Unused `cupertino_icons` removed.
 - README and tests translated to English.
+- VMs: native serial terminal (Terminal) with Display (VNC) for desktop VMs; per-VM 'Has desktop' preference.
 
 ### CI and releases
 

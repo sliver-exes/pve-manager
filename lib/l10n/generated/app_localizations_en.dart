@@ -599,7 +599,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openVnc => 'Open VNC';
 
   @override
-  String get openTerminal => 'Open terminal';
+  String get openTerminal => 'Terminal';
 
   @override
   String get openRemoteVnc => 'Open remote VNC';
@@ -616,6 +616,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String terminalTitle(Object name) {
     return '$name terminal';
   }
+
+  @override
+  String get openDisplayVnc => 'Display (VNC)';
+
+  @override
+  String get hasDesktopPreference => 'Has desktop';
+
+  @override
+  String get hasDesktopPreferenceHint =>
+      'Make Display (VNC) the main button for this VM';
+
+  @override
+  String serialTerminalTitle(Object name, Object port) {
+    return '$name ($port)';
+  }
+
+  @override
+  String get fitSize => 'Fit size';
+
+  @override
+  String get noSerialConsoleIntro => 'No serial console. To use the terminal:';
+
+  @override
+  String get noSerialConsoleStepHost => 'On the Proxmox host run';
+
+  @override
+  String get noSerialConsoleStepGuest =>
+      'Fully power-cycle the VM, then inside the VM run';
+
+  @override
+  String get copyCommand => 'Copy command';
+
+  @override
+  String get commandCopied => 'Command copied';
 
   @override
   String guestActionSent(Object name, Object action) {

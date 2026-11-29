@@ -1213,7 +1213,7 @@ abstract class AppLocalizations {
   /// No description provided for @openTerminal.
   ///
   /// In en, this message translates to:
-  /// **'Open terminal'**
+  /// **'Terminal'**
   String get openTerminal;
 
   /// No description provided for @openRemoteVnc.
@@ -1239,6 +1239,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} terminal'**
   String terminalTitle(Object name);
+
+  /// No description provided for @openDisplayVnc.
+  ///
+  /// In en, this message translates to:
+  /// **'Display (VNC)'**
+  String get openDisplayVnc;
+
+  /// No description provided for @hasDesktopPreference.
+  ///
+  /// In en, this message translates to:
+  /// **'Has desktop'**
+  String get hasDesktopPreference;
+
+  /// No description provided for @hasDesktopPreferenceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Display (VNC) the main button for this VM'**
+  String get hasDesktopPreferenceHint;
+
+  /// No description provided for @serialTerminalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({port})'**
+  String serialTerminalTitle(Object name, Object port);
+
+  /// No description provided for @fitSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit size'**
+  String get fitSize;
+
+  /// No description provided for @noSerialConsoleIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'No serial console. To use the terminal:'**
+  String get noSerialConsoleIntro;
+
+  /// No description provided for @noSerialConsoleStepHost.
+  ///
+  /// In en, this message translates to:
+  /// **'On the Proxmox host run'**
+  String get noSerialConsoleStepHost;
+
+  /// No description provided for @noSerialConsoleStepGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Fully power-cycle the VM, then inside the VM run'**
+  String get noSerialConsoleStepGuest;
+
+  /// No description provided for @copyCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy command'**
+  String get copyCommand;
+
+  /// No description provided for @commandCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Command copied'**
+  String get commandCopied;
 
   /// No description provided for @guestActionSent.
   ///

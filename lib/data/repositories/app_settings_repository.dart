@@ -28,4 +28,17 @@ class AppSettingsRepository {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setInt(_autoRefreshSecondsKey, interval.inSeconds);
   }
+
+  static String preferDisplayKey(String serverId, int vmid) =>
+      'prefer_display:$serverId:$vmid';
+
+  Future<bool> getPreferDisplay(String serverId, int vmid) async {
+    final preferences = await SharedPreferences.getInstance();
+    return preferences.getBool(preferDisplayKey(serverId, vmid)) ?? false;
+  }
+
+  Future<void> setPreferDisplay(String serverId, int vmid, bool value) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(preferDisplayKey(serverId, vmid), value);
+  }
 }
