@@ -279,7 +279,7 @@
   "capacity": "Capacity",
   "powerActions": "Power actions",
   "openVnc": "Open VNC",
-  "openTerminal": "Open terminal",
+  "openTerminal": "Terminal",
   "openRemoteVnc": "Open remote VNC",
   "openRemoteTerminal": "Open remote terminal",
   "vncTitle": "{name} VNC",
@@ -294,7 +294,6 @@
       "name": {}
     }
   },
-  "openTerminal": "Terminal",
   "openDisplayVnc": "Display (VNC)",
   "hasDesktopPreference": "Has desktop",
   "hasDesktopPreferenceHint": "Make Display (VNC) the main button for this VM",
@@ -465,5 +464,139 @@
         "type": "int"
       }
     }
-  }
+  },
+  "alertsSection": "Alerts",
+  "alertCpuWarn": "CPU warning temperature",
+  "alertBoardWarn": "Board / other sensor warning",
+  "alertTempValue": "{value} °C",
+  "@alertTempValue": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "alertThresholdDialogTitle": "Warning temperature (°C)",
+  "alertThresholdRange": "Enter a value from {min} to {max}",
+  "@alertThresholdRange": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "alertFanStall": "Fan stall alert",
+  "alertFanStallSubtitle": "Warn when a fan reads 0 RPM while the CPU is warm, or after it was spinning",
+  "backgroundChecks": "Background checks",
+  "backgroundChecksSubtitle": "Checks node hardware periodically while the app is closed. Each check opens one shell session per node, which shows in the Proxmox task log.",
+  "backgroundCheckInterval": "Check every",
+  "minutesInterval": "{minutes} min",
+  "@minutesInterval": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsDenied": "Notification permission was denied, so background checks stay off.",
+  "alertCpuHot": "CPU at {value} °C (warning at {limit} °C)",
+  "@alertCpuHot": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "alertBoardHot": "{sensor} at {value} °C (warning at {limit} °C)",
+  "@alertBoardHot": {
+    "placeholders": {
+      "sensor": {},
+      "value": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "alertFanStalled": "Fan stalled: {fan} reads 0 RPM",
+  "@alertFanStalled": {
+    "placeholders": {
+      "fan": {}
+    }
+  },
+  "alertBadgeTooltip": "Hardware warning",
+  "alertNotificationTitle": "Hardware alert: {node}",
+  "@alertNotificationTitle": {
+    "placeholders": {
+      "node": {}
+    }
+  },
+  "alertChannelName": "Hardware alerts",
+  "alertChannelDescription": "Overheating and fan stall warnings from background checks",
+  "snapshots": "Snapshots",
+  "snapshotsEmpty": "No snapshots yet",
+  "snapshotYouAreHere": "You are here",
+  "snapshotParent": "Parent: {parent}",
+  "@snapshotParent": {
+    "placeholders": {
+      "parent": {}
+    }
+  },
+  "snapshotIncludesRam": "Includes RAM",
+  "createSnapshot": "Create snapshot",
+  "snapshotName": "Name",
+  "snapshotNameInvalid": "Start with a letter, then 1 to 39 letters, digits, _ or -",
+  "snapshotDescription": "Description (optional)",
+  "snapshotIncludeRam": "Include RAM",
+  "snapshotRollback": "Roll back",
+  "snapshotRollbackTitle": "Roll back to {name}?",
+  "@snapshotRollbackTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "snapshotRollbackWarning": "The current state of this guest will be lost and replaced by the snapshot. This cannot be undone.",
+  "snapshotTypeToConfirm": "Type {name} to confirm",
+  "@snapshotTypeToConfirm": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "snapshotDeleteTitle": "Delete snapshot {name}?",
+  "@snapshotDeleteTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "snapshotDeleteWarning": "The snapshot will be removed permanently.",
+  "snapshotTaskRunning": "Working on the server...",
+  "snapshotTaskDone": "Done",
+  "snapshotTaskFailed": "The task failed: {reason}",
+  "@snapshotTaskFailed": {
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "snapshotTaskTimeout": "Still running on the server. Refresh to check the result.",
+  "snapshotNoPermission": "You do not have permission for snapshots on this guest.",
+  "appLock": "App lock",
+  "appLockSubtitle": "Ask for the device PIN, pattern, password or biometrics when opening the app. Stays on this device.",
+  "appLockTimeout": "Lock after",
+  "appLockImmediately": "Immediately",
+  "appLockOneMinute": "1 minute in background",
+  "appLockFiveMinutes": "5 minutes in background",
+  "appLockUnavailable": "Set up a screen lock (PIN, pattern, password or biometrics) in Android settings to use app lock.",
+  "appLockReason": "Unlock PVE Manager",
+  "appLockedTitle": "PVE Manager is locked",
+  "appLockFailed": "Authentication did not succeed.",
+  "unlock": "Unlock",
+  "hideInRecents": "Hide content in recent apps",
+  "hideInRecentsSubtitle": "Blanks the app preview in the recent apps list and blocks screenshots."
 }

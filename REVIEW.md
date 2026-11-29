@@ -30,3 +30,26 @@ The only network call that did not go to a Proxmox server, the GitHub update che
 ## Update 2026-11-29 (node hardware probe)
 
 The node hardware probe is a fixed, read-only sysfs command (`/sys/class/hwmon`, `thermal_zone`, `net`). It runs only inside your own node shell session (the same termproxy session the Terminal button opens, with your own login) and no user input is interpolated into it. No data leaves the app or the Proxmox server. It opens one shell session per node visit, which appears in the Proxmox task log, and can be turned off in Settings.
+
+## Update 2026-11-29 (release r5)
+
+**New dependencies and why**
+- `workmanager` 0.10.10 (fluttercommunity): schedules the optional periodic hardware check.
+- `flutter_local_notifications` 23.0.4: posts the alert notifications.
+- `local_auth` 3.0.2 (flutter.dev): device-credential and biometric prompt for the app lock.
+- `sqflite_common_ffi` moved to dev dependencies (tests only); `webview_windows` removed.
+
+**New permissions** (Android manifest, merged from the plugins): `POST_NOTIFICATIONS` (asked at runtime only when background checks are switched on), `USE_BIOMETRIC` (app lock). The plugins also merge `VIBRATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SHORT_SERVICE` and, via WorkManager, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK` and `ACCESS_NETWORK_STATE`.
+
+**Background checks are opt-in.** They are off by default. When enabled, each run signs in to each saved server (servers that need two-factor login are skipped), and for every online node opens one shell session, takes one reading with the same fixed, read-only sysfs probe as the node screen, and closes it. No input is interpolated into the probe, and nothing is sent anywhere except to your own Proxmox hosts and a local notification. Each check shows in the Proxmox task log. The same alert on the same node is notified at most once per 6 hours. Nodes without shell access are skipped. The switch for the hardware probe in Settings also stops background checks.
+
+**The app lock is local only.** It uses the Android system prompt (PIN, pattern, password or biometrics). Nothing is stored or sent; only the on/off choice and the timeout are kept in app preferences. If the device no longer has a screen lock, the app does not lock. "Hide content in recent apps" sets `FLAG_SECURE` on the main window (the full-screen console window is not covered).
+
+**Snapshots** use the standard Proxmox snapshot API with the signed-in user's own permissions; rollback needs the snapshot name typed, delete needs a confirmation, and permission errors are shown as such.
+
+**Strip and hardening**
+- Removed the Windows, iOS and web folders, `webview_windows` and the Windows/web code branches; non-Android platforms report the console as unsupported.
+- `sqflite_common_ffi` no longer ships in the app.
+- Release builds fail with a clear error when `key.properties` is missing (no debug-key fallback); debug builds are unaffected.
+- `distributionSha256Sum` pinned for `gradle-9.1.0-all.zip`.
+- Every `uses:` in the release workflow is pinned to a full commit SHA (tag kept in a comment); checked with actionlint.

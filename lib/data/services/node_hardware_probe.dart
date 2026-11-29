@@ -299,3 +299,43 @@ class NodeHardwareProbe extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// Opens one probe session, takes ONE reading, and closes the session.
+/// Returns null when the probe is unavailable (no shell access, timeout).
+/// Used by the background check; the node screen keeps its own long probe.
+Future<NodeHardware?> readHardwareOnce(
+  ProbeTransportFactory transportFactory, {
+  Duration beginTimeout = const Duration(seconds: 15),
+  Duration overallTimeout = const Duration(seconds: 30),
+  String? nonce,
+}) async {
+  final probe = NodeHardwareProbe(
+    transportFactory: transportFactory,
+    interval: const Duration(days: 1),
+    beginTimeout: beginTimeout,
+    nonce: nonce,
+  );
+  final done = Completer<void>();
+  void check() {
+    if (probe.state == NodeHardwareProbeState.available ||
+        probe.state == NodeHardwareProbeState.unavailable) {
+      if (!done.isCompleted) {
+        done.complete();
+      }
+    }
+  }
+
+  probe.addListener(check);
+  try {
+    unawaited(probe.start());
+    await done.future.timeout(overallTimeout);
+    return probe.state == NodeHardwareProbeState.available
+        ? probe.hardware
+        : null;
+  } on TimeoutException {
+    return null;
+  } finally {
+    probe.removeListener(check);
+    probe.dispose();
+  }
+}

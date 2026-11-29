@@ -904,4 +904,202 @@ class AppLocalizationsEn extends AppLocalizations {
   String durationMinutes(int minutes) {
     return '${minutes}m';
   }
+
+  @override
+  String get alertsSection => 'Alerts';
+
+  @override
+  String get alertCpuWarn => 'CPU warning temperature';
+
+  @override
+  String get alertBoardWarn => 'Board / other sensor warning';
+
+  @override
+  String alertTempValue(int value) {
+    return '$value °C';
+  }
+
+  @override
+  String get alertThresholdDialogTitle => 'Warning temperature (°C)';
+
+  @override
+  String alertThresholdRange(int min, int max) {
+    return 'Enter a value from $min to $max';
+  }
+
+  @override
+  String get alertFanStall => 'Fan stall alert';
+
+  @override
+  String get alertFanStallSubtitle =>
+      'Warn when a fan reads 0 RPM while the CPU is warm, or after it was spinning';
+
+  @override
+  String get backgroundChecks => 'Background checks';
+
+  @override
+  String get backgroundChecksSubtitle =>
+      'Checks node hardware periodically while the app is closed. Each check opens one shell session per node, which shows in the Proxmox task log.';
+
+  @override
+  String get backgroundCheckInterval => 'Check every';
+
+  @override
+  String minutesInterval(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get notificationsDenied =>
+      'Notification permission was denied, so background checks stay off.';
+
+  @override
+  String alertCpuHot(String value, int limit) {
+    return 'CPU at $value °C (warning at $limit °C)';
+  }
+
+  @override
+  String alertBoardHot(Object sensor, String value, int limit) {
+    return '$sensor at $value °C (warning at $limit °C)';
+  }
+
+  @override
+  String alertFanStalled(Object fan) {
+    return 'Fan stalled: $fan reads 0 RPM';
+  }
+
+  @override
+  String get alertBadgeTooltip => 'Hardware warning';
+
+  @override
+  String alertNotificationTitle(Object node) {
+    return 'Hardware alert: $node';
+  }
+
+  @override
+  String get alertChannelName => 'Hardware alerts';
+
+  @override
+  String get alertChannelDescription =>
+      'Overheating and fan stall warnings from background checks';
+
+  @override
+  String get snapshots => 'Snapshots';
+
+  @override
+  String get snapshotsEmpty => 'No snapshots yet';
+
+  @override
+  String get snapshotYouAreHere => 'You are here';
+
+  @override
+  String snapshotParent(Object parent) {
+    return 'Parent: $parent';
+  }
+
+  @override
+  String get snapshotIncludesRam => 'Includes RAM';
+
+  @override
+  String get createSnapshot => 'Create snapshot';
+
+  @override
+  String get snapshotName => 'Name';
+
+  @override
+  String get snapshotNameInvalid =>
+      'Start with a letter, then 1 to 39 letters, digits, _ or -';
+
+  @override
+  String get snapshotDescription => 'Description (optional)';
+
+  @override
+  String get snapshotIncludeRam => 'Include RAM';
+
+  @override
+  String get snapshotRollback => 'Roll back';
+
+  @override
+  String snapshotRollbackTitle(Object name) {
+    return 'Roll back to $name?';
+  }
+
+  @override
+  String get snapshotRollbackWarning =>
+      'The current state of this guest will be lost and replaced by the snapshot. This cannot be undone.';
+
+  @override
+  String snapshotTypeToConfirm(Object name) {
+    return 'Type $name to confirm';
+  }
+
+  @override
+  String snapshotDeleteTitle(Object name) {
+    return 'Delete snapshot $name?';
+  }
+
+  @override
+  String get snapshotDeleteWarning =>
+      'The snapshot will be removed permanently.';
+
+  @override
+  String get snapshotTaskRunning => 'Working on the server...';
+
+  @override
+  String get snapshotTaskDone => 'Done';
+
+  @override
+  String snapshotTaskFailed(Object reason) {
+    return 'The task failed: $reason';
+  }
+
+  @override
+  String get snapshotTaskTimeout =>
+      'Still running on the server. Refresh to check the result.';
+
+  @override
+  String get snapshotNoPermission =>
+      'You do not have permission for snapshots on this guest.';
+
+  @override
+  String get appLock => 'App lock';
+
+  @override
+  String get appLockSubtitle =>
+      'Ask for the device PIN, pattern, password or biometrics when opening the app. Stays on this device.';
+
+  @override
+  String get appLockTimeout => 'Lock after';
+
+  @override
+  String get appLockImmediately => 'Immediately';
+
+  @override
+  String get appLockOneMinute => '1 minute in background';
+
+  @override
+  String get appLockFiveMinutes => '5 minutes in background';
+
+  @override
+  String get appLockUnavailable =>
+      'Set up a screen lock (PIN, pattern, password or biometrics) in Android settings to use app lock.';
+
+  @override
+  String get appLockReason => 'Unlock PVE Manager';
+
+  @override
+  String get appLockedTitle => 'PVE Manager is locked';
+
+  @override
+  String get appLockFailed => 'Authentication did not succeed.';
+
+  @override
+  String get unlock => 'Unlock';
+
+  @override
+  String get hideInRecents => 'Hide content in recent apps';
+
+  @override
+  String get hideInRecentsSubtitle =>
+      'Blanks the app preview in the recent apps list and blocks screenshots.';
 }

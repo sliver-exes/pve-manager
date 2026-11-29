@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/guest_config.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
+import 'package:pve_manager/data/models/guest_snapshot.dart';
 import 'package:pve_manager/data/models/guest_terminal_info.dart';
 import 'package:pve_manager/data/models/node_log_entry.dart';
 import 'package:pve_manager/data/models/node_power_action.dart';
@@ -947,6 +948,96 @@ class ProxmoxClient {
     };
 
     await _request('POST', path);
+  }
+
+  String _snapshotPath(PveResource guest) {
+    if (!guest.isGuest) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.guestActionOnly);
+    }
+    return '/nodes/${guest.node}/${_guestApiPath(guest)}/${guest.vmid}/snapshot';
+  }
+
+  static void _requireValidSnapshotName(String name) {
+    if (!isValidSnapshotName(name)) {
+      throw const FormatException('Invalid snapshot name');
+    }
+  }
+
+  Future<List<GuestSnapshotEntry>> getGuestSnapshots(PveResource guest) async {
+    final response = await _request('GET', _snapshotPath(guest));
+    final data = response['data'];
+    if (data is! List) {
+      return const <GuestSnapshotEntry>[];
+    }
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(GuestSnapshotEntry.fromJson)
+        .toList();
+  }
+
+  /// Returns the task UPID.
+  Future<String> createGuestSnapshot(
+    PveResource guest, {
+    required String name,
+    String description = '',
+    bool includeRam = false,
+  }) async {
+    _requireValidSnapshotName(name);
+    final body = <String, String>{'snapname': name};
+    final trimmed = description.trim();
+    if (trimmed.isNotEmpty) {
+      body['description'] = trimmed;
+    }
+    if (includeRam && guest.type == 'qemu') {
+      body['vmstate'] = '1';
+    }
+    final response = await _request('POST', _snapshotPath(guest), body: body);
+    return response['data']?.toString() ?? '';
+  }
+
+  /// Returns the task UPID.
+  Future<String> rollbackGuestSnapshot(PveResource guest, String name) async {
+    _requireValidSnapshotName(name);
+    final response = await _request(
+      'POST',
+      '${_snapshotPath(guest)}/$name/rollback',
+    );
+    return response['data']?.toString() ?? '';
+  }
+
+  /// Returns the task UPID.
+  Future<String> deleteGuestSnapshot(PveResource guest, String name) async {
+    _requireValidSnapshotName(name);
+    final response = await _request('DELETE', '${_snapshotPath(guest)}/$name');
+    return response['data']?.toString() ?? '';
+  }
+
+  /// Polls the task until it stops or [timeout] passes. Returns the last
+  /// status seen (still running when it timed out).
+  Future<TaskStatus> waitForTask(
+    String node,
+    String upid, {
+    Duration interval = const Duration(seconds: 2),
+    Duration timeout = const Duration(minutes: 10),
+    void Function(TaskStatus status)? onStatus,
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    while (true) {
+      final status = await getTaskStatus(node, upid);
+      onStatus?.call(status);
+      if (!status.isRunning || !DateTime.now().isBefore(deadline)) {
+        return status;
+      }
+      await Future<void>.delayed(interval);
+    }
+  }
+
+  Future<TaskStatus> getTaskStatus(String node, String upid) async {
+    final response = await _request('GET', '/nodes/$node/tasks/$upid/status');
+    final data = response['data'];
+    return TaskStatus.fromJson(
+      data is Map<String, dynamic> ? data : const <String, dynamic>{},
+    );
   }
 
   String _guestApiPath(PveResource guest) {

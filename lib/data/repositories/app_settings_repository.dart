@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:pve_manager/core/alerts/hardware_alerts.dart';
+import 'package:pve_manager/core/security/app_lock_policy.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
 
 class AppSettingsRepository {
@@ -53,4 +55,86 @@ class AppSettingsRepository {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool(_hardwareProbeKey, value);
   }
+
+  // Alerts.
+  static const backgroundIntervalOptions = <int>[30, 60, 120];
+  static const _cpuWarnKey = 'alert_cpu_warn_c';
+  static const _boardWarnKey = 'alert_board_warn_c';
+  static const _fanStallKey = 'alert_fan_stall';
+  static const _bgEnabledKey = 'alert_background_enabled';
+  static const _bgIntervalKey = 'alert_background_minutes';
+  static const _lastNotifiedKey = 'alert_last_notified';
+
+  Future<AlertThresholds> getAlertThresholds() async {
+    final p = await SharedPreferences.getInstance();
+    return AlertThresholds(
+      cpuWarnC: p.getInt(_cpuWarnKey) ?? AlertThresholds.defaultCpuWarnC,
+      boardWarnC: p.getInt(_boardWarnKey) ?? AlertThresholds.defaultBoardWarnC,
+      fanStallEnabled: p.getBool(_fanStallKey) ?? true,
+    );
+  }
+
+  Future<void> setCpuWarnC(int value) async =>
+      (await SharedPreferences.getInstance()).setInt(_cpuWarnKey, value);
+
+  Future<void> setBoardWarnC(int value) async =>
+      (await SharedPreferences.getInstance()).setInt(_boardWarnKey, value);
+
+  Future<void> setFanStallEnabled(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_fanStallKey, value);
+
+  Future<bool> getBackgroundChecksEnabled() async =>
+      (await SharedPreferences.getInstance()).getBool(_bgEnabledKey) ?? false;
+
+  Future<void> setBackgroundChecksEnabled(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_bgEnabledKey, value);
+
+  Future<int> getBackgroundIntervalMinutes() async {
+    final value = (await SharedPreferences.getInstance()).getInt(
+      _bgIntervalKey,
+    );
+    return backgroundIntervalOptions.contains(value) ? value! : 60;
+  }
+
+  Future<void> setBackgroundIntervalMinutes(int value) async =>
+      (await SharedPreferences.getInstance()).setInt(_bgIntervalKey, value);
+
+  Future<Map<String, int>> getLastNotified() async {
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    return decodeDedupeMap(p.getString(_lastNotifiedKey));
+  }
+
+  Future<void> setLastNotified(Map<String, int> value) async =>
+      (await SharedPreferences.getInstance()).setString(
+        _lastNotifiedKey,
+        encodeDedupeMap(value),
+      );
+
+  // App lock and privacy.
+  static const _lockEnabledKey = 'app_lock_enabled';
+  static const _lockTimeoutKey = 'app_lock_timeout';
+  static const _hideRecentsKey = 'hide_in_recents';
+
+  Future<bool> getAppLockEnabled() async =>
+      (await SharedPreferences.getInstance()).getBool(_lockEnabledKey) ?? false;
+
+  Future<void> setAppLockEnabled(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_lockEnabledKey, value);
+
+  Future<AppLockTimeout> getAppLockTimeout() async => AppLockTimeout.fromName(
+    (await SharedPreferences.getInstance()).getString(_lockTimeoutKey),
+  );
+
+  Future<void> setAppLockTimeout(AppLockTimeout value) async =>
+      (await SharedPreferences.getInstance()).setString(
+        _lockTimeoutKey,
+        value.name,
+      );
+
+  Future<bool> getHideInRecents() async =>
+      (await SharedPreferences.getInstance()).getBool(_hideRecentsKey) ?? false;
+
+  Future<void> setHideInRecents(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_hideRecentsKey, value);
 }

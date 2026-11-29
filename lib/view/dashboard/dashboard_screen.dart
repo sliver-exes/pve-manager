@@ -383,6 +383,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           if (useSplitLayout) {
             return _DashboardSplitLayout(
+              serverOrigin: widget.client.origin,
               snapshot: snapshotData,
               guests: guests,
               storages: storages,
@@ -400,6 +401,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           }
 
           return _DashboardList(
+            serverOrigin: widget.client.origin,
             snapshot: snapshotData,
             guests: guests,
             storages: storages,
@@ -568,6 +570,7 @@ class _DashboardSelection {
 
 class _DashboardList extends StatelessWidget {
   const _DashboardList({
+    required this.serverOrigin,
     required this.snapshot,
     required this.guests,
     required this.storages,
@@ -578,6 +581,7 @@ class _DashboardList extends StatelessWidget {
     this.selection,
   });
 
+  final String serverOrigin;
   final PveSnapshot snapshot;
   final List<PveResource> guests;
   final List<PveResource> storages;
@@ -602,6 +606,7 @@ class _DashboardList extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           NodeGrid(
+            serverOrigin: serverOrigin,
             nodes: snapshot.nodes,
             permissionDenied: snapshot.nodePermissionDenied,
             onNodeTap: onNodeTap,
@@ -679,6 +684,7 @@ class _NodeStatusLoadResult {
 
 class _DashboardSplitLayout extends StatelessWidget {
   const _DashboardSplitLayout({
+    required this.serverOrigin,
     required this.snapshot,
     required this.guests,
     required this.storages,
@@ -690,6 +696,7 @@ class _DashboardSplitLayout extends StatelessWidget {
     required this.detailBuilder,
   });
 
+  final String serverOrigin;
   final PveSnapshot snapshot;
   final List<PveResource> guests;
   final List<PveResource> storages;
@@ -720,6 +727,7 @@ class _DashboardSplitLayout extends StatelessWidget {
             SizedBox(
               width: masterWidth,
               child: _DashboardList(
+                serverOrigin: serverOrigin,
                 snapshot: snapshot,
                 guests: guests,
                 storages: storages,

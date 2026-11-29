@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/alerts/hardware_alerts.dart';
+import 'package:pve_manager/core/alerts/node_alert_store.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/widgets/hardware_alert_banner.dart';
 import 'package:pve_manager/data/models/node_hardware.dart';
 import 'package:pve_manager/data/models/node_power_action.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
@@ -48,6 +51,10 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   NodeThermalState? _extendedThermalState;
   String _timeframe = 'hour';
   NodeHardwareProbe? _probe;
+  HardwareAlertTracker _alertTracker = HardwareAlertTracker();
+  AlertThresholds _thresholds = const AlertThresholds();
+  NodeHardware? _evaluatedHardware;
+  List<HardwareAlert> _alerts = const <HardwareAlert>[];
 
   static const _timeframes = <String>['hour', 'day', 'week', 'month', 'year'];
 
@@ -71,6 +78,16 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     if (!enabled || !mounted || _probe != null) {
       return;
     }
+    try {
+      _thresholds = await AppSettingsRepository.instance.getAlertThresholds();
+    } on Object {
+      _thresholds = const AlertThresholds();
+    }
+    if (!mounted || _probe != null) {
+      return;
+    }
+    _alertTracker = HardwareAlertTracker();
+    _evaluatedHardware = null;
     final client = widget.client;
     final node = widget.node.name;
     final probe = NodeHardwareProbe(
@@ -80,13 +97,33 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     _probe = probe;
     probe.addListener(() {
       if (mounted) {
+        _evaluateAlerts(probe);
         setState(() {});
       }
     });
     await probe.start();
   }
 
+  /// Evaluates each new probe reading of this visit and publishes the result
+  /// for the node list badge.
+  void _evaluateAlerts(NodeHardwareProbe probe) {
+    final hardware = probe.hardware;
+    if (probe.state != NodeHardwareProbeState.available ||
+        hardware == null ||
+        identical(hardware, _evaluatedHardware)) {
+      return;
+    }
+    _evaluatedHardware = hardware;
+    _alerts = _alertTracker.evaluate(hardware, _thresholds);
+    NodeAlertStore.instance.update(
+      widget.client.origin,
+      widget.node.name,
+      _alerts,
+    );
+  }
+
   Future<void> _restartHardwareProbe() async {
+    _alerts = const <HardwareAlert>[];
     _probe?.dispose();
     _probe = null;
     await _startHardwareProbe();
@@ -395,6 +432,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                HardwareAlertBanner(alerts: _alerts, thresholds: _thresholds),
                 _SystemInfoCard(
                   status: detailData.status,
                   thermalState: detailData.thermalState,

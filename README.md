@@ -13,6 +13,10 @@ This repository is a copy of [Canary233/PVE_Manager](https://github.com/Canary23
 - README and tests translated to English.
 - VMs: native serial terminal (Terminal) with Display (VNC) for desktop VMs; per-VM 'Has desktop' preference.
 - Node hardware: CPU/board/NVMe temperatures, fans and NIC link speed via a fixed read-only probe in the node shell (no server changes; toggle in Settings).
+- r5, strip and harden: Android only (windows/, ios/ and web/ folders, `webview_windows` and the Windows console path removed; `sqflite_common_ffi` is now a dev dependency used by one test only). A release build now fails when `android/key.properties` is missing instead of signing with the debug key. Gradle wrapper checksum added and the release workflow's actions pinned to commit SHAs.
+- r5, hardware alerts: warning banner on the node screen and a badge in the node list for CPU or board temperature over your limit and for stalled fans (Settings, Alerts). Optional background checks (off by default; 30/60/120 minutes) post a notification; each check opens one read-only shell session per node.
+- r5, snapshots: list, create (QEMU can include RAM), roll back (type the name to confirm) and delete snapshots of VMs and containers, following the Proxmox task to the end.
+- r5, app lock: optional lock with the device PIN, pattern, password or biometrics (Settings), with a lock-after timeout, plus "Hide content in recent apps".
 
 ### CI and releases
 

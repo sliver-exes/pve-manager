@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/view/settings/alert_settings_section.dart';
+import 'package:pve_manager/view/settings/security_settings_section.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -124,6 +126,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: _setHardwareProbe,
                 ),
               ),
+              const AlertSettingsSection(),
+              const SizedBox(height: 16),
+              const SecuritySettingsSection(),
             ],
           ),
         ),

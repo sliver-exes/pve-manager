@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Alert notifications (requested at runtime when background checks are enabled). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- App lock: biometric prompt with device credential fallback. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
         android:label="@string/app_name"

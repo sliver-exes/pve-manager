@@ -1725,6 +1725,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{minutes}m'**
   String durationMinutes(int minutes);
+
+  /// No description provided for @alertsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get alertsSection;
+
+  /// No description provided for @alertCpuWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU warning temperature'**
+  String get alertCpuWarn;
+
+  /// No description provided for @alertBoardWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Board / other sensor warning'**
+  String get alertBoardWarn;
+
+  /// No description provided for @alertTempValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} °C'**
+  String alertTempValue(int value);
+
+  /// No description provided for @alertThresholdDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning temperature (°C)'**
+  String get alertThresholdDialogTitle;
+
+  /// No description provided for @alertThresholdRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a value from {min} to {max}'**
+  String alertThresholdRange(int min, int max);
+
+  /// No description provided for @alertFanStall.
+  ///
+  /// In en, this message translates to:
+  /// **'Fan stall alert'**
+  String get alertFanStall;
+
+  /// No description provided for @alertFanStallSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn when a fan reads 0 RPM while the CPU is warm, or after it was spinning'**
+  String get alertFanStallSubtitle;
+
+  /// No description provided for @backgroundChecks.
+  ///
+  /// In en, this message translates to:
+  /// **'Background checks'**
+  String get backgroundChecks;
+
+  /// No description provided for @backgroundChecksSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks node hardware periodically while the app is closed. Each check opens one shell session per node, which shows in the Proxmox task log.'**
+  String get backgroundChecksSubtitle;
+
+  /// No description provided for @backgroundCheckInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Check every'**
+  String get backgroundCheckInterval;
+
+  /// No description provided for @minutesInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String minutesInterval(int minutes);
+
+  /// No description provided for @notificationsDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification permission was denied, so background checks stay off.'**
+  String get notificationsDenied;
+
+  /// No description provided for @alertCpuHot.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU at {value} °C (warning at {limit} °C)'**
+  String alertCpuHot(String value, int limit);
+
+  /// No description provided for @alertBoardHot.
+  ///
+  /// In en, this message translates to:
+  /// **'{sensor} at {value} °C (warning at {limit} °C)'**
+  String alertBoardHot(Object sensor, String value, int limit);
+
+  /// No description provided for @alertFanStalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Fan stalled: {fan} reads 0 RPM'**
+  String alertFanStalled(Object fan);
+
+  /// No description provided for @alertBadgeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware warning'**
+  String get alertBadgeTooltip;
+
+  /// No description provided for @alertNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware alert: {node}'**
+  String alertNotificationTitle(Object node);
+
+  /// No description provided for @alertChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware alerts'**
+  String get alertChannelName;
+
+  /// No description provided for @alertChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Overheating and fan stall warnings from background checks'**
+  String get alertChannelDescription;
+
+  /// No description provided for @snapshots.
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshots'**
+  String get snapshots;
+
+  /// No description provided for @snapshotsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No snapshots yet'**
+  String get snapshotsEmpty;
+
+  /// No description provided for @snapshotYouAreHere.
+  ///
+  /// In en, this message translates to:
+  /// **'You are here'**
+  String get snapshotYouAreHere;
+
+  /// No description provided for @snapshotParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent: {parent}'**
+  String snapshotParent(Object parent);
+
+  /// No description provided for @snapshotIncludesRam.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes RAM'**
+  String get snapshotIncludesRam;
+
+  /// No description provided for @createSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Create snapshot'**
+  String get createSnapshot;
+
+  /// No description provided for @snapshotName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get snapshotName;
+
+  /// No description provided for @snapshotNameInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with a letter, then 1 to 39 letters, digits, _ or -'**
+  String get snapshotNameInvalid;
+
+  /// No description provided for @snapshotDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description (optional)'**
+  String get snapshotDescription;
+
+  /// No description provided for @snapshotIncludeRam.
+  ///
+  /// In en, this message translates to:
+  /// **'Include RAM'**
+  String get snapshotIncludeRam;
+
+  /// No description provided for @snapshotRollback.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll back'**
+  String get snapshotRollback;
+
+  /// No description provided for @snapshotRollbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll back to {name}?'**
+  String snapshotRollbackTitle(Object name);
+
+  /// No description provided for @snapshotRollbackWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The current state of this guest will be lost and replaced by the snapshot. This cannot be undone.'**
+  String get snapshotRollbackWarning;
+
+  /// No description provided for @snapshotTypeToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Type {name} to confirm'**
+  String snapshotTypeToConfirm(Object name);
+
+  /// No description provided for @snapshotDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete snapshot {name}?'**
+  String snapshotDeleteTitle(Object name);
+
+  /// No description provided for @snapshotDeleteWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The snapshot will be removed permanently.'**
+  String get snapshotDeleteWarning;
+
+  /// No description provided for @snapshotTaskRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Working on the server...'**
+  String get snapshotTaskRunning;
+
+  /// No description provided for @snapshotTaskDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get snapshotTaskDone;
+
+  /// No description provided for @snapshotTaskFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The task failed: {reason}'**
+  String snapshotTaskFailed(Object reason);
+
+  /// No description provided for @snapshotTaskTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Still running on the server. Refresh to check the result.'**
+  String get snapshotTaskTimeout;
+
+  /// No description provided for @snapshotNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission for snapshots on this guest.'**
+  String get snapshotNoPermission;
+
+  /// No description provided for @appLock.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock'**
+  String get appLock;
+
+  /// No description provided for @appLockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for the device PIN, pattern, password or biometrics when opening the app. Stays on this device.'**
+  String get appLockSubtitle;
+
+  /// No description provided for @appLockTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock after'**
+  String get appLockTimeout;
+
+  /// No description provided for @appLockImmediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately'**
+  String get appLockImmediately;
+
+  /// No description provided for @appLockOneMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'1 minute in background'**
+  String get appLockOneMinute;
+
+  /// No description provided for @appLockFiveMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'5 minutes in background'**
+  String get appLockFiveMinutes;
+
+  /// No description provided for @appLockUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a screen lock (PIN, pattern, password or biometrics) in Android settings to use app lock.'**
+  String get appLockUnavailable;
+
+  /// No description provided for @appLockReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock PVE Manager'**
+  String get appLockReason;
+
+  /// No description provided for @appLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'PVE Manager is locked'**
+  String get appLockedTitle;
+
+  /// No description provided for @appLockFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication did not succeed.'**
+  String get appLockFailed;
+
+  /// No description provided for @unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get unlock;
+
+  /// No description provided for @hideInRecents.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide content in recent apps'**
+  String get hideInRecents;
+
+  /// No description provided for @hideInRecentsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Blanks the app preview in the recent apps list and blocks screenshots.'**
+  String get hideInRecentsSubtitle;
 }
 
 class _AppLocalizationsDelegate

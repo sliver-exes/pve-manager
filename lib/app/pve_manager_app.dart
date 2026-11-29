@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
 import 'package:pve_manager/core/theme/platform_dynamic_color.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/home/home_screen.dart';
+import 'package:pve_manager/view/lock/app_lock_gate.dart';
 
 class PveManagerApp extends StatefulWidget {
   const PveManagerApp({super.key});
@@ -86,6 +88,10 @@ class _PveManagerAppState extends State<PveManagerApp> {
       debugShowCheckedModeBanner: false,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => AppLockGate(
+        controller: AppLockController.instance,
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: _buildTheme(lightScheme),
       darkTheme: _buildTheme(darkScheme),
       home: HomeScreen(

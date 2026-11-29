@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/alerts/node_alert_store.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
@@ -12,6 +13,7 @@ class NodeGrid extends StatelessWidget {
     required this.nodes,
     required this.permissionDenied,
     required this.onNodeTap,
+    this.serverOrigin,
     this.selectedNodeName,
     super.key,
   });
@@ -20,6 +22,9 @@ class NodeGrid extends StatelessWidget {
   final bool permissionDenied;
   final ValueChanged<PveNode> onNodeTap;
   final String? selectedNodeName;
+
+  /// Identifies the server for the hardware warning badge.
+  final String? serverOrigin;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +51,7 @@ class NodeGrid extends StatelessWidget {
           itemCount: nodes.length,
           itemBuilder: (context, index) => _NodeCard(
             node: nodes[index],
+            serverOrigin: serverOrigin,
             selected: nodes[index].name == selectedNodeName,
             onTap: () => onNodeTap(nodes[index]),
           ),
@@ -60,8 +66,10 @@ class _NodeCard extends StatelessWidget {
     required this.node,
     required this.selected,
     required this.onTap,
+    this.serverOrigin,
   });
 
+  final String? serverOrigin;
   final PveNode node;
   final bool selected;
   final VoidCallback onTap;
@@ -97,6 +105,34 @@ class _NodeCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (serverOrigin != null)
+                    ListenableBuilder(
+                      listenable: NodeAlertStore.instance,
+                      builder: (context, _) {
+                        final alerts = NodeAlertStore.instance.alertsFor(
+                          serverOrigin!,
+                          node.name,
+                        );
+                        if (alerts.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        final critical = alerts.any((a) => a.isCritical);
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Icon(
+                            critical
+                                ? Icons.warning_rounded
+                                : Icons.warning_amber_rounded,
+                            key: const Key('nodeAlertBadge'),
+                            size: 20,
+                            color: critical
+                                ? Theme.of(context).colorScheme.error
+                                : Colors.amber[800],
+                            semanticLabel: l10n.alertBadgeTooltip,
+                          ),
+                        );
+                      },
+                    ),
                   if (hasPermission)
                     StatusPill(status: node.status)
                   else

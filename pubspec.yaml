@@ -46,6 +46,9 @@ dependencies:
       url: https://github.com/leynier/xterm.dart.git
       ref: 9bfa02d74b6c2137173bf4b32002841486ea65a8
   flutter_secure_storage: 10.0.0
+  workmanager: ^0.10.10
+  flutter_local_notifications: ^23.0.4
+  local_auth: ^3.0.2
 
 dev_dependencies:
   flutter_test:

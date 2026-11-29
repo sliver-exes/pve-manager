@@ -17,6 +17,7 @@ import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/core/widgets/performance_history_card.dart';
 import 'package:pve_manager/view/guest/guest_config_screen.dart';
 import 'package:pve_manager/view/guest/guest_console_card.dart';
+import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 
 class GuestDetailScreen extends StatefulWidget {
@@ -315,6 +316,18 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     }
   }
 
+  Future<void> _openSnapshots() async {
+    await Navigator.of(context, rootNavigator: widget.embedded).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            GuestSnapshotsScreen(client: widget.client, guest: widget.guest),
+      ),
+    );
+    if (mounted) {
+      await _refreshData();
+    }
+  }
+
   Future<void> _openConfig() async {
     final onOpenConfig = widget.onOpenConfig;
     if (widget.embedded && onOpenConfig != null) {
@@ -389,6 +402,11 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         automaticallyImplyLeading: !widget.embedded,
         title: Text(guest.name),
         actions: [
+          IconButton(
+            tooltip: l10n.snapshots,
+            onPressed: _openSnapshots,
+            icon: const Icon(Icons.photo_camera_back_rounded),
+          ),
           IconButton(
             tooltip: l10n.hardwareConfig,
             onPressed: _openConfig,
