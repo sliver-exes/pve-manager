@@ -607,5 +607,29 @@
   "brightBoldSetting": "Bright bold colours",
   "brightBoldSettingSubtitle": "Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.",
   "ubuntuPromptSetting": "Ubuntu-style prompt",
-  "ubuntuPromptSettingSubtitle": "Green user@host prompt and coloured ls/grep in node, container and VM serial shells, set when the first shell prompt appears. For the session only; nothing is changed on the server. Serial consoles also get the window size."
+  "ubuntuPromptSettingSubtitle": "Green user@host prompt and coloured ls/grep in node, container and VM serial shells, set when the first shell prompt appears. For the session only; nothing is changed on the server. Serial consoles also get the window size.",
+  "terminalFontSetting": "Font",
+  "terminalFontSystem": "System monospace",
+  "terminalFontSizeSetting": "Font size",
+  "terminalFontSizeValue": "{size} pt",
+  "@terminalFontSizeValue": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "terminalFontSizeSubtitle": "8 to 28. You can also pinch the terminal to zoom.",
+  "terminalFontPreview": "user@host:~$ ls -la",
+  "appearanceSection": "Appearance",
+  "displaySizeSetting": "Display size",
+  "displaySizeValue": "{percent}%",
+  "@displaySizeValue": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "displaySizeSubtitle": "Scales the whole app. The terminal font has its own size."
 }

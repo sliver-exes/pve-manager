@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/security/app_lock_controller.dart';
+import 'package:pve_manager/core/settings/app_preferences.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
 import 'package:pve_manager/core/theme/platform_dynamic_color.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
@@ -31,7 +32,15 @@ class _PveManagerAppState extends State<PveManagerApp> {
   void initState() {
     super.initState();
     _loadSettings();
+    unawaited(AppPreferences.instance.load());
+    AppPreferences.instance.addListener(_onPrefs);
     unawaited(_loadDynamicColors());
+  }
+
+  void _onPrefs() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _loadDynamicColors() async {
@@ -64,6 +73,7 @@ class _PveManagerAppState extends State<PveManagerApp> {
 
   @override
   void dispose() {
+    AppPreferences.instance.removeListener(_onPrefs);
     _autoRefreshInterval.dispose();
     super.dispose();
   }
@@ -88,10 +98,22 @@ class _PveManagerAppState extends State<PveManagerApp> {
       debugShowCheckedModeBanner: false,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (context, child) => AppLockGate(
-        controller: AppLockController.instance,
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) {
+        // "Display size": scales every Text. The terminal view opts out with
+        // its own textScaler, so its font size is independent.
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: TextScaler.linear(
+              media.textScaler.scale(1) * AppPreferences.instance.displayScale,
+            ),
+          ),
+          child: AppLockGate(
+            controller: AppLockController.instance,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      },
       theme: _buildTheme(lightScheme),
       darkTheme: _buildTheme(darkScheme),
       home: HomeScreen(

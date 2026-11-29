@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
+import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/view/terminal_visuals.dart' show TerminalThemeChoice;
 
 class AppSettingsRepository {
@@ -183,4 +184,53 @@ class AppSettingsRepository {
 
   Future<void> setUbuntuPrompt(bool value) async =>
       (await SharedPreferences.getInstance()).setBool(_ubuntuPromptKey, value);
+
+  // Terminal font, size and scrollback.
+  static const _fontKey = 'terminal_font';
+  static const _fontSizeKey = 'terminal_font_size';
+  static const _scrollbackKey = 'terminal_scrollback';
+
+  Future<TerminalFont> getTerminalFont() async => TerminalFont.fromName(
+    (await SharedPreferences.getInstance()).getString(_fontKey),
+  );
+
+  Future<void> setTerminalFont(TerminalFont value) async =>
+      (await SharedPreferences.getInstance()).setString(_fontKey, value.name);
+
+  Future<double> getTerminalFontSize() async {
+    final v = (await SharedPreferences.getInstance()).getDouble(_fontSizeKey);
+    return v == null ? terminalFontSizeDefault : clampTerminalFontSize(v);
+  }
+
+  Future<void> setTerminalFontSize(double value) async =>
+      (await SharedPreferences.getInstance()).setDouble(
+        _fontSizeKey,
+        clampTerminalFontSize(value),
+      );
+
+  Future<int> getTerminalScrollback() async => sanitizeScrollback(
+    (await SharedPreferences.getInstance()).getInt(_scrollbackKey),
+  );
+
+  Future<void> setTerminalScrollback(int value) async =>
+      (await SharedPreferences.getInstance()).setInt(
+        _scrollbackKey,
+        sanitizeScrollback(value),
+      );
+
+  // Appearance.
+  static const _displayScaleKey = 'display_scale';
+
+  Future<double> getDisplayScale() async {
+    final v = (await SharedPreferences.getInstance()).getDouble(
+      _displayScaleKey,
+    );
+    return v == null ? 1.0 : clampDisplayScale(v);
+  }
+
+  Future<void> setDisplayScale(double value) async =>
+      (await SharedPreferences.getInstance()).setDouble(
+        _displayScaleKey,
+        clampDisplayScale(value),
+      );
 }

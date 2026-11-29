@@ -2103,6 +2103,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Green user@host prompt and coloured ls/grep in node, container and VM serial shells, set when the first shell prompt appears. For the session only; nothing is changed on the server. Serial consoles also get the window size.'**
   String get ubuntuPromptSettingSubtitle;
+
+  /// No description provided for @terminalFontSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get terminalFontSetting;
+
+  /// No description provided for @terminalFontSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System monospace'**
+  String get terminalFontSystem;
+
+  /// No description provided for @terminalFontSizeSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get terminalFontSizeSetting;
+
+  /// No description provided for @terminalFontSizeValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} pt'**
+  String terminalFontSizeValue(String size);
+
+  /// No description provided for @terminalFontSizeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'8 to 28. You can also pinch the terminal to zoom.'**
+  String get terminalFontSizeSubtitle;
+
+  /// No description provided for @terminalFontPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'user@host:~\$ ls -la'**
+  String get terminalFontPreview;
+
+  /// No description provided for @appearanceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearanceSection;
+
+  /// No description provided for @displaySizeSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Display size'**
+  String get displaySizeSetting;
+
+  /// No description provided for @displaySizeValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String displaySizeValue(String percent);
+
+  /// No description provided for @displaySizeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scales the whole app. The terminal font has its own size.'**
+  String get displaySizeSubtitle;
 }
 
 class _AppLocalizationsDelegate

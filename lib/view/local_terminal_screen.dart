@@ -11,6 +11,8 @@ import 'package:pve_manager/data/models/node_terminal_session.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/core/settings/terminal_font.dart';
+import 'package:pve_manager/core/terminal/pinch_zoom.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
 import 'package:pve_manager/data/services/terminal_prompt.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
@@ -70,6 +72,10 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   bool _brightBold = true;
   UbuntuPromptInjector? _promptInjector;
   Timer? _promptCapTimer;
+  TerminalFont _font = TerminalFont.defaultFont;
+  double _fontSize = terminalFontSizeDefault;
+  double _zoomStartSize = terminalFontSizeDefault;
+  String _recentOutput = '';
 
   @override
   void initState() {
@@ -126,11 +132,15 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       final choice = await settings.getTerminalTheme();
       final prompt = await settings.getUbuntuPrompt();
       final brightBold = await settings.getBrightBold();
+      final font = await settings.getTerminalFont();
+      final fontSize = await settings.getTerminalFontSize();
       if (mounted) {
         setState(() {
           _themeChoice = choice;
           _ubuntuPrompt = prompt;
           _brightBold = brightBold;
+          _font = font;
+          _fontSize = fontSize;
         });
       }
     } on Object {
@@ -157,6 +167,10 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   /// All session output goes through here: draw it, and look for the prompt.
   void _writeOutput(String data) {
     _terminal.write(data);
+    _recentOutput += data;
+    if (_recentOutput.length > 1024) {
+      _recentOutput = _recentOutput.substring(_recentOutput.length - 1024);
+    }
     final injector = _promptInjector;
     if (injector == null || injector.done) {
       return;
@@ -365,6 +379,39 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _sendInput(
       'stty rows ${_terminal.viewHeight} cols ${_terminal.viewWidth}\r',
     );
+  }
+
+  void _zoomStart() => _zoomStartSize = _fontSize;
+
+  void _zoomUpdate(double scale) {
+    final next = zoomedTerminalFontSize(_zoomStartSize, scale);
+    if (next != _fontSize) {
+      setState(() => _fontSize = next);
+    }
+  }
+
+  /// Persists the new size. The view resizes itself and the resize frame is
+  /// sent by [_sendResize]. A serial console has no resize frames, so its
+  /// tty size is refreshed with stty, but only at a shell prompt.
+  void _zoomEnd() {
+    unawaited(
+      AppSettingsRepository.instance
+          .setTerminalFontSize(_fontSize)
+          .catchError((Object _) {}),
+    );
+    if (widget.serialPort == null) {
+      return;
+    }
+    Timer(const Duration(milliseconds: 300), () {
+      if (_disposed ||
+          !shouldSendSttyAfterZoom(
+            serial: true,
+            recentOutput: _recentOutput,
+          )) {
+        return;
+      }
+      _sendInput(sttyCommand(_terminal.viewHeight, _terminal.viewWidth));
+    });
   }
 
   void _sendCurrentSize() {
@@ -680,7 +727,11 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                   IgnorePointer(
                     ignoring:
                         _connectionState == _TerminalConnectionState.connecting,
-                    child: TerminalView(
+                    child: PinchZoomDetector(
+                      onStart: _zoomStart,
+                      onScale: _zoomUpdate,
+                      onEnd: _zoomEnd,
+                      child: TerminalView(
                       _terminal,
                       key: _terminalViewKey,
                       controller: _controller,
@@ -688,9 +739,11 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                       autofocus: _isInputEnabled,
                       theme: buildTerminalThemeFor(_themeChoice, colorScheme),
                       boldAsBright: _brightBold,
-                      textStyle: const TerminalStyle(
-                        fontSize: 13,
+                      textScaler: TextScaler.noScaling,
+                      textStyle: TerminalStyle(
+                        fontSize: _fontSize,
                         height: 1.18,
+                        fontFamily: _font.family,
                       ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -701,6 +754,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                       alwaysShowCursor: true,
                       deleteDetection: true,
                       onKeyEvent: _handleTerminalKeyEvent,
+                    ),
                     ),
                   ),
                   if (_connectionState == _TerminalConnectionState.connecting)

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
@@ -77,6 +78,8 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   var _choice = TerminalThemeChoice.terminalBlack;
   var _prompt = true;
   var _brightBold = true;
+  var _font = TerminalFont.defaultFont;
+  var _fontSize = terminalFontSizeDefault;
 
   @override
   void initState() {
@@ -89,11 +92,15 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
       final choice = await _repo.getTerminalTheme();
       final prompt = await _repo.getUbuntuPrompt();
       final brightBold = await _repo.getBrightBold();
+      final font = await _repo.getTerminalFont();
+      final fontSize = await _repo.getTerminalFontSize();
       if (mounted) {
         setState(() {
           _choice = choice;
           _prompt = prompt;
           _brightBold = brightBold;
+          _font = font;
+          _fontSize = fontSize;
         });
       }
     } on Object {
@@ -131,6 +138,42 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
     await _repo.setTerminalTheme(picked);
   }
 
+  String _fontLabel(TerminalFont f) => switch (f) {
+    TerminalFont.ubuntuMono => 'Ubuntu Mono',
+    TerminalFont.jetBrainsMono => 'JetBrains Mono',
+    TerminalFont.firaCode => 'Fira Code',
+    TerminalFont.sourceCodePro => 'Source Code Pro',
+    TerminalFont.system => context.l10n.terminalFontSystem,
+  };
+
+  Future<void> _pickFont() async {
+    final l10n = context.l10n;
+    final picked = await showDialog<TerminalFont>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l10n.terminalFontSetting),
+        children: [
+          for (final f in TerminalFont.values)
+            ListTile(
+              key: Key('terminalFont_${f.name}'),
+              title: Text(_fontLabel(f)),
+              subtitle: Text(
+                l10n.terminalFontPreview,
+                style: TextStyle(fontFamily: f.family, fontSize: 13),
+              ),
+              trailing: f == _font ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.of(context).pop(f),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == _font) {
+      return;
+    }
+    setState(() => _font = picked);
+    await _repo.setTerminalFont(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -147,6 +190,47 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
             subtitle: Text(terminalThemeLabel(l10n, _choice)),
             trailing: TerminalThemePreview(choice: _choice),
             onTap: _pick,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: color,
+          child: ListTile(
+            key: const Key('terminalFontTile'),
+            leading: const Icon(Icons.font_download_outlined),
+            title: Text(l10n.terminalFontSetting),
+            subtitle: Text(_fontLabel(_font)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _pickFont,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: color,
+          child: ListTile(
+            leading: const Icon(Icons.format_size_rounded),
+            title: Text(l10n.terminalFontSizeSetting),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.terminalFontSizeSubtitle),
+                Slider(
+                  key: const Key('terminalFontSizeSlider'),
+                  min: terminalFontSizeMin,
+                  max: terminalFontSizeMax,
+                  divisions: (terminalFontSizeMax - terminalFontSizeMin)
+                      .round(),
+                  value: _fontSize,
+                  label: l10n.terminalFontSizeValue(_fontSize.round().toString()),
+                  onChanged: (v) => setState(() => _fontSize = v),
+                  onChangeEnd: (v) =>
+                      unawaited(_repo.setTerminalFontSize(v)),
+                ),
+              ],
+            ),
+            trailing: Text(
+              l10n.terminalFontSizeValue(_fontSize.round().toString()),
+            ),
           ),
         ),
         const SizedBox(height: 8),

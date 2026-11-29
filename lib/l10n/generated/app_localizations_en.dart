@@ -1131,4 +1131,40 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ubuntuPromptSettingSubtitle =>
       'Green user@host prompt and coloured ls/grep in node, container and VM serial shells, set when the first shell prompt appears. For the session only; nothing is changed on the server. Serial consoles also get the window size.';
+
+  @override
+  String get terminalFontSetting => 'Font';
+
+  @override
+  String get terminalFontSystem => 'System monospace';
+
+  @override
+  String get terminalFontSizeSetting => 'Font size';
+
+  @override
+  String terminalFontSizeValue(String size) {
+    return '$size pt';
+  }
+
+  @override
+  String get terminalFontSizeSubtitle =>
+      '8 to 28. You can also pinch the terminal to zoom.';
+
+  @override
+  String get terminalFontPreview => 'user@host:~\$ ls -la';
+
+  @override
+  String get appearanceSection => 'Appearance';
+
+  @override
+  String get displaySizeSetting => 'Display size';
+
+  @override
+  String displaySizeValue(String percent) {
+    return '$percent%';
+  }
+
+  @override
+  String get displaySizeSubtitle =>
+      'Scales the whole app. The terminal font has its own size.';
 }
