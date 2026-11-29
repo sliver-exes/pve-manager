@@ -235,6 +235,21 @@ void main() {
     );
     expect(find.text('Delete web?'), findsOneWidget);
     expect(button().onPressed, isNull);
+
+    // The two options of the Proxmox web UI, both off by default.
+    bool checked(String key) =>
+        tester.widget<CheckboxListTile>(find.byKey(Key(key))).value!;
+    expect(find.text('Purge from job configurations'), findsOneWidget);
+    expect(
+      find.text('Destroy unreferenced disks owned by guest'),
+      findsOneWidget,
+    );
+    expect(checked('deletePurgeCheck'), isFalse);
+    expect(checked('deleteDestroyUnreferencedCheck'), isFalse);
+    await tester.tap(find.byKey(const Key('deletePurgeCheck')));
+    await tester.pump();
+    expect(checked('deletePurgeCheck'), isTrue);
+    expect(checked('deleteDestroyUnreferencedCheck'), isFalse);
     await tester.enterText(find.byKey(const Key('typeToConfirmField')), '10');
     await tester.pump();
     expect(button().onPressed, isNull);

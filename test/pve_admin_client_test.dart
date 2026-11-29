@@ -193,9 +193,24 @@ void main() {
   });
 
   group('delete guest', () {
-    test('DELETE with purge and destroy-unreferenced-disks', () async {
+    test('DELETE sends no options by default', () async {
       final (client, calls) = await fixture((_) async => (200, 'UPID:del'));
       expect(await client.deleteGuest(guest('qemu')), 'UPID:del');
+      expect(calls.single.method, 'DELETE');
+      expect(calls.single.path, '$_api/nodes/pve1/qemu/101');
+      expect(calls.single.query, isEmpty);
+    });
+
+    test('DELETE with purge and destroy-unreferenced-disks', () async {
+      final (client, calls) = await fixture((_) async => (200, 'UPID:del'));
+      expect(
+        await client.deleteGuest(
+          guest('qemu'),
+          purge: true,
+          destroyUnreferenced: true,
+        ),
+        'UPID:del',
+      );
       expect(calls.single.method, 'DELETE');
       expect(calls.single.path, '$_api/nodes/pve1/qemu/101');
       expect(calls.single.query, {

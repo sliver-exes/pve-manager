@@ -518,6 +518,8 @@ Future<bool> startDeleteFlow(
   PveResource guest,
 ) async {
   final l10n = context.l10n;
+  final purge = ValueNotifier<bool>(false);
+  final destroyUnreferenced = ValueNotifier<bool>(false);
   final ok = await showGlassDialog<bool>(
     context: context,
     builder: (_) => TypeToConfirmDialog(
@@ -525,15 +527,64 @@ Future<bool> startDeleteFlow(
       warning: l10n.deleteGuestWarning,
       expected: '${guest.vmid}',
       actionLabel: l10n.delete,
+      child: _DeleteOptions(
+        purge: purge,
+        destroyUnreferenced: destroyUnreferenced,
+      ),
     ),
   );
+  final purgeValue = purge.value;
+  final destroyValue = destroyUnreferenced.value;
+  purge.dispose();
+  destroyUnreferenced.dispose();
   if (ok != true || !context.mounted) return false;
   return runTaskWithFeedback(
     context,
     client,
     guest.node,
-    () => client.deleteGuest(guest),
+    () => client.deleteGuest(
+      guest,
+      purge: purgeValue,
+      destroyUnreferenced: destroyValue,
+    ),
   );
+}
+
+/// The two delete options of the Proxmox web UI (both off by default).
+class _DeleteOptions extends StatelessWidget {
+  const _DeleteOptions({required this.purge, required this.destroyUnreferenced});
+
+  final ValueNotifier<bool> purge;
+  final ValueNotifier<bool> destroyUnreferenced;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    Widget tile(Key key, ValueNotifier<bool> state, String label) =>
+        ValueListenableBuilder<bool>(
+          valueListenable: state,
+          builder: (_, value, _) => CheckboxListTile(
+            key: key,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            dense: true,
+            value: value,
+            onChanged: (v) => state.value = v ?? false,
+            title: Text(label),
+          ),
+        );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tile(const Key('deletePurgeCheck'), purge, l10n.deleteGuestPurge),
+        tile(
+          const Key('deleteDestroyUnreferencedCheck'),
+          destroyUnreferenced,
+          l10n.deleteGuestDestroyUnreferenced,
+        ),
+      ],
+    );
+  }
 }
 
 // ---- Disks ---------------------------------------------------------------

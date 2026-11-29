@@ -700,6 +700,8 @@
     }
   },
   "deleteGuestWarning": "The guest and all its disks are removed permanently. This cannot be undone.",
+  "deleteGuestPurge": "Purge from job configurations",
+  "deleteGuestDestroyUnreferenced": "Destroy unreferenced disks owned by guest",
   "taskLog": "Task log",
   "taskStop": "Stop task",
   "taskStopConfirm": "Stop this task?",

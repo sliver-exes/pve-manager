@@ -1166,11 +1166,14 @@ class ProxmoxClient {
     await _request('DELETE', '/nodes/$node/tasks/$upid');
   }
 
-  /// Deletes the guest and its disks. Returns the task UPID.
+  /// Deletes the guest and the disks it uses. [purge] also removes it from
+  /// backup/replication job configurations; [destroyUnreferenced] also
+  /// destroys disks it owns that its config does not reference (both are
+  /// checkboxes in the Proxmox web UI). Returns the task UPID.
   Future<String> deleteGuest(
     PveResource guest, {
-    bool purge = true,
-    bool destroyUnreferenced = true,
+    bool purge = false,
+    bool destroyUnreferenced = false,
   }) async {
     final path = '/nodes/${guest.node}/${_guestApiPath(guest)}/${guest.vmid}';
     final query = <String, String>{

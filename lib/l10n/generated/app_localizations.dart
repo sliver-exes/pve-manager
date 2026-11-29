@@ -2392,6 +2392,18 @@ abstract class AppLocalizations {
   /// **'The guest and all its disks are removed permanently. This cannot be undone.'**
   String get deleteGuestWarning;
 
+  /// No description provided for @deleteGuestPurge.
+  ///
+  /// In en, this message translates to:
+  /// **'Purge from job configurations'**
+  String get deleteGuestPurge;
+
+  /// No description provided for @deleteGuestDestroyUnreferenced.
+  ///
+  /// In en, this message translates to:
+  /// **'Destroy unreferenced disks owned by guest'**
+  String get deleteGuestDestroyUnreferenced;
+
   /// No description provided for @taskLog.
   ///
   /// In en, this message translates to:

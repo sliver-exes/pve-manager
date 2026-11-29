@@ -1299,6 +1299,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteGuestWarning => 'The guest and all its disks are removed permanently. This cannot be undone.';
 
   @override
+  String get deleteGuestPurge => 'Purge from job configurations';
+
+  @override
+  String get deleteGuestDestroyUnreferenced => 'Destroy unreferenced disks owned by guest';
+
+  @override
   String get taskLog => 'Task log';
 
   @override
