@@ -131,6 +131,8 @@ jobs:
           INCLUDE_ARMV7: ${{ inputs.include_armv7 }}
         run: |
           mkdir -p release-assets
+          # A dry run on a branch has a ref like release/r12; keep it a file name.
+          RELEASE_TAG="${RELEASE_TAG//\//-}"
           out=build/app/outputs/flutter-apk
           cp "$out/app-arm64-v8a-release.apk" "release-assets/pve-manager-${RELEASE_TAG}-android-armv8.apk"
           if [ "$INCLUDE_ARMV7" = "true" ]; then
