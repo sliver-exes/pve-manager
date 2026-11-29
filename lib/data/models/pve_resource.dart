@@ -13,6 +13,7 @@ class PveResource {
     required this.diskUsed,
     required this.diskTotal,
     this.vmid,
+    this.pool,
   });
 
   factory PveResource.fromJson(Map<String, dynamic> json) {
@@ -42,6 +43,7 @@ class PveResource {
       diskUsed: asInt(json['disk']),
       diskTotal: asInt(json['maxdisk']),
       vmid: vmid,
+      pool: _nullableText(json['pool']),
     );
   }
 
@@ -58,6 +60,7 @@ class PveResource {
     diskUsed: asInt(json['diskUsed']),
     diskTotal: asInt(json['diskTotal']),
     vmid: asNullableInt(json['vmid']),
+    pool: _nullableText(json['pool']),
   );
 
   Map<String, dynamic> toCacheJson() => {
@@ -72,6 +75,7 @@ class PveResource {
     'diskUsed': diskUsed,
     'diskTotal': diskTotal,
     'vmid': vmid,
+    'pool': pool,
   };
 
   final String id;
@@ -85,6 +89,9 @@ class PveResource {
   final int diskUsed;
   final int diskTotal;
   final int? vmid;
+
+  /// Resource pool the guest belongs to, if any.
+  final String? pool;
 
   bool get isGuest => (type == 'qemu' || type == 'lxc') && vmid != null;
 
@@ -114,6 +121,7 @@ class PveResource {
       diskUsed: diskUsed ?? this.diskUsed,
       diskTotal: diskTotal ?? this.diskTotal,
       vmid: vmid,
+      pool: pool,
     );
   }
 
@@ -129,4 +137,9 @@ class PveResource {
       diskTotal: json.containsKey('maxdisk') ? asInt(json['maxdisk']) : null,
     );
   }
+}
+
+String? _nullableText(Object? value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
 }

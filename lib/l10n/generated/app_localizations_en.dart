@@ -1214,4 +1214,163 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get terminalScrollbackSubtitle =>
       'Lines kept for scrolling back. Less uses less memory. Applies to the next terminal you open.';
+
+  @override
+  String get backupNow => 'Backup now';
+
+  @override
+  String get backupStorage => 'Backup storage';
+
+  @override
+  String get backupMode => 'Mode';
+
+  @override
+  String get backupModeSnapshot => 'Snapshot';
+
+  @override
+  String get backupModeSuspend => 'Suspend';
+
+  @override
+  String get backupModeStop => 'Stop';
+
+  @override
+  String get backupCompression => 'Compression';
+
+  @override
+  String get backupCompressNone => 'None';
+
+  @override
+  String get backupStart => 'Start backup';
+
+  @override
+  String get backupNoStorage => 'No storage on this node accepts backups.';
+
+  @override
+  String get restoreBackup => 'Restore from backup';
+
+  @override
+  String get restoreSelectBackup => 'Backup';
+
+  @override
+  String get restoreNoBackups => 'No backups of this guest on this storage.';
+
+  @override
+  String restoreWarning(Object vmid) {
+    return 'Restoring overwrites guest $vmid with the backup. Current data is lost.';
+  }
+
+  @override
+  String get restoreAction => 'Restore';
+
+  @override
+  String typeVmidToConfirm(Object vmid) {
+    return 'Type $vmid to confirm';
+  }
+
+  @override
+  String get guestSuspend => 'Suspend';
+
+  @override
+  String get guestResume => 'Resume';
+
+  @override
+  String get guestReset => 'Reset';
+
+  @override
+  String guestActionConfirmTitle(Object action, Object name) {
+    return '$action $name?';
+  }
+
+  @override
+  String get guestActionConfirmBody => 'The guest is affected immediately and unsaved data may be lost.';
+
+  @override
+  String get moreActions => 'More actions';
+
+  @override
+  String get deleteGuest => 'Delete guest';
+
+  @override
+  String deleteGuestTitle(Object name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get deleteGuestWarning => 'The guest and all its disks are removed permanently. This cannot be undone.';
+
+  @override
+  String get taskLog => 'Task log';
+
+  @override
+  String get taskStop => 'Stop task';
+
+  @override
+  String get taskStopConfirm => 'Stop this task?';
+
+  @override
+  String get taskStopRequested => 'Stop requested';
+
+  @override
+  String get taskLogEmpty => 'The log is empty.';
+
+  @override
+  String get search => 'Search';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String filterPool(Object pool) {
+    return 'Pool: $pool';
+  }
+
+  @override
+  String get noMatches => 'Nothing matches the filter.';
+
+  @override
+  String get snapshotEditDescription => 'Edit description';
+
+  @override
+  String get snapshotDescriptionSaved => 'Description saved';
+
+  @override
+  String get diskActions => 'Disk actions';
+
+  @override
+  String get diskResize => 'Resize disk';
+
+  @override
+  String get diskResizeSize => 'Size, for example +10G or 32G';
+
+  @override
+  String get diskResizeInvalid => 'Enter a size such as +10G.';
+
+  @override
+  String get diskMove => 'Move disk';
+
+  @override
+  String get diskMoveTarget => 'Target storage';
+
+  @override
+  String get diskMoveDeleteSource => 'Delete the source after moving';
+
+  @override
+  String get diskMoveNoStorage => 'No storage available for this disk.';
+
+  @override
+  String get isoMount => 'Mount ISO';
+
+  @override
+  String get isoEject => 'Eject ISO';
+
+  @override
+  String get isoSelect => 'ISO image';
+
+  @override
+  String get isoNone => 'No ISO images found.';
+
+  @override
+  String isoEjectConfirm(Object slot) {
+    return 'Eject the medium from $slot?';
+  }
 }

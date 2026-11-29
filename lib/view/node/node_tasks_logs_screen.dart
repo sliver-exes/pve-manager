@@ -10,6 +10,7 @@ import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/view/node/task_log_screen.dart';
 
 class NodeTasksLogsScreen extends StatefulWidget {
   const NodeTasksLogsScreen({
@@ -212,6 +213,21 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     }
   }
 
+  Future<void> _openTask(NodeTask task) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => TaskLogScreen(
+          client: widget.client,
+          node: widget.node.name,
+          task: task,
+        ),
+      ),
+    );
+    if (mounted) {
+      await _loadTasks(reset: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -248,7 +264,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
             loadText: l10n.loadTasks,
             loadMoreText: l10n.loadMore,
             emptyText: l10n.noTasks,
-            builder: (items) => _TaskList(tasks: items),
+            builder: (items) => _TaskList(tasks: items, onOpen: _openTask),
           ),
           _AsyncList<NodeLogEntry>(
             isLoading: _logsLoading,
@@ -427,9 +443,10 @@ class _ListFooter extends StatelessWidget {
 }
 
 class _TaskList extends StatelessWidget {
-  const _TaskList({required this.tasks});
+  const _TaskList({required this.tasks, required this.onOpen});
 
   final List<NodeTask> tasks;
+  final ValueChanged<NodeTask> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -441,6 +458,7 @@ class _TaskList extends StatelessWidget {
         final task = tasks[index];
         return GlassCard(
           child: ListTile(
+            onTap: () => onOpen(task),
             title: Text(task.type),
             subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),
             trailing: StatusPill(

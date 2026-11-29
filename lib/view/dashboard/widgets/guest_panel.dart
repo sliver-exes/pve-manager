@@ -6,7 +6,37 @@ import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 
-class GuestPanel extends StatelessWidget {
+/// Status filter of the guest list.
+enum GuestStatusFilter { all, running, stopped }
+
+/// Guests matching [query] (name, VMID or node), [status] and [pool].
+List<PveResource> filterGuests(
+  List<PveResource> guests, {
+  String query = '',
+  GuestStatusFilter status = GuestStatusFilter.all,
+  String? pool,
+}) {
+  final needle = query.trim().toLowerCase();
+  return guests.where((g) {
+    if (status == GuestStatusFilter.running && g.status != 'running') {
+      return false;
+    }
+    if (status == GuestStatusFilter.stopped && g.status == 'running') {
+      return false;
+    }
+    if (pool != null && g.pool != pool) {
+      return false;
+    }
+    if (needle.isEmpty) {
+      return true;
+    }
+    return g.name.toLowerCase().contains(needle) ||
+        g.node.toLowerCase().contains(needle) ||
+        '${g.vmid}'.contains(needle);
+  }).toList();
+}
+
+class GuestPanel extends StatefulWidget {
   const GuestPanel({
     required this.guests,
     required this.onSelect,
@@ -19,11 +49,83 @@ class GuestPanel extends StatelessWidget {
   final String? selectedGuestId;
 
   @override
+  State<GuestPanel> createState() => _GuestPanelState();
+}
+
+class _GuestPanelState extends State<GuestPanel> {
+  var _query = '';
+  var _status = GuestStatusFilter.all;
+  String? _pool;
+
+  @override
   Widget build(BuildContext context) {
-    if (guests.isEmpty) {
-      return EmptyState(text: context.l10n.noGuests);
+    final l10n = context.l10n;
+    final allGuests = widget.guests;
+    if (allGuests.isEmpty) {
+      return EmptyState(text: l10n.noGuests);
     }
 
+    final pools = <String>{
+      for (final g in allGuests)
+        if (g.pool != null) g.pool!,
+    }.toList()..sort();
+    final activePool = pools.contains(_pool) ? _pool : null;
+    final guests = filterGuests(
+      allGuests,
+      query: _query,
+      status: _status,
+      pool: activePool,
+    );
+
+    String statusLabel(GuestStatusFilter f) => switch (f) {
+      GuestStatusFilter.all => l10n.filterAll,
+      GuestStatusFilter.running => l10n.running,
+      GuestStatusFilter.stopped => l10n.stopped,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          key: const Key('guestSearchField'),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search_rounded),
+            hintText: l10n.search,
+            isDense: true,
+          ),
+          onChanged: (value) => setState(() => _query = value),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final f in GuestStatusFilter.values)
+              ChoiceChip(
+                key: Key('guestStatusChip-${f.name}'),
+                label: Text(statusLabel(f)),
+                selected: _status == f,
+                onSelected: (_) => setState(() => _status = f),
+              ),
+            for (final pool in pools)
+              FilterChip(
+                key: Key('guestPoolChip-$pool'),
+                label: Text(l10n.filterPool(pool)),
+                selected: activePool == pool,
+                onSelected: (on) => setState(() => _pool = on ? pool : null),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (guests.isEmpty)
+          EmptyState(text: l10n.noMatches)
+        else
+          _list(context, guests),
+      ],
+    );
+  }
+
+  Widget _list(BuildContext context, List<PveResource> guests) {
     return GlassCard(
       color: Theme.of(context).colorScheme.surface,
       child: ListView.separated(
@@ -33,7 +135,7 @@ class GuestPanel extends StatelessWidget {
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final guest = guests[index];
-          final selected = guest.id == selectedGuestId;
+          final selected = guest.id == widget.selectedGuestId;
           return ListTile(
             selected: selected,
             selectedTileColor: Theme.of(
@@ -52,10 +154,11 @@ class GuestPanel extends StatelessWidget {
             title: Text(guest.name, overflow: TextOverflow.ellipsis),
             subtitle: Text(
               '${localizedResourceType(context.l10n, guest.type)} '
-              '${guest.vmid} · ${guest.node}',
+              '${guest.vmid} · ${guest.node}'
+              '${guest.pool == null ? '' : ' · ${guest.pool}'}',
             ),
             trailing: StatusPill(status: guest.status),
-            onTap: () => onSelect(guest),
+            onTap: () => widget.onSelect(guest),
           );
         },
       ),
