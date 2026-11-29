@@ -134,6 +134,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const AlertSettingsSection(),
               const SizedBox(height: 16),
               const SecuritySettingsSection(),
+              const SizedBox(height: 8),
+              GlassCard(
+                child: ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('Open source licences'),
+                  subtitle: const Text(
+                    'Includes Termux terminal-emulator and terminal-view '
+                    '(Apache-2.0)',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'PVE Manager',
+                  ),
+                ),
+              ),
             ],
           ),
         ),

@@ -23,6 +23,15 @@ This repository is a copy of [Canary233/PVE_Manager](https://github.com/Canary23
 - r10, terminal: choice of bundled fonts (Ubuntu Mono default, JetBrains Mono, Fira Code, Source Code Pro, or system monospace), font size 8 to 28, pinch-to-zoom, and a scrollback of 1000/5000/10000 lines. The shortcut bar is unchanged. The Ubuntu-style prompt is now set up without an echo flash and without clearing the screen. Fonts are bundled with their licences in `assets/fonts/` (see `assets/fonts/FONTS.md`); nothing is downloaded at runtime.
 - r10, look: glass design (frosted cards, translucent bars, sheets and dialogs, glowing status chips, gradient charts), accent colour (Crimson red default, Cyan, Purple, Green, Dynamic), "Reduce transparency" and an app "Display size" of 85 to 130 percent (Settings, Appearance).
 - r10, speed: the dashboard shows the last cached snapshot at once (names and usage numbers only, app-private) and refreshes in the background; auto-refresh pauses in the background and on hidden screens and backs off after errors; one keep-alive HTTP client per server; WorkManager setup is deferred after start; terminal output and input are batched; charts repaint only when their data changes.
+- r12, terminal (Android): Termux's own terminal emulator and TerminalView (`packages/termux_terminal_view`, taken unchanged from Termiux's `feat/termux-view` branch) renders the terminal on Android; xterm stays as the renderer on other platforms. The shortcut bar is unchanged. Termux's own Copy/Paste menu handles selection.
+- r12, admin: guest administration actions, task log and snapshots screens (from the `feat/pve-admin` branch). The delete dialog now has the two Proxmox web UI checkboxes, "Purge from job configurations" and "Destroy unreferenced disks owned by guest" (both off by default) instead of always sending both.
+
+### Third-party components
+
+| Component | Author | Licence | Version | Use and changes |
+| --- | --- | --- | --- | --- |
+| [Termux](https://github.com/termux/termux-app) (`terminal-emulator` and `terminal-view` modules; built on [jackpal's Terminal Emulator for Android](https://github.com/jackpal/Android-Terminal-Emulator)) | Termux developers, jackpal, The Android Open Source Project | Apache-2.0 for these two modules (the rest of termux-app is GPLv3 and is not used); text in `assets/licenses/LICENSE-Termux-Apache-2.0.txt` and shown in the app under Settings, Open source licences | v0.118.3, commit 5b657c6adf4304e5198951ce815fe0205dcac29c | Vendored Java sources in `packages/termux_terminal_view`, copied unchanged from [sliver-exes/termiux](https://github.com/sliver-exes/termiux) (branch `feat/termux-view`), which made these changes to Termux: `TerminalSession` no longer final, optional bold-as-bright in `TerminalRenderer`, `R` import path in the selection classes, JNI library not built. Full list, licence notes and plugin glue code (MIT, sliver-exes) in `packages/termux_terminal_view/NOTICE` and `LICENSE`. |
+| [xterm.dart](https://github.com/leynier/xterm.dart) | leynier and contributors | MIT | commit 9bfa02d | Vendored in `packages/xterm` (see its `NOTICE.md`). |
 
 ### CI and releases
 
