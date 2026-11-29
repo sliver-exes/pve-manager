@@ -15,6 +15,7 @@ import 'package:pve_manager/data/models/node_task.dart';
 import 'package:pve_manager/data/models/node_terminal_session.dart';
 import 'package:pve_manager/data/models/paged_result.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
+import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_storage.dart';
@@ -1042,6 +1043,231 @@ class ProxmoxClient {
       data is Map<String, dynamic> ? data : const <String, dynamic>{},
     );
   }
+
+  // ---- Admin features: backup, restore, tasks, delete, disks, pools -------
+
+  Future<List<PveNodeStorage>> getNodeStorages(
+    String node, {
+    String? content,
+  }) async {
+    final response = await _request(
+      'GET',
+      '/nodes/${node.trim()}/storage',
+      queryParameters: content == null
+          ? null
+          : {'content': content, 'enabled': '1'},
+    );
+    final data = response['data'];
+    if (data is! List) {
+      return const <PveNodeStorage>[];
+    }
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(PveNodeStorage.fromJson)
+        .where((s) => s.storage.isNotEmpty)
+        .toList();
+  }
+
+  /// Backup volumes of one storage, optionally only those of [vmid].
+  Future<List<PveStorageContent>> getBackupVolumes(
+    String node,
+    String storage, {
+    int? vmid,
+  }) async {
+    final all = await getNodeStorageContent(node, storage, content: 'backup');
+    return vmid == null ? all : all.where((v) => v.vmid == vmid).toList();
+  }
+
+  /// Starts a vzdump backup of [guest]. Returns the task UPID.
+  Future<String> backupGuest(
+    PveResource guest, {
+    required String storage,
+    BackupMode mode = BackupMode.snapshot,
+    BackupCompress compress = BackupCompress.zstd,
+  }) async {
+    _guestApiPath(guest);
+    final response = await _request(
+      'POST',
+      '/nodes/${guest.node}/vzdump',
+      body: {
+        'vmid': '${guest.vmid}',
+        'storage': storage,
+        'mode': mode.name,
+        'compress': compress == BackupCompress.none ? '0' : compress.name,
+      },
+    );
+    return response['data']?.toString() ?? '';
+  }
+
+  /// Restores [volumeId] (a backup volume) over [vmid] on [node]. The type
+  /// ('qemu' or 'lxc') decides the endpoint. Returns the task UPID.
+  Future<String> restoreBackup({
+    required String node,
+    required String type,
+    required int vmid,
+    required String volumeId,
+    String? storage,
+    bool force = false,
+  }) async {
+    final body = <String, String>{'vmid': '$vmid'};
+    if (storage != null && storage.isNotEmpty) {
+      body['storage'] = storage;
+    }
+    if (force) {
+      body['force'] = '1';
+    }
+    final String path;
+    switch (type) {
+      case 'qemu':
+        path = '/nodes/$node/qemu';
+        body['archive'] = volumeId;
+      case 'lxc':
+        path = '/nodes/$node/lxc';
+        body['ostemplate'] = volumeId;
+        body['restore'] = '1';
+      default:
+        throw const ProxmoxApiException(
+          ProxmoxErrorCode.unsupportedResourceType,
+        );
+    }
+    final response = await _request('POST', path, body: body);
+    return response['data']?.toString() ?? '';
+  }
+
+  /// The task log, [limit] lines from line [start].
+  Future<List<TaskLogLine>> getTaskLog(
+    String node,
+    String upid, {
+    int start = 0,
+    int limit = 500,
+  }) async {
+    final response = await _request(
+      'GET',
+      '/nodes/$node/tasks/$upid/log',
+      queryParameters: {'start': '$start', 'limit': '$limit'},
+    );
+    final data = response['data'];
+    if (data is! List) {
+      return const <TaskLogLine>[];
+    }
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(TaskLogLine.fromJson)
+        .toList();
+  }
+
+  Future<void> stopTask(String node, String upid) async {
+    await _request('DELETE', '/nodes/$node/tasks/$upid');
+  }
+
+  /// Deletes the guest and its disks. Returns the task UPID.
+  Future<String> deleteGuest(
+    PveResource guest, {
+    bool purge = true,
+    bool destroyUnreferenced = true,
+  }) async {
+    final path = '/nodes/${guest.node}/${_guestApiPath(guest)}/${guest.vmid}';
+    final query = <String, String>{
+      if (purge) 'purge': '1',
+      if (destroyUnreferenced) 'destroy-unreferenced-disks': '1',
+    };
+    final response = await _request(
+      'DELETE',
+      path,
+      queryParameters: query.isEmpty ? null : query,
+    );
+    return response['data']?.toString() ?? '';
+  }
+
+  /// Changes the description of a snapshot.
+  Future<void> updateSnapshotDescription(
+    PveResource guest,
+    String name,
+    String description,
+  ) async {
+    _requireValidSnapshotName(name);
+    await _request(
+      'PUT',
+      '${_snapshotPath(guest)}/$name/config',
+      body: {'description': description},
+    );
+  }
+
+  /// Grows a disk or volume. [size] is `+10G` (relative) or `32G` (absolute).
+  Future<void> resizeGuestDisk(
+    PveResource guest, {
+    required String disk,
+    required String size,
+  }) async {
+    if (!diskKeyPattern.hasMatch(disk) || !isValidDiskSize(size)) {
+      throw const FormatException('Invalid disk or size');
+    }
+    await _request(
+      'PUT',
+      '/nodes/${guest.node}/${_guestApiPath(guest)}/${guest.vmid}/resize',
+      body: {'disk': disk, 'size': size.trim()},
+    );
+  }
+
+  /// Moves a VM disk (move_disk) or container volume (move_volume) to
+  /// [storage]. Returns the task UPID.
+  Future<String> moveGuestDisk(
+    PveResource guest, {
+    required String disk,
+    required String storage,
+    bool deleteSource = true,
+  }) async {
+    if (!diskKeyPattern.hasMatch(disk)) {
+      throw const FormatException('Invalid disk');
+    }
+    final isQemu = _guestApiPath(guest) == 'qemu';
+    final response = await _request(
+      'POST',
+      '/nodes/${guest.node}/${_guestApiPath(guest)}/${guest.vmid}/'
+      '${isQemu ? 'move_disk' : 'move_volume'}',
+      body: {
+        isQemu ? 'disk' : 'volume': disk,
+        'storage': storage,
+        'delete': deleteSource ? '1' : '0',
+      },
+    );
+    return response['data']?.toString() ?? '';
+  }
+
+  /// Mounts [volumeId] (for example `local:iso/debian.iso`) as a CD-ROM on
+  /// [slot] (for example `ide2`). VMs only.
+  Future<void> mountIso(
+    PveResource guest, {
+    required String slot,
+    required String volumeId,
+  }) async {
+    if (guest.type != 'qemu' || !diskKeyPattern.hasMatch(slot)) {
+      throw const FormatException('Invalid CD-ROM slot');
+    }
+    await updateGuestConfig(guest, slot, '$volumeId,media=cdrom');
+  }
+
+  /// Ejects the medium of the CD-ROM in [slot]. VMs only.
+  Future<void> ejectIso(PveResource guest, {required String slot}) async {
+    if (guest.type != 'qemu' || !diskKeyPattern.hasMatch(slot)) {
+      throw const FormatException('Invalid CD-ROM slot');
+    }
+    await updateGuestConfig(guest, slot, 'none,media=cdrom');
+  }
+
+  Future<List<PvePool>> getPools() async {
+    final response = await _request('GET', '/pools');
+    final data = response['data'];
+    if (data is! List) {
+      return const <PvePool>[];
+    }
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(PvePool.fromJson)
+        .where((p) => p.id.isNotEmpty)
+        .toList();
+  }
+
 
   String _guestApiPath(PveResource guest) {
     return switch (guest.type) {
