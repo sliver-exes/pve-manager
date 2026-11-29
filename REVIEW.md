@@ -1,0 +1,23 @@
+# Security review: PVE Manager v1.0.2
+
+- Date: 2026-11-29
+- Upstream: https://github.com/Canary233/PVE_Manager (MIT), tag v1.0.2, commit 6b4dde7
+- Scope: `lib/`, `android/`, `pubspec.yaml`/`pubspec.lock`, `.github/workflows` (static read, no dynamic testing)
+
+| # | Area | Result | Evidence |
+|---|------|--------|----------|
+| a | Network destinations | OK | Only the user-configured PVE host, plus `api.github.com/repos/Canary233/pve_manager/releases/latest` (`lib/data/services/app_update_service.dart:34`), called only when the user taps "Check for updates" (`lib/view/settings/settings_screen.dart:329`). No analytics, crash-reporting or ad SDKs in `lib/`, `android/` or `pubspec`. |
+| b | Credential storage | OK | Password and API token secret live in `flutter_secure_storage` (`lib/data/repositories/server_repository.dart:262-290`). SQLite columns are blanked and legacy plaintext is migrated then wiped (`server_repository.dart:225-246`). No `print`/`debugPrint`/`log` calls in `lib/`; the only debug output is `kDebugMode`-guarded (`lib/data/services/proxmox_console_proxy.dart`). |
+| c | TLS | RISK (opt-in) | Verification is on by default. A per-server "ignore certificate errors" toggle (default false, `lib/view/home/widgets/server_form_dialog.dart:49`) makes the callback `(cert, host, port) => ignoreCertificateErrors` (`lib/data/services/proxmox_client.dart:35-37`, `:1150`). It accepts any certificate for that server, with no fingerprint pinning, so it is open to MITM. The console proxy narrows it to the configured host (`proxmox_console_proxy.dart:18`). The Android WebView console always passes `ignoreCertificateErrors: false` (`lib/data/services/remote_console_launcher.dart:52`). |
+| d | Console proxy | OK | Binds `InternetAddress.loopbackIPv4`, port 0 (`proxmox_console_proxy.dart:68`). Requires a random auth cookie, matching Host and Origin (`:107-117`). Forwards paths only. Closed when the console exits (`remote_console_launcher.dart:96`). |
+| e | Android | OK | Only the INTERNET permission; `allowBackup=false`. Cleartext allowed only for `127.0.0.1` and `localhost` (`android/app/src/main/res/xml/network_security_config.xml`). Only `MainActivity` is exported; `RemoteConsoleActivity` is not. No committed binaries (`.so`, `.jar`, `.aar`, `.apk`). Repositories: google, mavenCentral, gradlePluginPortal. WebView has JavaScript on (needed for noVNC) and no JavaScript bridge. |
+| f | Dependencies | OK | 12 direct dependencies, all common packages, versions in `pubspec.lock`. One git dependency: `xterm`, a fork (`leynier/xterm.dart`) pinned to commit `9bfa02d74b6c2137173bf4b32002841486ea65a8`. Low risk. |
+| g | CI (upstream) | OK | Workflows only ran `pub get`, analyze, test and `flutter build apk`, signing from repo secrets. No extra download or inject steps. |
+
+## TLS advice
+
+Leave "ignore certificate errors" off. If your Proxmox uses a self-signed certificate, turn it on only for a server on a trusted LAN. Better: install a certificate your device trusts.
+
+## Verdict
+
+Nothing in the source sends credentials anywhere except the configured Proxmox host, and secrets are stored in the Android Keystore-backed secure storage. Safe to use, provided the TLS toggle stays off or is limited to a trusted LAN.

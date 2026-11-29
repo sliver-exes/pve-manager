@@ -1,3 +1,32 @@
+## About this copy
+
+This repository is a copy of [Canary233/PVE_Manager](https://github.com/Canary233/PVE_Manager) by Canary233, released under the MIT licence. The `LICENSE` file is kept unchanged. Credit for all application code goes to the original author.
+
+- Upstream version: v1.0.2, commit `6b4dde7`.
+- What changed: only `REVIEW.md` (a security review), this section, and the release workflow in `.github/workflows/` (the old build-on-push workflow was removed; the release workflow now runs only on `v*` tags and no longer builds Windows). No application code was changed.
+
+### CI and releases
+
+Builds run only on `v*` tags (or a manual run) and need these repository secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+To make a release: `git tag v1.0.2-r1 && git push origin v1.0.2-r1`, or GitHub > Releases > Draft new release with a new `v...` tag. The signed APKs and `SHA256SUMS.txt` then appear on that Release page.
+
+### Rebuilding locally
+
+Use the `ghcr.io/cirruslabs/flutter:stable` image (Flutter 3.44, linux/amd64), with your own keystore described in `android/key.properties` (not in this repo, mounted at `/secrets`):
+
+```
+docker run --rm --platform linux/amd64 -v "$PWD":/src -v ~/secrets:/secrets:ro \
+  -e GRADLE_OPTS="-Xmx3g" -w /src ghcr.io/cirruslabs/flutter:stable bash -c '
+git config --global --add safe.directory "*"
+flutter pub get
+flutter build apk --release --split-per-abi --target-platform android-arm64'
+```
+
+The APK is at `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`.
+
+---
+
 # PVE Manager
 
 PVE Manager 是一款基于 Flutter 的 Proxmox VE 管理客户端，支持 Android 和
