@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show KeyEvent;
 import 'package:flutter/widgets.dart';
 
 import 'package:pve_manager/core/settings/terminal_font.dart';
