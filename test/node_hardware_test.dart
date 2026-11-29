@@ -27,6 +27,7 @@ const _intel = [
 
 void main() {
   probeRealLayoutTests();
+  probeScriptOutputTest();
   test('Intel coretemp, cros_ec, nvme and zones', () {
     final hw = NodeHardware.parse(_intel);
     expect(hw.cpuPackage!.celsius, 52);
@@ -222,5 +223,23 @@ void probeRealLayoutTests() {
       ProbeFailure.tls,
     );
     expect(classifyProbeError(Exception('boom')), ProbeFailure.connect);
+  });
+}
+
+/// Output of the real probe script run in debian:stable-slim against a fake
+/// sysfs tree with an unreadable fan1_input (fault) and unreadable iwlwifi.
+void probeScriptOutputTest() {
+  test('probe script output on fake sysfs parses to package 53 + fan fault', () {
+    final hw = NodeHardware.parse(const [
+      'T|coretemp|temp1|Package id 0|53000',
+      'T|coretemp|temp2|Core 0|52000',
+      'T|coretemp|temp3|Core 1|51900',
+      'T|cros_ec|temp1|TMP431_Internal|49900',
+      'F|cros_ec|fan1|||1',
+      'T|nvme|temp1|Composite|39900',
+      'Z|x86_pkg_temp|53000',
+    ]);
+    expect(hw.cpuPackage!.celsius, 53);
+    expect(hw.faultedFans, hasLength(1));
   });
 }
