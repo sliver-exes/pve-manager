@@ -7,6 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:pve_manager/data/models/node_hardware.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 
+/// Sent once before the probe. Keeps the probe out of root's shell history
+/// (bash would otherwise write it to ~/.bash_history when the session ends).
+const nodeHardwareProbeInit =
+    "unset HISTFILE; set +o history 2>/dev/null; stty -echo 2>/dev/null; PS1=''; export PS1\n";
+
 /// Fixed, read-only POSIX sh probe. No user input is interpolated into it.
 const nodeHardwareProbeScript =
     r'''for h in /sys/class/hwmon/hwmon*; do n=$(cat $h/name 2>/dev/null); for t in $h/temp*_input; do [ -r "$t" ] || continue; b=${t%_input}; printf 'T|%s|%s|%s|%s\n' "$n" "${b##*/}" "$(cat ${b}_label 2>/dev/null)" "$(cat $t 2>/dev/null)"; done; for f in $h/fan*_input; do [ -r "$f" ] || continue; b=${f%_input}; printf 'F|%s|%s|%s|%s\n' "$n" "${b##*/}" "$(cat ${b}_label 2>/dev/null)" "$(cat $f 2>/dev/null)"; done; done; for z in /sys/class/thermal/thermal_zone*; do printf 'Z|%s|%s\n' "$(cat $z/type 2>/dev/null)" "$(cat $z/temp 2>/dev/null)"; done; for i in /sys/class/net/*; do [ -e $i/device ] || [ -d $i/bonding ] || continue; printf 'N|%s|%s|%s|%s\n' "${i##*/}" "$(cat $i/speed 2>/dev/null)" "$(cat $i/duplex 2>/dev/null)" "$(cat $i/operstate 2>/dev/null)"; done''';
@@ -219,7 +224,7 @@ class NodeHardwareProbe extends ChangeNotifier {
           }
         },
       );
-      transport.send("stty -echo 2>/dev/null; PS1=''; export PS1\n");
+      transport.send(nodeHardwareProbeInit);
       transport.send(_probeCommand);
       _beginTimer = Timer(beginTimeout, () {
         if (_state == NodeHardwareProbeState.connecting) {

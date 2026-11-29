@@ -131,7 +131,9 @@ void main() {
         transport.sent.where((s) => s.contains('_BEGIN__')).length,
         greaterThan(1),
       );
-      expect(transport.sent.first, startsWith('stty -echo'));
+      expect(transport.sent.first, startsWith('unset HISTFILE'));
+      expect(transport.sent.first, nodeHardwareProbeInit);
+      expect(transport.sent[1], contains('_BEGIN__'));
     });
 
     test('unavailable when no BEGIN marker arrives in time', () async {
