@@ -10,7 +10,6 @@ import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/dashboard/widgets/storage_list.dart';
 import 'package:pve_manager/view/home/widgets/server_card.dart';
 import 'package:pve_manager/view/home/widgets/server_form_dialog.dart';
-import 'package:pve_manager/view/settings/settings_screen.dart';
 
 void main() {
   testWidgets('shows the server list home screen', (WidgetTester tester) async {
@@ -33,14 +32,14 @@ void main() {
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('zh'),
+        locale: const Locale('en'),
         home: Scaffold(
           body: Center(
             child: SizedBox(
               width: 360,
               child: ServerCard(
                 server: const PveServerConfig(
-                  name: '公网',
+                  name: 'Public',
                   origin: 'https://canary233.eu.org:442',
                   username: 'root',
                   password: 'secret',
@@ -62,7 +61,7 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.text('root@pam'), findsOneWidget);
-    expect(find.textContaining('上次登录：'), findsOneWidget);
+    expect(find.textContaining('Last login:'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -75,7 +74,7 @@ void main() {
           body: SizedBox(
             width: 360,
             child: UsageLine(
-              label: '磁盘',
+              label: 'Disk',
               value: 0,
               text: '- / 512.3 MiB',
               isLoading: true,
@@ -87,7 +86,7 @@ void main() {
 
     await tester.pump();
 
-    expect(find.text('磁盘'), findsOneWidget);
+    expect(find.text('Disk'), findsOneWidget);
     expect(find.text('- / 512.3 MiB'), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
     final indicators = tester.widgetList<LinearProgressIndicator>(
@@ -103,17 +102,17 @@ void main() {
       const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        locale: Locale('zh'),
+        locale: Locale('en'),
         home: Scaffold(body: ServerFormDialog()),
       ),
     );
 
-    await tester.tap(find.text('API 令牌'));
+    await tester.tap(find.text('API token'));
     await tester.pumpAndSettle();
 
-    expect(find.text('令牌 ID'), findsOneWidget);
-    expect(find.text('令牌密钥'), findsOneWidget);
-    expect(find.text('用户名'), findsNothing);
+    expect(find.text('Token ID'), findsOneWidget);
+    expect(find.text('Token secret'), findsOneWidget);
+    expect(find.text('Username'), findsNothing);
     expect(find.text('Realm'), findsNothing);
     expect(find.byIcon(Icons.badge_rounded), findsOneWidget);
   });
@@ -125,7 +124,7 @@ void main() {
       const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        locale: Locale('zh'),
+        locale: Locale('en'),
         home: Scaffold(body: ServerFormDialog()),
       ),
     );
@@ -134,8 +133,8 @@ void main() {
       find.byType(SwitchListTile),
     );
     expect(certificateSwitch.value, isFalse);
-    expect(find.text('忽略 TLS 证书错误'), findsOneWidget);
-    expect(find.textContaining('中间人攻击'), findsOneWidget);
+    expect(find.text('Ignore TLS certificate errors'), findsOneWidget);
+    expect(find.textContaining('man-in-the-middle'), findsOneWidget);
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
   });
 
@@ -146,7 +145,7 @@ void main() {
       const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        locale: Locale('zh'),
+        locale: Locale('en'),
         home: Scaffold(
           body: ServerFormDialog(
             server: PveServerConfig(
@@ -169,38 +168,12 @@ void main() {
         .widgetList<TextFormField>(find.byType(TextFormField))
         .where((field) => field.controller?.text == 'root@pam!mobile');
     expect(tokenIdFields, hasLength(1));
-    expect(find.text('用户名'), findsNothing);
+    expect(find.text('Username'), findsNothing);
     expect(find.text('Realm'), findsNothing);
     expect(
       tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
       isTrue,
     );
-  });
-
-  testWidgets('settings offers GitHub release updates', (
-    WidgetTester tester,
-  ) async {
-    final autoRefreshInterval = ValueNotifier(const Duration(seconds: 30));
-    addTearDown(autoRefreshInterval.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('zh'),
-        home: SettingsScreen(
-          locale: const Locale('zh'),
-          onLocaleChanged: (_) {},
-          autoRefreshIntervalListenable: autoRefreshInterval,
-          onAutoRefreshIntervalChanged: (_) {},
-        ),
-      ),
-    );
-    await tester.pump();
-
-    expect(find.text('检查更新'), findsOneWidget);
-    expect(find.text('从 GitHub 获取最新版本'), findsOneWidget);
-    expect(find.byIcon(Icons.system_update_alt_rounded), findsOneWidget);
   });
 
   testWidgets('storage list opens storage details when tapped', (
@@ -224,7 +197,7 @@ void main() {
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('zh'),
+        locale: const Locale('en'),
         home: Scaffold(
           body: StorageList(
             storages: const [storage],

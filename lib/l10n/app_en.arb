@@ -1,31 +1,17 @@
 {
-  "@@locale": "en",
   "appTitle": "PVE Manager",
   "addServer": "Add server",
-  "switchLanguage": "Switch language",
   "settings": "Settings",
-  "language": "Language",
-  "selectLanguage": "Select language",
   "autoRefreshInterval": "Auto refresh interval",
   "selectAutoRefreshInterval": "Select auto refresh interval",
   "secondsInterval": "{seconds}s",
-  "checkForUpdates": "Check for updates",
-  "checkForUpdatesHint": "Get the latest version from GitHub",
-  "checkingForUpdates": "Checking for updates...",
-  "upToDate": "You're up to date",
-  "updateAvailable": "Update available",
-  "currentVersion": "Current version: {version}",
-  "latestVersion": "Latest version: {version}",
-  "downloadUpdate": "Download update",
-  "viewRelease": "View release",
-  "releaseNotes": "Release notes",
-  "updateCheckFailed": "Could not check for updates. Try again later.",
-  "noReleasePublished": "No GitHub release is available yet.",
-  "updatePlatformUnsupported": "App updates are not supported on this platform.",
-  "updateAssetMissing": "No installer was found for this platform. The release page will be opened instead.",
-  "updateDownloadFailed": "The update download address could not be opened.",
-  "languageChineseSimplified": "Simplified Chinese",
-  "languageEnglish": "English",
+  "@secondsInterval": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "editServer": "Edit server",
   "edit": "Edit",
   "delete": "Delete",
@@ -138,6 +124,11 @@
   "apiTokenWebConsoleUnsupported": "API tokens cannot authenticate the web VNC console. Use password login instead.",
   "neverConnected": "Never connected",
   "lastLogin": "Last login: {time}",
+  "@lastLogin": {
+    "placeholders": {
+      "time": {}
+    }
+  },
   "nodes": "Nodes",
   "guests": "VMs and containers",
   "storage": "Storage",
@@ -168,7 +159,21 @@
   "storageNoContent": "No matching content in this storage.",
   "storageSectionUnsupported": "This section is not supported yet.",
   "nodesCount": "{count} nodes",
+  "@nodesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "itemsCount": "{count} items",
+  "@itemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noNodes": "No nodes found.",
   "noGuests": "No VMs or containers found.",
   "noStorage": "No storage resources found.",
@@ -179,11 +184,29 @@
   "cpuUsage": "CPU usage",
   "memoryHistory": "Memory usage rate",
   "totalMemory": "(Total {value})",
+  "@totalMemory": {
+    "placeholders": {
+      "value": {}
+    }
+  },
   "networkIo": "Network I/O",
   "diskIo": "Disk I/O",
   "processor": "Processor",
   "cpuCores": "CPU cores",
   "cpuCoresValue": "{cores} cores {threads} threads {sockets} sockets",
+  "@cpuCoresValue": {
+    "placeholders": {
+      "cores": {
+        "type": "int"
+      },
+      "threads": {
+        "type": "int"
+      },
+      "sockets": {
+        "type": "int"
+      }
+    }
+  },
   "pveVersion": "PVE version",
   "kernelVersion": "Kernel version",
   "uptime": "Uptime",
@@ -192,13 +215,63 @@
   "cpuFrequencyGhz": "CPU frequency (GHz)",
   "cpuTemperature": "CPU temperature",
   "cpuFrequencyValue": "{cores} cores | Avg: {ghz} GHz",
+  "@cpuFrequencyValue": {
+    "placeholders": {
+      "cores": {
+        "type": "int"
+      },
+      "ghz": {}
+    }
+  },
   "cpuFrequencyCurrentValue": "Avg: {ghz} GHz",
+  "@cpuFrequencyCurrentValue": {
+    "placeholders": {
+      "ghz": {}
+    }
+  },
   "cpuPackageTemperature": "Package: {temperature}",
+  "@cpuPackageTemperature": {
+    "placeholders": {
+      "temperature": {}
+    }
+  },
   "cpuCoreTemperature": "Cores: Avg {average} ({range})",
+  "@cpuCoreTemperature": {
+    "placeholders": {
+      "average": {},
+      "range": {}
+    }
+  },
   "temperatureValue": "Temperature: {temperature}",
+  "@temperatureValue": {
+    "placeholders": {
+      "temperature": {}
+    }
+  },
   "nvmeDiskLabel": "NVME{index}",
+  "@nvmeDiskLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "sataDiskLabel": "SATA{index}",
+  "@sataDiskLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "solidStateDiskLabel": "SSD{index}",
+  "@solidStateDiskLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "memory": "Memory",
   "disk": "Disk",
   "swap": "Swap",
@@ -210,10 +283,37 @@
   "openRemoteVnc": "Open remote VNC",
   "openRemoteTerminal": "Open remote terminal",
   "vncTitle": "{name} VNC",
+  "@vncTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "terminalTitle": "{name} terminal",
+  "@terminalTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "guestActionSent": "{name} {action} request sent",
+  "@guestActionSent": {
+    "placeholders": {
+      "name": {},
+      "action": {}
+    }
+  },
   "nodePowerConfirm": "Run {action} on node {node}?",
+  "@nodePowerConfirm": {
+    "placeholders": {
+      "node": {},
+      "action": {}
+    }
+  },
   "powerRequestSent": "{action} request sent",
+  "@powerRequestSent": {
+    "placeholders": {
+      "action": {}
+    }
+  },
   "start": "Start",
   "shutdown": "Shutdown",
   "reboot": "Reboot",
@@ -239,6 +339,11 @@
   "consoleFallbackTitle": "Console",
   "consoleInvalidArguments": "Console arguments are incomplete.",
   "consoleLoadFailed": "Console failed to load: {description}",
+  "@consoleLoadFailed": {
+    "placeholders": {
+      "description": {}
+    }
+  },
   "unknownError": "Unknown error",
   "consoleCertificateError": "Console certificate verification failed. Trust the PVE certificate, or enable ignoring certificate errors in the server settings.",
   "consoleErrorHint": "Tap the title bar to return, or use the system back button.",
@@ -257,14 +362,77 @@
   "terminalSessionInvalid": "Unexpected terminal session response.",
   "guestActionOnly": "This action can only be run on a VM or CT.",
   "apiFormatInvalid": "Unexpected API response format: HTTP {statusCode}",
+  "@apiFormatInvalid": {
+    "placeholders": {
+      "statusCode": {
+        "type": "int"
+      }
+    }
+  },
   "requestFailed": "Request failed: HTTP {statusCode}",
+  "@requestFailed": {
+    "placeholders": {
+      "statusCode": {
+        "type": "int"
+      }
+    }
+  },
   "redirectResponse": "The Proxmox API returned a redirect: HTTP {statusCode}{location}.\nUse an address like https://host:8006 instead of a web page or redirecting reverse proxy.",
+  "@redirectResponse": {
+    "placeholders": {
+      "statusCode": {
+        "type": "int"
+      },
+      "location": {}
+    }
+  },
   "nonJsonResponse": "The response is not valid JSON.\nRequest: {uri}\nStatus: HTTP {statusCode}\nType: {contentType}\nPreview: {preview}\n{hints}",
+  "@nonJsonResponse": {
+    "placeholders": {
+      "uri": {},
+      "statusCode": {
+        "type": "int"
+      },
+      "contentType": {},
+      "preview": {},
+      "hints": {}
+    }
+  },
   "nonJsonHintApiAddress": "Use the Proxmox API address, for example https://192.168.1.10:8006",
   "nonJsonHintHtml": "If the response preview starts with <!doctype html> or <html, the address points to a web page or reverse proxy page",
   "nonJsonHintWeb": "If you are running Flutter Web, switch to Android or Windows",
   "emptyResponsePreview": "<empty>",
   "durationDaysHoursMinutes": "{days}d {hours}h {minutes}m",
+  "@durationDaysHoursMinutes": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "durationHoursMinutes": "{hours}h {minutes}m",
-  "durationMinutes": "{minutes}m"
+  "@durationHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes}m",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  }
 }

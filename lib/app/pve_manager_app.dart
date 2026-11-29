@@ -16,12 +16,9 @@ class PveManagerApp extends StatefulWidget {
 }
 
 class _PveManagerAppState extends State<PveManagerApp> {
-  static const Locale _chineseLocale = Locale('zh');
-
   final AppSettingsRepository _settingsRepository =
       AppSettingsRepository.instance;
 
-  Locale _locale = _chineseLocale;
   final ValueNotifier<Duration> _autoRefreshInterval = ValueNotifier<Duration>(
     defaultAutoRefreshInterval,
   );
@@ -53,15 +50,6 @@ class _PveManagerAppState extends State<PveManagerApp> {
       return;
     }
     _autoRefreshInterval.value = autoRefreshInterval;
-  }
-
-  void _setLocale(Locale locale) {
-    if (_locale == locale) {
-      return;
-    }
-    setState(() {
-      _locale = locale;
-    });
   }
 
   Future<void> _setAutoRefreshInterval(Duration interval) async {
@@ -96,14 +84,11 @@ class _PveManagerAppState extends State<PveManagerApp> {
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
-      locale: _locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: _buildTheme(lightScheme),
       darkTheme: _buildTheme(darkScheme),
       home: HomeScreen(
-        locale: _locale,
-        onLocaleChanged: _setLocale,
         autoRefreshIntervalListenable: _autoRefreshInterval,
         onAutoRefreshIntervalChanged: _setAutoRefreshInterval,
       ),

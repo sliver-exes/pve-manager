@@ -21,3 +21,8 @@ Leave "ignore certificate errors" off. If your Proxmox uses a self-signed certif
 ## Verdict
 
 Nothing in the source sends credentials anywhere except the configured Proxmox host, and secrets are stored in the Android Keystore-backed secure storage. Safe to use, provided the TLS toggle stays off or is limited to a trusted LAN.
+
+
+## Update 2026-11-29
+
+The only network call that did not go to a Proxmox server, the GitHub update check (`api.github.com`), was removed in this copy. The app now connects only to the Proxmox servers you configure.

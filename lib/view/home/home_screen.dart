@@ -23,14 +23,10 @@ const double _settingsSidebarBreakpoint = 840;
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
-    required this.locale,
-    required this.onLocaleChanged,
     required this.autoRefreshIntervalListenable,
     required this.onAutoRefreshIntervalChanged,
   });
 
-  final Locale locale;
-  final ValueChanged<Locale> onLocaleChanged;
   final ValueListenable<Duration> autoRefreshIntervalListenable;
   final ValueChanged<Duration> onAutoRefreshIntervalChanged;
 
@@ -229,8 +225,6 @@ class _HomeScreenState extends State<HomeScreen> {
               width: _settingsSidebarWidth,
               height: double.infinity,
               child: SettingsScreen(
-                locale: widget.locale,
-                onLocaleChanged: widget.onLocaleChanged,
                 autoRefreshIntervalListenable:
                     widget.autoRefreshIntervalListenable,
                 onAutoRefreshIntervalChanged:
@@ -261,8 +255,6 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SettingsScreen(
-          locale: widget.locale,
-          onLocaleChanged: widget.onLocaleChanged,
           autoRefreshIntervalListenable: widget.autoRefreshIntervalListenable,
           onAutoRefreshIntervalChanged: widget.onAutoRefreshIntervalChanged,
         ),
