@@ -2056,10 +2056,16 @@ abstract class AppLocalizations {
   /// **'Terminal theme'**
   String get terminalThemeSetting;
 
+  /// No description provided for @terminalThemeBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal (black)'**
+  String get terminalThemeBlack;
+
   /// No description provided for @terminalThemeUbuntu.
   ///
   /// In en, this message translates to:
-  /// **'Ubuntu'**
+  /// **'Ubuntu (aubergine)'**
   String get terminalThemeUbuntu;
 
   /// No description provided for @terminalThemeDark.
@@ -2074,6 +2080,18 @@ abstract class AppLocalizations {
   /// **'App theme'**
   String get terminalThemeApp;
 
+  /// No description provided for @brightBoldSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Bright bold colours'**
+  String get brightBoldSetting;
+
+  /// No description provided for @brightBoldSettingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.'**
+  String get brightBoldSettingSubtitle;
+
   /// No description provided for @ubuntuPromptSetting.
   ///
   /// In en, this message translates to:
@@ -2083,7 +2101,7 @@ abstract class AppLocalizations {
   /// No description provided for @ubuntuPromptSettingSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Green user@host prompt and coloured ls/grep in node and container shells. Set up for the session only; nothing is changed on the server. Not used for VM serial consoles.'**
+  /// **'Green user@host prompt and coloured ls/grep in node, container and VM serial shells, set when the first shell prompt appears. For the session only; nothing is changed on the server. Serial consoles also get the window size.'**
   String get ubuntuPromptSettingSubtitle;
 }
 

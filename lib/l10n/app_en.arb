@@ -600,9 +600,12 @@
   "hideInRecents": "Hide content in recent apps",
   "hideInRecentsSubtitle": "Blanks the app preview in the recent apps list and blocks screenshots.",
   "terminalThemeSetting": "Terminal theme",
-  "terminalThemeUbuntu": "Ubuntu",
+  "terminalThemeBlack": "Terminal (black)",
+  "terminalThemeUbuntu": "Ubuntu (aubergine)",
   "terminalThemeDark": "Dark",
   "terminalThemeApp": "App theme",
+  "brightBoldSetting": "Bright bold colours",
+  "brightBoldSettingSubtitle": "Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.",
   "ubuntuPromptSetting": "Ubuntu-style prompt",
-  "ubuntuPromptSettingSubtitle": "Green user@host prompt and coloured ls/grep in node and container shells. Set up for the session only; nothing is changed on the server. Not used for VM serial consoles."
+  "ubuntuPromptSettingSubtitle": "Green user@host prompt and coloured ls/grep in node, container and VM serial shells, set when the first shell prompt appears. For the session only; nothing is changed on the server. Serial consoles also get the window size."
 }

@@ -55,3 +55,7 @@ The node hardware probe is a fixed, read-only sysfs command (`/sys/class/hwmon`,
 - Release builds fail with a clear error when `key.properties` is missing (no debug-key fallback); debug builds are unaffected.
 - `distributionSha256Sum` pinned for `gradle-9.1.0-all.zip`.
 - Every `uses:` in the release workflow is pinned to a full commit SHA (tag kept in a comment); checked with actionlint.
+
+## Update 2026-11-29 (vendored xterm)
+
+The `xterm` dependency is no longer a git reference. The exact source of `leynier/xterm.dart` commit `9bfa02d74b6c2137173bf4b32002841486ea65a8` is copied into `packages/xterm/` (MIT licence kept in `packages/xterm/LICENSE`; provenance in `packages/xterm/NOTICE.md`; original by TerminalStudio, fork by leynier). Our only change is a bold-as-bright option, about 45 lines in `lib/src/ui/painter.dart`, `lib/src/ui/render.dart` and `lib/src/terminal_view.dart`: with `TerminalView(boldAsBright: true)`, a bold cell whose foreground is ANSI colour 0-7 is drawn with colour 8-15. Default off in the package, on in the app (Settings, "Bright bold colours"). Covered by `test/bold_as_bright_test.dart`. The pubspec now has no git dependency.

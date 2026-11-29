@@ -1107,7 +1107,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get terminalThemeSetting => 'Terminal theme';
 
   @override
-  String get terminalThemeUbuntu => 'Ubuntu';
+  String get terminalThemeBlack => 'Terminal (black)';
+
+  @override
+  String get terminalThemeUbuntu => 'Ubuntu (aubergine)';
 
   @override
   String get terminalThemeDark => 'Dark';
@@ -1116,9 +1119,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get terminalThemeApp => 'App theme';
 
   @override
+  String get brightBoldSetting => 'Bright bold colours';
+
+  @override
+  String get brightBoldSettingSubtitle =>
+      'Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.';
+
+  @override
   String get ubuntuPromptSetting => 'Ubuntu-style prompt';
 
   @override
   String get ubuntuPromptSettingSubtitle =>
-      'Green user@host prompt and coloured ls/grep in node and container shells. Set up for the session only; nothing is changed on the server. Not used for VM serial consoles.';
+      'Green user@host prompt and coloured ls/grep in node, container and VM serial shells, set when the first shell prompt appears. For the session only; nothing is changed on the server. Serial consoles also get the window size.';
 }

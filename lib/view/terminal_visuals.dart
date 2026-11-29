@@ -79,13 +79,14 @@ TerminalTheme buildAppTerminalTheme(ColorScheme colorScheme) {
 
 /// Selectable terminal palettes.
 enum TerminalThemeChoice {
+  terminalBlack,
   ubuntu,
   dark,
   app;
 
   static TerminalThemeChoice fromName(String? name) => values.firstWhere(
     (v) => v.name == name,
-    orElse: () => TerminalThemeChoice.ubuntu,
+    orElse: () => TerminalThemeChoice.terminalBlack,
   );
 }
 
@@ -119,7 +120,7 @@ TerminalTheme _tangoTheme({
 }) {
   return TerminalTheme(
     cursor: cursor,
-    selection: const Color(0x66FFFFFF),
+    selection: const Color(0x4DFFFFFF),
     foreground: foreground,
     background: background,
     black: _tangoNormal[0],
@@ -144,6 +145,8 @@ TerminalTheme _tangoTheme({
   );
 }
 
+const terminalBlackBackground = Color(0xFF000000);
+const terminalBlackForeground = Color(0xFFD3D7CF);
 const ubuntuTerminalBackground = Color(0xFF300A24);
 const darkTerminalBackground = Color(0xFF000000);
 const darkTerminalForeground = Color(0xFFD3D7CF);
@@ -153,6 +156,12 @@ TerminalTheme buildTerminalThemeFor(
   ColorScheme colorScheme,
 ) {
   return switch (choice) {
+    TerminalThemeChoice.terminalBlack => _tangoTheme(
+      background: terminalBlackBackground,
+      foreground: terminalBlackForeground,
+      cursor: terminalBlackForeground,
+      colorScheme: colorScheme,
+    ),
     TerminalThemeChoice.ubuntu => _tangoTheme(
       background: ubuntuTerminalBackground,
       foreground: const Color(0xFFFFFFFF),

@@ -65,8 +65,11 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   final StickyModifier _ctrl = StickyModifier();
   final StickyModifier _alt = StickyModifier();
   int _toastRequestId = 0;
-  TerminalThemeChoice _themeChoice = TerminalThemeChoice.ubuntu;
+  TerminalThemeChoice _themeChoice = TerminalThemeChoice.terminalBlack;
   bool _ubuntuPrompt = true;
+  bool _brightBold = true;
+  UbuntuPromptInjector? _promptInjector;
+  Timer? _promptCapTimer;
 
   @override
   void initState() {
@@ -90,7 +93,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _outputBytesController = StreamController<List<int>>();
     _outputTextSubscription = _outputBytesController.stream
         .transform(const Utf8Decoder(allowMalformed: true))
-        .listen(_terminal.write);
+        .listen(_writeOutput);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_disposed) {
@@ -107,6 +110,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       ..canRequestFocus = false
       ..unfocus();
     _pingTimer?.cancel();
+    _promptCapTimer?.cancel();
     unawaited(_socketSubscription?.cancel());
     unawaited(_connection?.close());
     unawaited(_outputTextSubscription.cancel());
@@ -121,10 +125,12 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       final settings = AppSettingsRepository.instance;
       final choice = await settings.getTerminalTheme();
       final prompt = await settings.getUbuntuPrompt();
+      final brightBold = await settings.getBrightBold();
       if (mounted) {
         setState(() {
           _themeChoice = choice;
           _ubuntuPrompt = prompt;
+          _brightBold = brightBold;
         });
       }
     } on Object {
@@ -132,16 +138,36 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
   }
 
-  /// Sets up the Ubuntu-style prompt for this session only; changes nothing
-  /// on the server. Sent once, right after the shell is ready.
-  void _sendUbuntuPrompt() {
-    final input = ubuntuPromptInput(
+  /// Starts watching the output for the first shell prompt. The Ubuntu-style
+  /// prompt is then typed once, for this session only; nothing changes on the
+  /// server. Node and LXC shells give up after 20 s without a prompt, serial
+  /// consoles keep waiting (the login can take longer).
+  void _startPromptWatch() {
+    _promptCapTimer?.cancel();
+    final injector = UbuntuPromptInjector(
       enabled: _ubuntuPrompt,
-      isNode: widget._node != null,
-      guestType: widget._guest?.type,
-      serialPort: widget.serialPort,
+      serial: widget.serialPort != null,
+    );
+    _promptInjector = injector;
+    if (widget.serialPort == null) {
+      _promptCapTimer = Timer(const Duration(seconds: 20), injector.cancel);
+    }
+  }
+
+  /// All session output goes through here: draw it, and look for the prompt.
+  void _writeOutput(String data) {
+    _terminal.write(data);
+    final injector = _promptInjector;
+    if (injector == null || injector.done) {
+      return;
+    }
+    final input = injector.onOutput(
+      data,
+      rows: _terminal.viewHeight,
+      cols: _terminal.viewWidth,
     );
     if (input != null) {
+      _promptCapTimer?.cancel();
       _sendInput(input);
     }
   }
@@ -255,17 +281,17 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       _setConnectionState(_TerminalConnectionState.connected, null);
       _sendCurrentSize();
       _wakeSerialConsole();
-      _sendUbuntuPrompt();
+      _startPromptWatch();
       _requestKeyboardAfterFrame(clearSelection: false);
       final remaining = data.substring(2);
       if (remaining.isNotEmpty) {
-        _terminal.write(remaining);
+        _writeOutput(remaining);
       }
       return;
     }
 
     if (_connectionState == _TerminalConnectionState.connected) {
-      _terminal.write(data);
+      _writeOutput(data);
     }
   }
 
@@ -283,7 +309,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       _setConnectionState(_TerminalConnectionState.connected, null);
       _sendCurrentSize();
       _wakeSerialConsole();
-      _sendUbuntuPrompt();
+      _startPromptWatch();
       _requestKeyboardAfterFrame(clearSelection: false);
       if (bytes.length > 2) {
         _outputBytesController.add(bytes.sublist(2));
@@ -670,6 +696,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                       focusNode: _focusNode,
                       autofocus: _isInputEnabled,
                       theme: buildTerminalThemeFor(_themeChoice, colorScheme),
+                      boldAsBright: _brightBold,
                       textStyle: const TerminalStyle(
                         fontSize: 13,
                         height: 1.18,

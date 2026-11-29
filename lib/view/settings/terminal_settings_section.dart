@@ -9,6 +9,7 @@ import 'package:pve_manager/view/terminal_visuals.dart';
 
 String terminalThemeLabel(AppLocalizations l10n, TerminalThemeChoice c) =>
     switch (c) {
+      TerminalThemeChoice.terminalBlack => l10n.terminalThemeBlack,
       TerminalThemeChoice.ubuntu => l10n.terminalThemeUbuntu,
       TerminalThemeChoice.dark => l10n.terminalThemeDark,
       TerminalThemeChoice.app => l10n.terminalThemeApp,
@@ -73,8 +74,9 @@ class TerminalSettingsSection extends StatefulWidget {
 
 class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   final _repo = AppSettingsRepository.instance;
-  var _choice = TerminalThemeChoice.ubuntu;
+  var _choice = TerminalThemeChoice.terminalBlack;
   var _prompt = true;
+  var _brightBold = true;
 
   @override
   void initState() {
@@ -86,10 +88,12 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
     try {
       final choice = await _repo.getTerminalTheme();
       final prompt = await _repo.getUbuntuPrompt();
+      final brightBold = await _repo.getBrightBold();
       if (mounted) {
         setState(() {
           _choice = choice;
           _prompt = prompt;
+          _brightBold = brightBold;
         });
       }
     } on Object {
@@ -157,6 +161,21 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
             onChanged: (v) {
               setState(() => _prompt = v);
               unawaited(_repo.setUbuntuPrompt(v));
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: color,
+          child: SwitchListTile(
+            key: const Key('brightBoldSwitch'),
+            secondary: const Icon(Icons.format_bold_rounded),
+            title: Text(l10n.brightBoldSetting),
+            subtitle: Text(l10n.brightBoldSettingSubtitle),
+            value: _brightBold,
+            onChanged: (v) {
+              setState(() => _brightBold = v);
+              unawaited(_repo.setBrightBold(v));
             },
           ),
         ),

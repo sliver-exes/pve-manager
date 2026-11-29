@@ -18,6 +18,8 @@ This repository is a copy of [Canary233/PVE_Manager](https://github.com/Canary23
 - r5, snapshots: list, create (QEMU can include RAM), roll back (type the name to confirm) and delete snapshots of VMs and containers, following the Proxmox task to the end.
 - r5, app lock: optional lock with the device PIN, pattern, password or biometrics (Settings), with a lock-after timeout, plus "Hide content in recent apps".
 - r5, terminal: Ubuntu (default), Dark or App theme with the Tango ANSI colours; optional Ubuntu-style prompt (green user@host) for node and container shells, set up for the session only.
+- Terminal looks like an SSH session into Ubuntu: black background ("Terminal (black)" is the new default; Ubuntu aubergine, Dark and App theme stay as options), Tango colours, and bold text drawn in the bright colour variant ("Bright bold colours", default on, via a small patch to a vendored xterm in `packages/xterm`).
+- The green user@host prompt now works on every session, including VM serial consoles: it is set when the first shell prompt appears (never at a login or password prompt), for the session only. Serial consoles also get their window size set (`stty`) at that moment.
 
 ### CI and releases
 

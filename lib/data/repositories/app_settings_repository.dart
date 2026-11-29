@@ -143,10 +143,33 @@ class AppSettingsRepository {
   static const _terminalThemeKey = 'terminal_theme';
   static const _ubuntuPromptKey = 'terminal_ubuntu_prompt';
 
-  Future<TerminalThemeChoice> getTerminalTheme() async =>
-      TerminalThemeChoice.fromName(
-        (await SharedPreferences.getInstance()).getString(_terminalThemeKey),
-      );
+  static const _brightBoldKey = 'terminal_bright_bold';
+  static const _themeMigratedKey = 'terminal_theme_black_default';
+
+  /// The old default was "ubuntu" (aubergine); users who still have it never
+  /// chose it, so the first read moves them to the black default. A later
+  /// explicit pick of Ubuntu is kept.
+  Future<TerminalThemeChoice> getTerminalTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString(_terminalThemeKey);
+    if (prefs.getBool(_themeMigratedKey) != true) {
+      await prefs.setBool(_themeMigratedKey, true);
+      if (stored == TerminalThemeChoice.ubuntu.name) {
+        await prefs.setString(
+          _terminalThemeKey,
+          TerminalThemeChoice.terminalBlack.name,
+        );
+        return TerminalThemeChoice.terminalBlack;
+      }
+    }
+    return TerminalThemeChoice.fromName(stored);
+  }
+
+  Future<bool> getBrightBold() async =>
+      (await SharedPreferences.getInstance()).getBool(_brightBoldKey) ?? true;
+
+  Future<void> setBrightBold(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_brightBoldKey, value);
 
   Future<void> setTerminalTheme(TerminalThemeChoice value) async =>
       (await SharedPreferences.getInstance()).setString(
