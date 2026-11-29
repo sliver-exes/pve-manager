@@ -652,17 +652,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   }
 
   static TerminalTargetPlatform _terminalPlatform() {
-    if (kIsWeb) {
-      return TerminalTargetPlatform.web;
-    }
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.android => TerminalTargetPlatform.android,
-      TargetPlatform.iOS => TerminalTargetPlatform.ios,
-      TargetPlatform.macOS => TerminalTargetPlatform.macos,
-      TargetPlatform.windows => TerminalTargetPlatform.windows,
-      TargetPlatform.linux => TerminalTargetPlatform.linux,
-      TargetPlatform.fuchsia => TerminalTargetPlatform.fuchsia,
-    };
+    return TerminalTargetPlatform.android;
   }
 }
 

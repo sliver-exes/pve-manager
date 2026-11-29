@@ -267,13 +267,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    if (kIsWeb) {
-      setState(() {
-        _error = context.l10n.webConsoleUnsupported;
-      });
-      return;
-    }
-
     setState(() {
       _isLoading = true;
       _connectingServerKey = _serverKey(server);

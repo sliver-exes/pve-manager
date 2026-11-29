@@ -47,12 +47,24 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Never fall back to the debug key: see the taskGraph check below.
+            signingConfig = signingConfigs.getByName("release")
         }
+    }
+}
+
+// Release builds must be signed with the real key. Fail clearly instead of
+// silently signing with the debug key. Debug/profile builds are unaffected.
+gradle.taskGraph.whenReady {
+    val buildsRelease = allTasks.any {
+        it.project == project && it.name.contains("Release", ignoreCase = true)
+    }
+    if (buildsRelease && !keystorePropertiesFile.exists()) {
+        throw GradleException(
+            "Release build requires android/key.properties (storeFile, " +
+                "storePassword, keyAlias, keyPassword). It is missing; " +
+                "refusing to sign with the debug key."
+        )
     }
 }
 

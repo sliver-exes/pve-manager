@@ -39,9 +39,7 @@ dependencies:
   material_color_utilities: ^0.13.0
   path: ^1.9.1
   sqflite: ^2.4.2
-  sqflite_common_ffi: ^2.3.6
   shared_preferences: ^2.5.5
-  webview_windows: ^0.4.0
   # Includes the scroll-region buffer fix from upstream PR #227.
   xterm:
     git:
@@ -59,6 +57,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  # Tests only: lets the SQLite repository test run on the host VM.
+  sqflite_common_ffi: ^2.3.6
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

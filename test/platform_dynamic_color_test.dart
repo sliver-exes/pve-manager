@@ -37,31 +37,4 @@ void main() {
     expect(schemes.dark.brightness, Brightness.dark);
     expect(schemes.light.primary, isNot(schemes.dark.primary));
   });
-
-  test('uses the Windows accent color as the theme seed', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    addTearDown(() {
-      debugDefaultTargetPlatformOverride = null;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel('pve_manager/dynamic_color'),
-            null,
-          );
-    });
-
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('pve_manager/dynamic_color'),
-          (call) async {
-            expect(call.method, 'getAccentColor');
-            return 0xffb55b66;
-          },
-        );
-
-    final schemes = await loadPlatformColorSchemes();
-
-    expect(schemes, isNotNull);
-    expect(schemes!.light.brightness, Brightness.light);
-    expect(schemes.dark.brightness, Brightness.dark);
-  });
 }

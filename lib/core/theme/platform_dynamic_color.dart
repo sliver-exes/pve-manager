@@ -10,30 +10,7 @@ typedef PlatformColorSchemes = ({ColorScheme light, ColorScheme dark});
 const _dynamicColorChannel = OptionalMethodChannel('pve_manager/dynamic_color');
 
 Future<PlatformColorSchemes?> loadPlatformColorSchemes() async {
-  if (kIsWeb) {
-    return null;
-  }
-
   try {
-    if (defaultTargetPlatform == TargetPlatform.windows) {
-      final value = await _dynamicColorChannel.invokeMethod<int>(
-        'getAccentColor',
-      );
-      if (value == null) {
-        return null;
-      }
-      final accent = Color(value);
-      return (
-        light: ColorScheme.fromSeed(
-          seedColor: accent,
-          brightness: Brightness.light,
-        ),
-        dark: ColorScheme.fromSeed(
-          seedColor: accent,
-          brightness: Brightness.dark,
-        ),
-      );
-    }
     if (defaultTargetPlatform != TargetPlatform.android) {
       return null;
     }

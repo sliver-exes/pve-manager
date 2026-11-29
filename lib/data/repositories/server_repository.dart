@@ -1,11 +1,9 @@
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 class ServerRepository {
   ServerRepository._({
@@ -165,7 +163,6 @@ class ServerRepository {
   }
 
   Future<sqflite.Database> _createDatabase() async {
-    _configureDesktopDatabaseFactory();
     final path =
         _databasePath ??
         p.join(await sqflite.getDatabasesPath(), 'pve_manager.db');
@@ -302,12 +299,6 @@ class ServerRepository {
     }
   }
 
-  void _configureDesktopDatabaseFactory() {
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      ffi.sqfliteFfiInit();
-      sqflite.databaseFactory = ffi.databaseFactoryFfi;
-    }
-  }
 }
 
 String _passwordKey(int serverId) => 'pve_server_${serverId}_password';

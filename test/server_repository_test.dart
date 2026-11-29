@@ -15,7 +15,10 @@ void main() {
   late String databasePath;
   const secureStorage = FlutterSecureStorage();
 
-  setUpAll(sqfliteFfiInit);
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
 
   setUp(() async {
     FlutterSecureStorage.setMockInitialValues({});

@@ -1522,12 +1522,6 @@ abstract class AppLocalizations {
   /// **'Total resources'**
   String get totalResources;
 
-  /// No description provided for @webConsoleUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Remote console is not supported in Web mode.'**
-  String get webConsoleUnsupported;
-
   /// No description provided for @nativeConsoleMissing.
   ///
   /// In en, this message translates to:

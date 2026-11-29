@@ -771,10 +771,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get totalResources => 'Total resources';
 
   @override
-  String get webConsoleUnsupported =>
-      'Remote console is not supported in Web mode.';
-
-  @override
   String get nativeConsoleMissing =>
       'The native remote console module is not loaded. Stop the app and run it again, or install the latest APK; hot restart cannot load new Android native code.';
 
