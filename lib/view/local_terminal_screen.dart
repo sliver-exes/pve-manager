@@ -11,6 +11,7 @@ import 'package:pve_manager/data/models/node_terminal_session.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/core/terminal/terminal_keys.dart';
 import 'package:pve_manager/data/services/terminal_prompt.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
 
@@ -61,8 +62,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   String? _statusMessage;
   bool _disposed = false;
   bool _reconnectInFlight = false;
-  bool _ctrlLatch = false;
-  bool _altLatch = false;
+  final StickyModifier _ctrl = StickyModifier();
+  final StickyModifier _alt = StickyModifier();
   int _toastRequestId = 0;
   TerminalThemeChoice _themeChoice = TerminalThemeChoice.ubuntu;
   bool _ubuntuPrompt = true;
@@ -83,7 +84,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _terminal = Terminal(
       maxLines: 10000,
       platform: _terminalPlatform(),
-      onOutput: _sendInput,
+      onOutput: _onTerminalOutput,
       onResize: _sendResize,
     );
     _outputBytesController = StreamController<List<int>>();
@@ -295,13 +296,28 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
   }
 
+  /// Output of the xterm engine: hardware-key sequences and soft-keyboard
+  /// text. A single typed character picks up the Ctrl/Alt of the extra-keys
+  /// row here, which is what makes "Ctrl, then c" work from the soft keyboard.
+  void _onTerminalOutput(String data) {
+    if (data.runes.length == 1 && (_ctrl.active || _alt.active)) {
+      final ctrl = _ctrl.consume();
+      final alt = _alt.consume();
+      if (mounted) {
+        setState(() {});
+      }
+      _sendInput(applyModifiersToText(data, ctrl: ctrl, alt: alt));
+      return;
+    }
+    _sendInput(data);
+  }
+
   void _sendInput(String data) {
     if (_connectionState != _TerminalConnectionState.connected) {
       return;
     }
 
-    final byteLength = utf8.encode(data).length;
-    _connection?.socket.add('0:$byteLength:$data');
+    _connection?.socket.add(terminalInputFrame(data));
   }
 
   void _sendResize(int columns, int rows, int pixelWidth, int pixelHeight) {
@@ -429,61 +445,60 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     );
   }
 
-  void _sendShortcut(_TerminalShortcut shortcut) {
+  /// Extra-keys row: a special key (arrows, Esc, Tab, Home, ...). Uses the
+  /// terminal's application cursor mode (DECCKM) and the armed Ctrl/Alt.
+  void _sendSpecialKey(TerminalSpecialKey key) {
     if (!_isInputEnabled) {
       return;
     }
-
-    final ctrl = _ctrlLatch;
-    final alt = _altLatch;
-    setState(() {
-      _ctrlLatch = false;
-      _altLatch = false;
-    });
-
-    if (shortcut.text != null) {
-      final text = shortcut.text!;
-      if (text.length == 1) {
-        final handled = _terminal.charInput(
-          text.codeUnitAt(0),
-          ctrl: ctrl,
-          alt: alt,
-        );
-        if (!handled) {
-          _terminal.textInput(text);
-        }
-      } else {
-        _terminal.textInput(text);
-      }
-      _focusKeyboard(clearSelection: false);
-      return;
-    }
-    final key = shortcut.key;
-    if (key != null) {
-      _terminal.keyInput(key, ctrl: ctrl, alt: alt);
-    }
+    final ctrl = _ctrl.consume();
+    final alt = _alt.consume();
+    setState(() {});
+    _sendInput(
+      specialKeySequence(
+        key,
+        ctrl: ctrl,
+        alt: alt,
+        applicationCursor: _terminal.cursorKeysMode,
+      ),
+    );
     _focusKeyboard(clearSelection: false);
   }
 
-  void _toggleCtrlLatch() {
+  /// Extra-keys row: a typed character such as `|` or `/`.
+  void _sendShortcutText(String text) {
     if (!_isInputEnabled) {
       return;
     }
-
-    setState(() {
-      _ctrlLatch = !_ctrlLatch;
-    });
+    final ctrl = _ctrl.consume();
+    final alt = _alt.consume();
+    setState(() {});
+    _sendInput(applyModifiersToText(text, ctrl: ctrl, alt: alt));
     _focusKeyboard(clearSelection: false);
   }
 
-  void _toggleAltLatch() {
+  /// Quick buttons: ^C, ^D, ^Z, ^L send the control byte straight away.
+  void _sendControl(String letter) {
     if (!_isInputEnabled) {
       return;
     }
+    _sendInput(applyModifiersToText(letter, ctrl: true));
+    _focusKeyboard(clearSelection: false);
+  }
 
-    setState(() {
-      _altLatch = !_altLatch;
-    });
+  void _tapCtrl() {
+    if (!_isInputEnabled) {
+      return;
+    }
+    setState(_ctrl.tap);
+    _focusKeyboard(clearSelection: false);
+  }
+
+  void _tapAlt() {
+    if (!_isInputEnabled) {
+      return;
+    }
+    setState(_alt.tap);
     _focusKeyboard(clearSelection: false);
   }
 
@@ -530,20 +545,39 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
 
     final keyboard = HardwareKeyboard.instance;
+    final ctrlShift = keyboard.isControlPressed && keyboard.isShiftPressed;
     if (event.logicalKey == LogicalKeyboardKey.keyC && _hasSelection) {
-      final isCopyShortcut =
-          (keyboard.isControlPressed && keyboard.isShiftPressed) ||
-          keyboard.isMetaPressed;
-      if (isCopyShortcut) {
+      if (ctrlShift || keyboard.isMetaPressed) {
         unawaited(_copySelection());
         return KeyEventResult.handled;
       }
     }
 
+    // Plain Ctrl+V stays ^V (literal next) for the shell; paste is
+    // Ctrl+Shift+V or Meta+V.
     if (event.logicalKey == LogicalKeyboardKey.keyV &&
-        (keyboard.isControlPressed || keyboard.isMetaPressed)) {
+        (ctrlShift || keyboard.isMetaPressed)) {
       unawaited(_pasteClipboard());
       return KeyEventResult.handled;
+    }
+
+    // xterm maps Ctrl+a..z itself; add Ctrl with [ \ ] ^ _ and space, which
+    // it does not, so those combinations reach the shell too.
+    if (keyboard.isControlPressed &&
+        !keyboard.isShiftPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isMetaPressed) {
+      final label = event.logicalKey.keyLabel;
+      final isLetter =
+          label.length == 1 && RegExp(r'^[A-Za-z]$').hasMatch(label);
+      final char = event.character ?? (label.length == 1 ? label : null);
+      if (!isLetter && char != null && char.runes.length == 1) {
+        final byte = controlByte(char.runes.single);
+        if (byte != null) {
+          _sendInput(String.fromCharCode(byte));
+          return KeyEventResult.handled;
+        }
+      }
     }
 
     return KeyEventResult.ignored;
@@ -674,12 +708,14 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
               AnimatedBuilder(
                 animation: _controller,
                 builder: (context, _) {
-                  return _TerminalShortcutBar(
-                    ctrlActive: _ctrlLatch,
-                    altActive: _altLatch,
-                    onShortcut: _sendShortcut,
-                    onToggleCtrl: _toggleCtrlLatch,
-                    onToggleAlt: _toggleAltLatch,
+                  return TerminalExtraKeysBar(
+                    ctrl: _ctrl.state,
+                    alt: _alt.state,
+                    onKey: _sendSpecialKey,
+                    onText: _sendShortcutText,
+                    onControl: _sendControl,
+                    onToggleCtrl: _tapCtrl,
+                    onToggleAlt: _tapAlt,
                     onFocusKeyboard: _focusKeyboard,
                     onToggleKeyboard: _toggleKeyboard,
                   );
@@ -839,47 +875,27 @@ class _TerminalStatusBanner extends StatelessWidget {
   }
 }
 
-class _TerminalShortcut {
-  const _TerminalShortcut({required this.label, this.key, this.text});
-
-  final String label;
-  final TerminalKey? key;
-  final String? text;
-}
-
-const _terminalShortcutRows = <List<_TerminalShortcut>>[
-  <_TerminalShortcut>[
-    _TerminalShortcut(label: 'ESC', key: TerminalKey.escape),
-    _TerminalShortcut(label: '/', text: '/'),
-    _TerminalShortcut(label: '|', text: '|'),
-    _TerminalShortcut(label: 'HOME', key: TerminalKey.home),
-    _TerminalShortcut(label: '↑', key: TerminalKey.arrowUp),
-    _TerminalShortcut(label: 'END', key: TerminalKey.end),
-    _TerminalShortcut(label: 'PGUP', key: TerminalKey.pageUp),
-  ],
-  <_TerminalShortcut>[
-    _TerminalShortcut(label: 'TAB', key: TerminalKey.tab),
-    _TerminalShortcut(label: '←', key: TerminalKey.arrowLeft),
-    _TerminalShortcut(label: '↓', key: TerminalKey.arrowDown),
-    _TerminalShortcut(label: '→', key: TerminalKey.arrowRight),
-    _TerminalShortcut(label: 'PGDN', key: TerminalKey.pageDown),
-  ],
-];
-
-class _TerminalShortcutBar extends StatelessWidget {
-  const _TerminalShortcutBar({
-    required this.ctrlActive,
-    required this.altActive,
-    required this.onShortcut,
+/// Termux-style extra keys above the keyboard: Esc, Tab, sticky Ctrl/Alt,
+/// arrows, Home/End/PgUp/PgDn, `| ~ / -`, and the quick ^C ^D ^Z ^L buttons.
+class TerminalExtraKeysBar extends StatelessWidget {
+  const TerminalExtraKeysBar({
+    super.key,
+    required this.ctrl,
+    required this.alt,
+    required this.onKey,
+    required this.onText,
+    required this.onControl,
     required this.onToggleCtrl,
     required this.onToggleAlt,
     required this.onFocusKeyboard,
     required this.onToggleKeyboard,
   });
 
-  final bool ctrlActive;
-  final bool altActive;
-  final ValueChanged<_TerminalShortcut> onShortcut;
+  final StickyState ctrl;
+  final StickyState alt;
+  final ValueChanged<TerminalSpecialKey> onKey;
+  final ValueChanged<String> onText;
+  final ValueChanged<String> onControl;
   final VoidCallback onToggleCtrl;
   final VoidCallback onToggleAlt;
   final VoidCallback onFocusKeyboard;
@@ -888,6 +904,31 @@ class _TerminalShortcutBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+
+    Widget key(String label, TerminalSpecialKey k) =>
+        TerminalShortcutTile.button(
+          key: Key('extraKey_$label'),
+          label: label,
+          onPressed: () => onKey(k),
+        );
+    Widget text(String label) => TerminalShortcutTile.button(
+      key: Key('extraKey_$label'),
+      label: label,
+      onPressed: () => onText(label),
+    );
+    Widget control(String label, String letter) => TerminalShortcutTile.button(
+      key: Key('extraKey_$label'),
+      label: label,
+      onPressed: () => onControl(letter),
+    );
+    Widget sticky(String label, StickyState state, VoidCallback onTap) =>
+        TerminalShortcutTile.button(
+          key: Key('extraKey_$label'),
+          label: state == StickyState.locked ? '$label*' : label,
+          active: state != StickyState.off,
+          onPressed: onTap,
+        );
+
     return ColoredBox(
       color: terminalShortcutBarBackgroundColor(colorScheme),
       child: SafeArea(
@@ -897,38 +938,38 @@ class _TerminalShortcutBar extends StatelessWidget {
           children: [
             _TerminalShortcutRow(
               children: [
-                for (final shortcut in _terminalShortcutRows[0])
-                  TerminalShortcutTile.button(
-                    label: shortcut.label,
-                    onPressed: () => onShortcut(shortcut),
-                  ),
-                TerminalShortcutTile.button(
-                  label: 'FN',
-                  onPressed: onFocusKeyboard,
-                ),
+                key('ESC', TerminalSpecialKey.escape),
+                key('TAB', TerminalSpecialKey.tab),
+                sticky('CTRL', ctrl, onToggleCtrl),
+                sticky('ALT', alt, onToggleAlt),
+                key('←', TerminalSpecialKey.arrowLeft),
+                key('↑', TerminalSpecialKey.arrowUp),
+                key('↓', TerminalSpecialKey.arrowDown),
+                key('→', TerminalSpecialKey.arrowRight),
               ],
             ),
             _TerminalShortcutRow(
               children: [
+                key('HOME', TerminalSpecialKey.home),
+                key('END', TerminalSpecialKey.end),
+                key('PGUP', TerminalSpecialKey.pageUp),
+                key('PGDN', TerminalSpecialKey.pageDown),
+                text('|'),
+                text('~'),
+                text('/'),
+                text('-'),
+              ],
+            ),
+            _TerminalShortcutRow(
+              children: [
+                control('^C', 'c'),
+                control('^D', 'd'),
+                control('^Z', 'z'),
+                control('^L', 'l'),
                 TerminalShortcutTile.button(
-                  label: 'TAB',
-                  onPressed: () => onShortcut(_terminalShortcutRows[1][0]),
+                  label: 'FN',
+                  onPressed: onFocusKeyboard,
                 ),
-                TerminalShortcutTile.button(
-                  label: 'CTRL',
-                  active: ctrlActive,
-                  onPressed: onToggleCtrl,
-                ),
-                TerminalShortcutTile.button(
-                  label: 'ALT',
-                  active: altActive,
-                  onPressed: onToggleAlt,
-                ),
-                for (final shortcut in _terminalShortcutRows[1].skip(1))
-                  TerminalShortcutTile.button(
-                    label: shortcut.label,
-                    onPressed: () => onShortcut(shortcut),
-                  ),
                 TerminalShortcutTile.icon(
                   icon: Icons.keyboard_alt_rounded,
                   onPressed: onToggleKeyboard,
