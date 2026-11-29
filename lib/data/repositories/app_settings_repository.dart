@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
+import 'package:pve_manager/view/terminal_visuals.dart' show TerminalThemeChoice;
 
 class AppSettingsRepository {
   AppSettingsRepository._();
@@ -137,4 +138,26 @@ class AppSettingsRepository {
 
   Future<void> setHideInRecents(bool value) async =>
       (await SharedPreferences.getInstance()).setBool(_hideRecentsKey, value);
+
+  // Terminal.
+  static const _terminalThemeKey = 'terminal_theme';
+  static const _ubuntuPromptKey = 'terminal_ubuntu_prompt';
+
+  Future<TerminalThemeChoice> getTerminalTheme() async =>
+      TerminalThemeChoice.fromName(
+        (await SharedPreferences.getInstance()).getString(_terminalThemeKey),
+      );
+
+  Future<void> setTerminalTheme(TerminalThemeChoice value) async =>
+      (await SharedPreferences.getInstance()).setString(
+        _terminalThemeKey,
+        value.name,
+      );
+
+  Future<bool> getUbuntuPrompt() async =>
+      (await SharedPreferences.getInstance()).getBool(_ubuntuPromptKey) ??
+      true;
+
+  Future<void> setUbuntuPrompt(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_ubuntuPromptKey, value);
 }

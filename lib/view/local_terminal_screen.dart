@@ -10,6 +10,8 @@ import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/node_terminal_session.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/data/services/terminal_prompt.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
 
 class LocalTerminalScreen extends StatefulWidget {
@@ -62,6 +64,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   bool _ctrlLatch = false;
   bool _altLatch = false;
   int _toastRequestId = 0;
+  TerminalThemeChoice _themeChoice = TerminalThemeChoice.ubuntu;
+  bool _ubuntuPrompt = true;
 
   @override
   void initState() {
@@ -111,12 +115,46 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     super.dispose();
   }
 
+  Future<void> _loadTerminalSettings() async {
+    try {
+      final settings = AppSettingsRepository.instance;
+      final choice = await settings.getTerminalTheme();
+      final prompt = await settings.getUbuntuPrompt();
+      if (mounted) {
+        setState(() {
+          _themeChoice = choice;
+          _ubuntuPrompt = prompt;
+        });
+      }
+    } on Object {
+      // Keep the defaults.
+    }
+  }
+
+  /// Sets up the Ubuntu-style prompt for this session only; changes nothing
+  /// on the server. Sent once, right after the shell is ready.
+  void _sendUbuntuPrompt() {
+    final input = ubuntuPromptInput(
+      enabled: _ubuntuPrompt,
+      isNode: widget._node != null,
+      guestType: widget._guest?.type,
+      serialPort: widget.serialPort,
+    );
+    if (input != null) {
+      _sendInput(input);
+    }
+  }
+
   Future<void> _connect() async {
     final l10n = context.l10n;
     _setConnectionState(
       _TerminalConnectionState.connecting,
       l10n.terminalConnecting,
     );
+    await _loadTerminalSettings();
+    if (_disposed) {
+      return;
+    }
     try {
       final apiPath = _terminalApiPath();
       final session = await _createSession();
@@ -216,6 +254,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       _setConnectionState(_TerminalConnectionState.connected, null);
       _sendCurrentSize();
       _wakeSerialConsole();
+      _sendUbuntuPrompt();
       _requestKeyboardAfterFrame(clearSelection: false);
       final remaining = data.substring(2);
       if (remaining.isNotEmpty) {
@@ -243,6 +282,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       _setConnectionState(_TerminalConnectionState.connected, null);
       _sendCurrentSize();
       _wakeSerialConsole();
+      _sendUbuntuPrompt();
       _requestKeyboardAfterFrame(clearSelection: false);
       if (bytes.length > 2) {
         _outputBytesController.add(bytes.sublist(2));
@@ -595,7 +635,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                       controller: _controller,
                       focusNode: _focusNode,
                       autofocus: _isInputEnabled,
-                      theme: buildTerminalTheme(colorScheme),
+                      theme: buildTerminalThemeFor(_themeChoice, colorScheme),
                       textStyle: const TerminalStyle(
                         fontSize: 13,
                         height: 1.18,

@@ -598,5 +598,11 @@
   "appLockFailed": "Authentication did not succeed.",
   "unlock": "Unlock",
   "hideInRecents": "Hide content in recent apps",
-  "hideInRecentsSubtitle": "Blanks the app preview in the recent apps list and blocks screenshots."
+  "hideInRecentsSubtitle": "Blanks the app preview in the recent apps list and blocks screenshots.",
+  "terminalThemeSetting": "Terminal theme",
+  "terminalThemeUbuntu": "Ubuntu",
+  "terminalThemeDark": "Dark",
+  "terminalThemeApp": "App theme",
+  "ubuntuPromptSetting": "Ubuntu-style prompt",
+  "ubuntuPromptSettingSubtitle": "Green user@host prompt and coloured ls/grep in node and container shells. Set up for the session only; nothing is changed on the server. Not used for VM serial consoles."
 }

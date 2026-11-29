@@ -2049,6 +2049,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blanks the app preview in the recent apps list and blocks screenshots.'**
   String get hideInRecentsSubtitle;
+
+  /// No description provided for @terminalThemeSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal theme'**
+  String get terminalThemeSetting;
+
+  /// No description provided for @terminalThemeUbuntu.
+  ///
+  /// In en, this message translates to:
+  /// **'Ubuntu'**
+  String get terminalThemeUbuntu;
+
+  /// No description provided for @terminalThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get terminalThemeDark;
+
+  /// No description provided for @terminalThemeApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App theme'**
+  String get terminalThemeApp;
+
+  /// No description provided for @ubuntuPromptSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Ubuntu-style prompt'**
+  String get ubuntuPromptSetting;
+
+  /// No description provided for @ubuntuPromptSettingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Green user@host prompt and coloured ls/grep in node and container shells. Set up for the session only; nothing is changed on the server. Not used for VM serial consoles.'**
+  String get ubuntuPromptSettingSubtitle;
 }
 
 class _AppLocalizationsDelegate

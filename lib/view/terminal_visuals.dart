@@ -42,7 +42,8 @@ String terminalBackgroundCssColor(ColorScheme colorScheme) {
   return _toCssColor(terminalConsoleBackgroundColor(colorScheme));
 }
 
-TerminalTheme buildTerminalTheme(ColorScheme colorScheme) {
+/// Follows the app colour scheme (the original behaviour).
+TerminalTheme buildAppTerminalTheme(ColorScheme colorScheme) {
   final background = terminalConsoleBackgroundColor(colorScheme);
   final foreground = colorScheme.onSurface;
 
@@ -74,6 +75,98 @@ TerminalTheme buildTerminalTheme(ColorScheme colorScheme) {
     searchHitBackgroundCurrent: colorScheme.primaryContainer,
     searchHitForeground: colorScheme.onPrimaryContainer,
   );
+}
+
+/// Selectable terminal palettes.
+enum TerminalThemeChoice {
+  ubuntu,
+  dark,
+  app;
+
+  static TerminalThemeChoice fromName(String? name) => values.firstWhere(
+    (v) => v.name == name,
+    orElse: () => TerminalThemeChoice.ubuntu,
+  );
+}
+
+// Tango ANSI colours, as used by the Ubuntu terminal.
+const _tangoNormal = <Color>[
+  Color(0xFF2E3436),
+  Color(0xFFCC0000),
+  Color(0xFF4E9A06),
+  Color(0xFFC4A000),
+  Color(0xFF3465A4),
+  Color(0xFF75507B),
+  Color(0xFF06989A),
+  Color(0xFFD3D7CF),
+];
+const _tangoBright = <Color>[
+  Color(0xFF555753),
+  Color(0xFFEF2929),
+  Color(0xFF8AE234),
+  Color(0xFFFCE94F),
+  Color(0xFF729FCF),
+  Color(0xFFAD7FA8),
+  Color(0xFF34E2E2),
+  Color(0xFFEEEEEC),
+];
+
+TerminalTheme _tangoTheme({
+  required Color background,
+  required Color foreground,
+  required Color cursor,
+  required ColorScheme colorScheme,
+}) {
+  return TerminalTheme(
+    cursor: cursor,
+    selection: const Color(0x66FFFFFF),
+    foreground: foreground,
+    background: background,
+    black: _tangoNormal[0],
+    red: _tangoNormal[1],
+    green: _tangoNormal[2],
+    yellow: _tangoNormal[3],
+    blue: _tangoNormal[4],
+    magenta: _tangoNormal[5],
+    cyan: _tangoNormal[6],
+    white: _tangoNormal[7],
+    brightBlack: _tangoBright[0],
+    brightRed: _tangoBright[1],
+    brightGreen: _tangoBright[2],
+    brightYellow: _tangoBright[3],
+    brightBlue: _tangoBright[4],
+    brightMagenta: _tangoBright[5],
+    brightCyan: _tangoBright[6],
+    brightWhite: _tangoBright[7],
+    searchHitBackground: colorScheme.tertiaryContainer,
+    searchHitBackgroundCurrent: colorScheme.primaryContainer,
+    searchHitForeground: colorScheme.onPrimaryContainer,
+  );
+}
+
+const ubuntuTerminalBackground = Color(0xFF300A24);
+const darkTerminalBackground = Color(0xFF000000);
+const darkTerminalForeground = Color(0xFFD3D7CF);
+
+TerminalTheme buildTerminalThemeFor(
+  TerminalThemeChoice choice,
+  ColorScheme colorScheme,
+) {
+  return switch (choice) {
+    TerminalThemeChoice.ubuntu => _tangoTheme(
+      background: ubuntuTerminalBackground,
+      foreground: const Color(0xFFFFFFFF),
+      cursor: const Color(0xFFFFFFFF),
+      colorScheme: colorScheme,
+    ),
+    TerminalThemeChoice.dark => _tangoTheme(
+      background: darkTerminalBackground,
+      foreground: darkTerminalForeground,
+      cursor: darkTerminalForeground,
+      colorScheme: colorScheme,
+    ),
+    TerminalThemeChoice.app => buildAppTerminalTheme(colorScheme),
+  };
 }
 
 String _toCssColor(Color color) {

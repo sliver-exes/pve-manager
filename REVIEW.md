@@ -47,6 +47,8 @@ The node hardware probe is a fixed, read-only sysfs command (`/sys/class/hwmon`,
 
 **Snapshots** use the standard Proxmox snapshot API with the signed-in user's own permissions; rollback needs the snapshot name typed, delete needs a confirmation, and permission errors are shown as such.
 
+**Terminal prompt setup** (optional, default on, node and container shells only, never VM serial) types one line into your session after login. It sets `TERM`, `PS1`, two aliases and `dircolors` in that one bash process and then deletes its own history entry. It is session-only and changes nothing on the server (no files written). Non-bash shells only run `clear`.
+
 **Strip and hardening**
 - Removed the Windows, iOS and web folders, `webview_windows` and the Windows/web code branches; non-Android platforms report the console as unsupported.
 - `sqflite_common_ffi` no longer ships in the app.

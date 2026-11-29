@@ -1,0 +1,166 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/view/terminal_visuals.dart';
+
+String terminalThemeLabel(AppLocalizations l10n, TerminalThemeChoice c) =>
+    switch (c) {
+      TerminalThemeChoice.ubuntu => l10n.terminalThemeUbuntu,
+      TerminalThemeChoice.dark => l10n.terminalThemeDark,
+      TerminalThemeChoice.app => l10n.terminalThemeApp,
+    };
+
+/// Small "user@host:~$" sample drawn with the chosen palette.
+class TerminalThemePreview extends StatelessWidget {
+  const TerminalThemePreview({super.key, required this.choice});
+
+  final TerminalThemeChoice choice;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = buildTerminalThemeFor(choice, Theme.of(context).colorScheme);
+    final base = TextStyle(
+      fontFamily: 'monospace',
+      fontSize: 11,
+      color: theme.foreground,
+    );
+    return Container(
+      key: Key('terminalPreview_${choice.name}'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: theme.background,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Text.rich(
+        TextSpan(
+          style: base,
+          children: [
+            TextSpan(
+              text: 'user@host',
+              style: TextStyle(
+                color: theme.brightGreen,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const TextSpan(text: ':'),
+            TextSpan(
+              text: '~',
+              style: TextStyle(
+                color: theme.brightBlue,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const TextSpan(text: r'$ '),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class TerminalSettingsSection extends StatefulWidget {
+  const TerminalSettingsSection({super.key});
+
+  @override
+  State<TerminalSettingsSection> createState() =>
+      _TerminalSettingsSectionState();
+}
+
+class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
+  final _repo = AppSettingsRepository.instance;
+  var _choice = TerminalThemeChoice.ubuntu;
+  var _prompt = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final choice = await _repo.getTerminalTheme();
+      final prompt = await _repo.getUbuntuPrompt();
+      if (mounted) {
+        setState(() {
+          _choice = choice;
+          _prompt = prompt;
+        });
+      }
+    } on Object {
+      // Keep the defaults.
+    }
+  }
+
+  Future<void> _pick() async {
+    final l10n = context.l10n;
+    final picked = await showDialog<TerminalThemeChoice>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l10n.terminalThemeSetting),
+        children: [
+          for (final c in TerminalThemeChoice.values)
+            ListTile(
+              title: Text(terminalThemeLabel(l10n, c)),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TerminalThemePreview(choice: c),
+                ),
+              ),
+              trailing: c == _choice ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.of(context).pop(c),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == _choice) {
+      return;
+    }
+    setState(() => _choice = picked);
+    await _repo.setTerminalTheme(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final color = Theme.of(context).colorScheme.surfaceContainer;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Card(
+          color: color,
+          child: ListTile(
+            key: const Key('terminalThemeTile'),
+            leading: const Icon(Icons.terminal_rounded),
+            title: Text(l10n.terminalThemeSetting),
+            subtitle: Text(terminalThemeLabel(l10n, _choice)),
+            trailing: TerminalThemePreview(choice: _choice),
+            onTap: _pick,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          color: color,
+          child: SwitchListTile(
+            key: const Key('ubuntuPromptSwitch'),
+            secondary: const Icon(Icons.format_color_text_rounded),
+            title: Text(l10n.ubuntuPromptSetting),
+            subtitle: Text(l10n.ubuntuPromptSettingSubtitle),
+            value: _prompt,
+            onChanged: (v) {
+              setState(() => _prompt = v);
+              unawaited(_repo.setUbuntuPrompt(v));
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

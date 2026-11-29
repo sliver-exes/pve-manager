@@ -1102,4 +1102,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get hideInRecentsSubtitle =>
       'Blanks the app preview in the recent apps list and blocks screenshots.';
+
+  @override
+  String get terminalThemeSetting => 'Terminal theme';
+
+  @override
+  String get terminalThemeUbuntu => 'Ubuntu';
+
+  @override
+  String get terminalThemeDark => 'Dark';
+
+  @override
+  String get terminalThemeApp => 'App theme';
+
+  @override
+  String get ubuntuPromptSetting => 'Ubuntu-style prompt';
+
+  @override
+  String get ubuntuPromptSettingSubtitle =>
+      'Green user@host prompt and coloured ls/grep in node and container shells. Set up for the session only; nothing is changed on the server. Not used for VM serial consoles.';
 }

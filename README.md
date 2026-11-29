@@ -17,6 +17,7 @@ This repository is a copy of [Canary233/PVE_Manager](https://github.com/Canary23
 - r5, hardware alerts: warning banner on the node screen and a badge in the node list for CPU or board temperature over your limit and for stalled fans (Settings, Alerts). Optional background checks (off by default; 30/60/120 minutes) post a notification; each check opens one read-only shell session per node.
 - r5, snapshots: list, create (QEMU can include RAM), roll back (type the name to confirm) and delete snapshots of VMs and containers, following the Proxmox task to the end.
 - r5, app lock: optional lock with the device PIN, pattern, password or biometrics (Settings), with a lock-after timeout, plus "Hide content in recent apps".
+- r5, terminal: Ubuntu (default), Dark or App theme with the Tango ANSI colours; optional Ubuntu-style prompt (green user@host) for node and container shells, set up for the session only.
 
 ### CI and releases
 
