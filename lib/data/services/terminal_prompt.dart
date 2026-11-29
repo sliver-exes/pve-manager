@@ -1,19 +1,22 @@
+import 'dart:math' as math;
+
 /// Typed into the session once, when the first shell prompt appears. Session
 /// only: it sets TERM, a green user@host prompt and colour aliases in this one
-/// bash process and writes nothing to the server. Other shells just run
-/// `clear`. The last history entry (this line) is deleted again.
+/// bash process and writes nothing to the server. Other shells ignore it.
+/// The last history entry (this line) is deleted again. Nothing is cleared:
+/// the screen shows the login/MOTD text and the new prompt, because the app
+/// hides the echo of this line (see [PromptSetupSuppressor]).
 const _ubuntuPromptBody =
     r'''[ -n "$BASH_VERSION" ] && { export TERM=xterm-256color; PS1='\[\e[01;32m\]\u@\h\[\e[00m\]:\[\e[01;34m\]\w\[\e[00m\]\$ '; alias ls='ls --color=auto'; alias grep='grep --color=auto'; eval "$(dircolors -b 2>/dev/null)"; history -d -1 2>/dev/null; }''';
 
-const ubuntuPromptLine = '$_ubuntuPromptBody; clear';
+const ubuntuPromptLine = _ubuntuPromptBody;
 
 /// The bytes to type: [ubuntuPromptLine] and Enter. With [rows] and [cols]
-/// (serial consoles) an `stty` is merged into the same line before `clear`,
-/// so there is one history entry and one clear.
+/// (serial consoles) an `stty` is merged into the same line, so there is one
+/// history entry.
 String ubuntuPromptCommand({int? rows, int? cols}) {
   if (rows != null && cols != null && rows > 0 && cols > 0) {
-    return '$_ubuntuPromptBody; stty rows $rows cols $cols 2>/dev/null; '
-        'clear\r';
+    return '$_ubuntuPromptBody; stty rows $rows cols $cols 2>/dev/null\r';
   }
   return '$ubuntuPromptLine\r';
 }
@@ -76,5 +79,57 @@ class UbuntuPromptInjector {
     return serial
         ? ubuntuPromptCommand(rows: rows, cols: cols)
         : ubuntuPromptCommand();
+  }
+}
+
+/// Hides the echo of the setup line. While active, all server output is
+/// buffered. When the new prompt shows up (a prompt-shaped last line after a
+/// line break) only that line is released, with its colour bytes, and the echo
+/// and the blank line are dropped. [flush] (timeout) and the size cap release
+/// everything unchanged, so real output is never lost.
+class PromptSetupSuppressor {
+  PromptSetupSuppressor({this.maxBytes = 65536});
+
+  final int maxBytes;
+  final StringBuffer _buffer = StringBuffer();
+  bool _active = false;
+
+  bool get active => _active;
+
+  void begin() {
+    _buffer.clear();
+    _active = true;
+  }
+
+  /// Text to draw now, or null while still buffering. When not active the
+  /// chunk passes straight through.
+  String? feed(String chunk) {
+    if (!_active) {
+      return chunk;
+    }
+    _buffer.write(chunk);
+    if (_buffer.length > maxBytes) {
+      return flush();
+    }
+    final raw = _buffer.toString();
+    final lastBreak = math.max(raw.lastIndexOf('\n'), raw.lastIndexOf('\r'));
+    if (lastBreak < 0) {
+      return null;
+    }
+    final line = raw.substring(lastBreak + 1);
+    if (line.isNotEmpty && endsWithShellPrompt(line)) {
+      _active = false;
+      _buffer.clear();
+      return line;
+    }
+    return null;
+  }
+
+  /// Stops suppressing and returns everything buffered, unchanged.
+  String flush() {
+    final all = _buffer.toString();
+    _buffer.clear();
+    _active = false;
+    return all;
   }
 }

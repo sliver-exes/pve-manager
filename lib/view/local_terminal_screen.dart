@@ -50,7 +50,7 @@ class LocalTerminalScreen extends StatefulWidget {
 }
 
 class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
-  late final Terminal _terminal;
+  late Terminal _terminal;
   late final GlobalKey<TerminalViewState> _terminalViewKey;
   late final TerminalController _controller;
   late final FocusNode _focusNode;
@@ -77,6 +77,12 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   double _fontSize = terminalFontSizeDefault;
   double _zoomStartSize = terminalFontSizeDefault;
   String _recentOutput = '';
+  final StringBuffer _pendingOutput = StringBuffer();
+  Timer? _outputFlushTimer;
+  final PromptSetupSuppressor _suppressor = PromptSetupSuppressor();
+  Timer? _suppressTimer;
+  final StringBuffer _pendingInput = StringBuffer();
+  bool _inputFlushScheduled = false;
 
   @override
   void initState() {
@@ -91,12 +97,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       }),
     );
     _focusNode = FocusNode(skipTraversal: true, canRequestFocus: false);
-    _terminal = Terminal(
-      maxLines: 10000,
-      platform: _terminalPlatform(),
-      onOutput: _onTerminalOutput,
-      onResize: _sendResize,
-    );
+    _terminal = _createTerminal(terminalScrollbackDefault);
     _outputBytesController = StreamController<List<int>>();
     _outputTextSubscription = _outputBytesController.stream
         .transform(const Utf8Decoder(allowMalformed: true))
@@ -109,9 +110,19 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     });
   }
 
+  Terminal _createTerminal(int maxLines) => Terminal(
+    maxLines: maxLines,
+    platform: _terminalPlatform(),
+    onOutput: _onTerminalOutput,
+    onResize: _sendResize,
+  );
+
   @override
   void dispose() {
     _disposed = true;
+    _outputFlushTimer?.cancel();
+    _suppressTimer?.cancel();
+    _inputFlushScheduled = false;
     _hideKeyboard();
     _focusNode
       ..canRequestFocus = false
@@ -135,6 +146,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       final brightBold = await settings.getBrightBold();
       final font = await settings.getTerminalFont();
       final fontSize = await settings.getTerminalFontSize();
+      final scrollback = await settings.getTerminalScrollback();
       if (mounted) {
         setState(() {
           _themeChoice = choice;
@@ -142,6 +154,11 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
           _brightBold = brightBold;
           _font = font;
           _fontSize = fontSize;
+          // Nothing has been written yet (still connecting), so the buffer
+          // can be rebuilt with the chosen scrollback.
+          if (scrollback != _terminal.maxLines) {
+            _terminal = _createTerminal(scrollback);
+          }
         });
       }
     } on Object {
@@ -167,11 +184,33 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
 
   /// All session output goes through here: draw it, and look for the prompt.
   void _writeOutput(String data) {
-    _terminal.write(data);
-    _recentOutput += data;
-    if (_recentOutput.length > 1024) {
-      _recentOutput = _recentOutput.substring(_recentOutput.length - 1024);
+    _pendingOutput.write(data);
+    if (_pendingOutput.length > 65536) {
+      _flushOutput();
+      return;
     }
+    _outputFlushTimer ??= Timer(const Duration(milliseconds: 16), _flushOutput);
+  }
+
+  /// Hands everything received since the last frame to xterm in one write.
+  void _flushOutput() {
+    _outputFlushTimer?.cancel();
+    _outputFlushTimer = null;
+    if (_disposed || _pendingOutput.isEmpty) {
+      _pendingOutput.clear();
+      return;
+    }
+    final data = _pendingOutput.toString();
+    _pendingOutput.clear();
+    if (_suppressor.active) {
+      final out = _suppressor.feed(data);
+      if (out != null) {
+        _suppressTimer?.cancel();
+        _render(out);
+      }
+      return;
+    }
+    _render(data);
     final injector = _promptInjector;
     if (injector == null || injector.done) {
       return;
@@ -183,7 +222,28 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     );
     if (input != null) {
       _promptCapTimer?.cancel();
+      // Erase the old plain prompt locally, hide the echo of the setup line
+      // and show only the new prompt. Nothing is cleared on screen.
+      _terminal.write('\r\x1b[2K');
+      _suppressor.begin();
+      _suppressTimer?.cancel();
+      _suppressTimer = Timer(const Duration(seconds: 2), () {
+        if (_suppressor.active && !_disposed) {
+          _render(_suppressor.flush());
+        }
+      });
       _sendInput(input);
+    }
+  }
+
+  void _render(String text) {
+    if (text.isEmpty) {
+      return;
+    }
+    _terminal.write(text);
+    _recentOutput += text;
+    if (_recentOutput.length > 1024) {
+      _recentOutput = _recentOutput.substring(_recentOutput.length - 1024);
     }
   }
 
@@ -358,6 +418,29 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       return;
     }
 
+    // Several writes in the same event-loop turn (paste, key plus modifier)
+    // become one websocket frame.
+    _pendingInput.write(data);
+    if (_pendingInput.length > 4096) {
+      _flushInput();
+      return;
+    }
+    if (!_inputFlushScheduled) {
+      _inputFlushScheduled = true;
+      scheduleMicrotask(_flushInput);
+    }
+  }
+
+  void _flushInput() {
+    _inputFlushScheduled = false;
+    if (_pendingInput.isEmpty) {
+      return;
+    }
+    final data = _pendingInput.toString();
+    _pendingInput.clear();
+    if (_connectionState != _TerminalConnectionState.connected || _disposed) {
+      return;
+    }
     _connection?.socket.add(terminalInputFrame(data));
   }
 
@@ -365,6 +448,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     if (_connectionState != _TerminalConnectionState.connected) {
       return;
     }
+    _flushInput();
     _connection?.socket.add('1:$columns:$rows:');
   }
 
@@ -723,33 +807,38 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                   IgnorePointer(
                     ignoring:
                         _connectionState == _TerminalConnectionState.connecting,
-                    child: PinchZoomDetector(
-                      onStart: _zoomStart,
-                      onScale: _zoomUpdate,
-                      onEnd: _zoomEnd,
-                      child: TerminalView(
-                        _terminal,
-                        key: _terminalViewKey,
-                        controller: _controller,
-                        focusNode: _focusNode,
-                        autofocus: _isInputEnabled,
-                        theme: buildTerminalThemeFor(_themeChoice, colorScheme),
-                        boldAsBright: _brightBold,
-                        textScaler: TextScaler.noScaling,
-                        textStyle: TerminalStyle(
-                          fontSize: _fontSize,
-                          height: 1.18,
-                          fontFamily: _font.family,
+                    child: RepaintBoundary(
+                      child: PinchZoomDetector(
+                        onStart: _zoomStart,
+                        onScale: _zoomUpdate,
+                        onEnd: _zoomEnd,
+                        child: TerminalView(
+                          _terminal,
+                          key: _terminalViewKey,
+                          controller: _controller,
+                          focusNode: _focusNode,
+                          autofocus: _isInputEnabled,
+                          theme: buildTerminalThemeFor(
+                            _themeChoice,
+                            colorScheme,
+                          ),
+                          boldAsBright: _brightBold,
+                          textScaler: TextScaler.noScaling,
+                          textStyle: TerminalStyle(
+                            fontSize: _fontSize,
+                            height: 1.18,
+                            fontFamily: _font.family,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          keyboardType: TextInputType.visiblePassword,
+                          cursorType: TerminalCursorType.block,
+                          alwaysShowCursor: true,
+                          deleteDetection: true,
+                          onKeyEvent: _handleTerminalKeyEvent,
                         ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        keyboardType: TextInputType.visiblePassword,
-                        cursorType: TerminalCursorType.block,
-                        alwaysShowCursor: true,
-                        deleteDetection: true,
-                        onKeyEvent: _handleTerminalKeyEvent,
                       ),
                     ),
                   ),

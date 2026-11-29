@@ -6,6 +6,7 @@ import 'package:pve_manager/data/services/terminal_prompt.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
 
 void main() {
+  promptSuppressorTests();
   final scheme = ColorScheme.fromSeed(seedColor: Colors.teal);
 
   group('palettes', () {
@@ -94,10 +95,10 @@ void main() {
       expect(ubuntuPromptCommand(), '$ubuntuPromptLine\r');
     });
 
-    test('serial merges one stty before the single clear', () {
+    test('serial merges one stty and no clear', () {
       final c = ubuntuPromptCommand(rows: 24, cols: 80);
-      expect(c, contains('; stty rows 24 cols 80 2>/dev/null; clear\r'));
-      expect('clear'.allMatches(c).length, 1);
+      expect(c, endsWith('; stty rows 24 cols 80 2>/dev/null\r'));
+      expect(c.contains('clear'), isFalse);
       expect('history -d -1'.allMatches(c).length, 1);
       expect(c.endsWith('\r'), isTrue);
       expect(c.trimRight().contains('\n'), isFalse);
@@ -111,7 +112,8 @@ void main() {
       expect(ubuntuPromptLine, contains(r"PS1='\[\e[01;32m\]\u@\h\[\e[00m\]:"));
       expect(ubuntuPromptLine, contains('history -d -1 2>/dev/null'));
       expect(ubuntuPromptLine.contains('HISTCMD'), isFalse);
-      expect(ubuntuPromptLine, endsWith('}; clear'));
+      expect(ubuntuPromptLine, endsWith('}'));
+      expect(ubuntuPromptLine.contains('clear'), isFalse);
       expect(ubuntuPromptLine.contains('\n'), isFalse);
     });
   });
@@ -165,7 +167,7 @@ void main() {
       final i = UbuntuPromptInjector(enabled: true, serial: true);
       final out = i.onOutput('user@vm:~\$ ', rows: 30, cols: 100);
       expect(out, contains('stty rows 30 cols 100'));
-      expect(out, endsWith('; clear\r'));
+      expect(out, endsWith('2>/dev/null\r'));
     });
 
     test('non-serial sessions send no stty', () {
@@ -180,6 +182,47 @@ void main() {
       );
       final i = UbuntuPromptInjector(enabled: true, serial: false)..cancel();
       expect(i.onOutput('a@b:~\$ '), isNull);
+    });
+  });
+}
+
+void promptSuppressorTests() {
+  const green = '\x1b[01;32mroot@pve\x1b[00m:\x1b[01;34m~\x1b[00m# ';
+
+  group('PromptSetupSuppressor', () {
+    test('echo and blank line dropped, new prompt kept with colours', () {
+      final s = PromptSetupSuppressor()..begin();
+      expect(s.feed('[ -n "\$BASH_VERSION" ] && { export TERM=x; }'), isNull);
+      expect(s.feed('\r\n'), isNull);
+      expect(s.feed('\r\n'), isNull);
+      expect(s.feed(green), green);
+      expect(s.active, isFalse);
+      // After release, output passes through untouched.
+      expect(s.feed('ls\r\n'), 'ls\r\n');
+    });
+
+    test('prompt in the same chunk as the echo', () {
+      final s = PromptSetupSuppressor()..begin();
+      expect(s.feed('setup text\r\n$green'), green);
+    });
+
+    test('timeout flush returns everything unchanged', () {
+      final s = PromptSetupSuppressor()..begin();
+      expect(s.feed('some output\r\nno prompt yet'), isNull);
+      expect(s.flush(), 'some output\r\nno prompt yet');
+      expect(s.active, isFalse);
+    });
+
+    test('64 KB cap flushes everything', () {
+      final s = PromptSetupSuppressor()..begin();
+      final big = 'x' * 70000;
+      expect(s.feed(big), big);
+      expect(s.active, isFalse);
+    });
+
+    test('the setup line no longer contains clear', () {
+      expect(ubuntuPromptLine.contains('clear'), isFalse);
+      expect(ubuntuPromptCommand().contains('clear'), isFalse);
     });
   });
 }
