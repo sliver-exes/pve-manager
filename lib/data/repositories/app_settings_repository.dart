@@ -41,4 +41,16 @@ class AppSettingsRepository {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool(preferDisplayKey(serverId, vmid), value);
   }
+
+  static const _hardwareProbeKey = 'hardware_probe_enabled';
+
+  Future<bool> getHardwareProbeEnabled() async {
+    final preferences = await SharedPreferences.getInstance();
+    return preferences.getBool(_hardwareProbeKey) ?? true;
+  }
+
+  Future<void> setHardwareProbeEnabled(bool value) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(_hardwareProbeKey, value);
+  }
 }

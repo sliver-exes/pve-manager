@@ -652,6 +652,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commandCopied => 'Command copied';
 
   @override
+  String get temperaturesTitle => 'Temperatures';
+
+  @override
+  String get fansTitle => 'Fans';
+
+  @override
+  String get networkTitle => 'Network';
+
+  @override
+  String get hwCpu => 'CPU';
+
+  @override
+  String get hwHottestCore => 'Hottest core';
+
+  @override
+  String get hwAllCores => 'All cores';
+
+  @override
+  String get hwBoard => 'Board';
+
+  @override
+  String get hwNvme => 'NVMe';
+
+  @override
+  String get hwOther => 'Other';
+
+  @override
+  String get hwNoLink => 'no link';
+
+  @override
+  String get hwFullDuplex => 'full duplex';
+
+  @override
+  String get hwHalfDuplex => 'half duplex';
+
+  @override
+  String get hardwareUnavailable =>
+      'CPU temperatures, fans and link speed need shell access (root@pam). Disk temperatures are from SMART.';
+
+  @override
+  String get hardwareProbeSetting => 'Read hardware sensors via node shell';
+
+  @override
+  String get hardwareProbeSettingSubtitle =>
+      'Opens one read-only shell session per node visit (appears in the Proxmox task log)';
+
+  @override
   String guestActionSent(Object name, Object action) {
     return '$name $action request sent';
   }

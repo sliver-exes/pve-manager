@@ -1300,6 +1300,96 @@ abstract class AppLocalizations {
   /// **'Command copied'**
   String get commandCopied;
 
+  /// No description provided for @temperaturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperatures'**
+  String get temperaturesTitle;
+
+  /// No description provided for @fansTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fans'**
+  String get fansTitle;
+
+  /// No description provided for @networkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get networkTitle;
+
+  /// No description provided for @hwCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU'**
+  String get hwCpu;
+
+  /// No description provided for @hwHottestCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Hottest core'**
+  String get hwHottestCore;
+
+  /// No description provided for @hwAllCores.
+  ///
+  /// In en, this message translates to:
+  /// **'All cores'**
+  String get hwAllCores;
+
+  /// No description provided for @hwBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Board'**
+  String get hwBoard;
+
+  /// No description provided for @hwNvme.
+  ///
+  /// In en, this message translates to:
+  /// **'NVMe'**
+  String get hwNvme;
+
+  /// No description provided for @hwOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get hwOther;
+
+  /// No description provided for @hwNoLink.
+  ///
+  /// In en, this message translates to:
+  /// **'no link'**
+  String get hwNoLink;
+
+  /// No description provided for @hwFullDuplex.
+  ///
+  /// In en, this message translates to:
+  /// **'full duplex'**
+  String get hwFullDuplex;
+
+  /// No description provided for @hwHalfDuplex.
+  ///
+  /// In en, this message translates to:
+  /// **'half duplex'**
+  String get hwHalfDuplex;
+
+  /// No description provided for @hardwareUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU temperatures, fans and link speed need shell access (root@pam). Disk temperatures are from SMART.'**
+  String get hardwareUnavailable;
+
+  /// No description provided for @hardwareProbeSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Read hardware sensors via node shell'**
+  String get hardwareProbeSetting;
+
+  /// No description provided for @hardwareProbeSettingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens one read-only shell session per node visit (appears in the Proxmox task log)'**
+  String get hardwareProbeSettingSubtitle;
+
   /// No description provided for @guestActionSent.
   ///
   /// In en, this message translates to:

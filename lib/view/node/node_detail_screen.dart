@@ -4,7 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/data/models/node_hardware.dart';
 import 'package:pve_manager/data/models/node_power_action.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/data/services/node_hardware_probe.dart';
 import 'package:pve_manager/data/models/node_rrd_point.dart';
 import 'package:pve_manager/data/models/node_status.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
@@ -44,6 +47,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   _NodeDetailData? _lastDetailData;
   NodeThermalState? _extendedThermalState;
   String _timeframe = 'hour';
+  NodeHardwareProbe? _probe;
 
   static const _timeframes = <String>['hour', 'day', 'week', 'month', 'year'];
 
@@ -53,6 +57,39 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     _detailFuture = _loadDetailTracked();
     widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
     _startRefreshTimer();
+    unawaited(_startHardwareProbe());
+  }
+
+  /// Opens one probe session for this visit, unless disabled in Settings.
+  Future<void> _startHardwareProbe() async {
+    var enabled = true;
+    try {
+      enabled = await AppSettingsRepository.instance.getHardwareProbeEnabled();
+    } on Object {
+      enabled = true;
+    }
+    if (!enabled || !mounted || _probe != null) {
+      return;
+    }
+    final client = widget.client;
+    final node = widget.node.name;
+    final probe = NodeHardwareProbe(
+      transportFactory: () => NodeShellProbeTransport.open(client, node),
+      shouldRun: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+    );
+    _probe = probe;
+    probe.addListener(() {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+    await probe.start();
+  }
+
+  Future<void> _restartHardwareProbe() async {
+    _probe?.dispose();
+    _probe = null;
+    await _startHardwareProbe();
   }
 
   @override
@@ -64,6 +101,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       _isExtendedThermalLoading = false;
       _extendedThermalState = null;
       _detailFuture = _loadDetailTracked();
+      unawaited(_restartHardwareProbe());
     }
     if (oldWidget.autoRefreshIntervalListenable !=
         widget.autoRefreshIntervalListenable) {
@@ -79,6 +117,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
     _refreshTimer?.cancel();
+    _probe?.dispose();
     super.dispose();
   }
 
@@ -362,6 +401,10 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
                   isDiskDetailsLoading:
                       _isExtendedThermalLoading &&
                       _shouldLoadExtendedThermalState(detailData.thermalState),
+                ),
+                _HardwareSection(
+                  probe: _probe,
+                  thermalState: detailData.thermalState,
                 ),
                 const SizedBox(height: 16),
                 _ResourceUsageCard(status: detailData.status),
@@ -867,6 +910,185 @@ class _DiskDetailsLoadingRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _HardwareSection extends StatelessWidget {
+  const _HardwareSection({required this.probe, required this.thermalState});
+
+  final NodeHardwareProbe? probe;
+  final NodeThermalState thermalState;
+
+  @override
+  Widget build(BuildContext context) {
+    final probe = this.probe;
+    if (probe == null || probe.state == NodeHardwareProbeState.idle) {
+      return const SizedBox.shrink();
+    }
+    final l10n = context.l10n;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    if (probe.state == NodeHardwareProbeState.unavailable) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Text(
+          l10n.hardwareUnavailable,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: muted),
+        ),
+      );
+    }
+    final hardware = probe.hardware;
+    if (hardware == null || hardware.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final skipCpu = thermalState.cpuSensors.isNotEmpty;
+    final skipNvme = thermalState.diskTemperatures.any(
+      (disk) => disk.type == NodeDiskTemperatureType.nvme,
+    );
+    final cpu = skipCpu ? const <HardwareTemperature>[] : hardware.cpu;
+    final nvme = skipNvme
+        ? const <HardwareTemperature>[]
+        : hardware.ofKind(HardwareTempKind.nvme);
+    final board = hardware.ofKind(HardwareTempKind.board);
+    final other = hardware.ofKind(HardwareTempKind.other);
+    final hasTemps =
+        cpu.isNotEmpty ||
+        nvme.isNotEmpty ||
+        board.isNotEmpty ||
+        other.isNotEmpty;
+
+    return Column(
+      children: [
+        if (hasTemps || hardware.fans.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _DetailCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (hasTemps) ...[
+                  _CardTitle(title: l10n.temperaturesTitle),
+                  const SizedBox(height: 12),
+                  if (cpu.isNotEmpty) _CpuTemperatureRows(hardware: hardware),
+                  ..._groupedRows(l10n.hwBoard, board),
+                  ..._groupedRows(l10n.hwNvme, nvme),
+                  ..._groupedRows(l10n.hwOther, other),
+                ],
+                if (hardware.fans.isNotEmpty) ...[
+                  if (hasTemps) const SizedBox(height: 12),
+                  _CardTitle(title: l10n.fansTitle),
+                  const SizedBox(height: 8),
+                  for (final fan in hardware.fans)
+                    _InfoRow(label: fan.label, value: '${fan.rpm} RPM'),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (hardware.nics.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _DetailCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _CardTitle(title: l10n.networkTitle),
+                const SizedBox(height: 12),
+                for (final nic in hardware.nics) _NicRow(nic: nic),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _groupedRows(String title, List<HardwareTemperature> temps) {
+    return [
+      for (final temp in temps)
+        _InfoRow(
+          label: temp.chip == temp.label
+              ? '$title ${temp.chip}'
+              : '$title ${temp.chip} ${temp.label}',
+          value: _formatCelsius(temp.celsius),
+        ),
+    ];
+  }
+}
+
+String _formatCelsius(double celsius) => '${celsius.toStringAsFixed(0)} °C';
+
+class _CpuTemperatureRows extends StatelessWidget {
+  const _CpuTemperatureRows({required this.hardware});
+
+  final NodeHardware hardware;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final package = hardware.cpuPackage;
+    final hottest = hardware.hottestCore;
+    final cores = hardware.cpuCores;
+    return Column(
+      children: [
+        if (package != null)
+          _InfoRow(
+            label: '${l10n.hwCpu} ${package.label}',
+            value: _formatCelsius(package.celsius),
+          ),
+        if (hottest != null)
+          _InfoRow(
+            label: l10n.hwHottestCore,
+            value: _formatCelsius(hottest.celsius),
+          ),
+        if (cores.length > 1)
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(l10n.hwAllCores),
+            children: [
+              for (final core in cores)
+                _InfoRow(
+                  label: core.label,
+                  value: _formatCelsius(core.celsius),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _NicRow extends StatelessWidget {
+  const _NicRow({required this.nic});
+
+  final HardwareNic nic;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final speed = nic.speedMbps == null
+        ? l10n.hwNoLink
+        : HardwareNic.formatSpeed(nic.speedMbps!);
+    final duplex = switch (nic.duplex) {
+      'full' => l10n.hwFullDuplex,
+      'half' => l10n.hwHalfDuplex,
+      _ => null,
+    };
+    final text = [
+      nic.name,
+      speed,
+      ?duplex,
+      if (nic.operstate.isNotEmpty) nic.operstate,
+    ].join(' · ');
+    final color = nic.isSlow
+        ? Colors.amber.shade700
+        : Theme.of(context).colorScheme.onSurface;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Text(
+        text,
+        key: ValueKey('nic-${nic.name}'),
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color),
       ),
     );
   }

@@ -12,6 +12,7 @@ This repository is a copy of [Canary233/PVE_Manager](https://github.com/Canary23
 - Unused `cupertino_icons` removed.
 - README and tests translated to English.
 - VMs: native serial terminal (Terminal) with Display (VNC) for desktop VMs; per-VM 'Has desktop' preference.
+- Node hardware: CPU/board/NVMe temperatures, fans and NIC link speed via a fixed read-only probe in the node shell (no server changes; toggle in Settings).
 
 ### CI and releases
 

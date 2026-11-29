@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -24,12 +25,35 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late Duration _autoRefreshInterval;
+  bool _hardwareProbeEnabled = true;
 
   @override
   void initState() {
     super.initState();
     _autoRefreshInterval = widget.autoRefreshIntervalListenable.value;
     widget.autoRefreshIntervalListenable.addListener(_syncAutoRefreshInterval);
+    unawaited(_loadHardwareProbeSetting());
+  }
+
+  Future<void> _loadHardwareProbeSetting() async {
+    try {
+      final value = await AppSettingsRepository.instance
+          .getHardwareProbeEnabled();
+      if (mounted) {
+        setState(() => _hardwareProbeEnabled = value);
+      }
+    } on Object {
+      // Keep the default (on).
+    }
+  }
+
+  Future<void> _setHardwareProbe(bool value) async {
+    setState(() => _hardwareProbeEnabled = value);
+    try {
+      await AppSettingsRepository.instance.setHardwareProbeEnabled(value);
+    } on Object {
+      // The choice stays in memory for this session.
+    }
   }
 
   @override
@@ -87,6 +111,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _showRefreshIntervalPicker(context),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                color: colorScheme.surfaceContainer,
+                child: SwitchListTile(
+                  secondary: const Icon(Icons.thermostat_rounded),
+                  title: Text(l10n.hardwareProbeSetting),
+                  subtitle: Text(l10n.hardwareProbeSettingSubtitle),
+                  value: _hardwareProbeEnabled,
+                  onChanged: _setHardwareProbe,
                 ),
               ),
             ],

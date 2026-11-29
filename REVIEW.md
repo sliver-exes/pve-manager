@@ -26,3 +26,7 @@ Nothing in the source sends credentials anywhere except the configured Proxmox h
 ## Update 2026-11-29
 
 The only network call that did not go to a Proxmox server, the GitHub update check (`api.github.com`), was removed in this copy. The app now connects only to the Proxmox servers you configure.
+
+## Update 2026-11-29 (node hardware probe)
+
+The node hardware probe is a fixed, read-only sysfs command (`/sys/class/hwmon`, `thermal_zone`, `net`). It runs only inside your own node shell session (the same termproxy session the Terminal button opens, with your own login) and no user input is interpolated into it. No data leaves the app or the Proxmox server. It opens one shell session per node visit, which appears in the Proxmox task log, and can be turned off in Settings.
