@@ -35,7 +35,7 @@ The node hardware probe is a fixed, read-only sysfs command (`/sys/class/hwmon`,
 
 **New dependencies and why**
 - `workmanager` 0.10.10 (fluttercommunity): schedules the optional periodic hardware check.
-- `flutter_local_notifications` 23.0.4: posts the alert notifications.
+- `flutter_local_notifications` 22.3.3 (23.x needs compileSdk 37 and AGP 9.1, newer than this project): posts the alert notifications.
 - `local_auth` 3.0.2 (flutter.dev): device-credential and biometric prompt for the app lock.
 - `sqflite_common_ffi` moved to dev dependencies (tests only); `webview_windows` removed.
 
