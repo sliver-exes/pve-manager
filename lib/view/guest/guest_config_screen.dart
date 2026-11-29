@@ -918,13 +918,14 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
   Future<void> _runDiskAction(String action, String key, String value) async {
     final client = widget.client;
     final guest = widget.guest;
-    final changed = switch (action) {
-      'resize' => await startResizeFlow(context, client, guest, key),
-      'move' => await startMoveFlow(context, client, guest, key, value),
-      'mount' => await startMountIsoFlow(context, client, guest, key),
-      'eject' => await startEjectIsoFlow(context, client, guest, key),
-      _ => false,
+    final run = switch (action) {
+      'resize' => () => startResizeFlow(context, client, guest, key),
+      'move' => () => startMoveFlow(context, client, guest, key, value),
+      'mount' => () => startMountIsoFlow(context, client, guest, key),
+      'eject' => () => startEjectIsoFlow(context, client, guest, key),
+      _ => () async => false,
     };
+    final changed = await run();
     if (changed && mounted) {
       await _refresh();
     }
