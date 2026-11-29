@@ -9,13 +9,16 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('settings persistence', () {
-    test('defaults: Ubuntu Mono, 13 pt, 100% display size, 5000 lines', () async {
-      final repo = AppSettingsRepository.instance;
-      expect(await repo.getTerminalFont(), TerminalFont.ubuntuMono);
-      expect(await repo.getTerminalFontSize(), 13);
-      expect(await repo.getDisplayScale(), 1.0);
-      expect(await repo.getTerminalScrollback(), 5000);
-    });
+    test(
+      'defaults: Ubuntu Mono, 13 pt, 100% display size, 5000 lines',
+      () async {
+        final repo = AppSettingsRepository.instance;
+        expect(await repo.getTerminalFont(), TerminalFont.ubuntuMono);
+        expect(await repo.getTerminalFontSize(), 13);
+        expect(await repo.getDisplayScale(), 1.0);
+        expect(await repo.getTerminalScrollback(), 5000);
+      },
+    );
 
     test('font, size and display scale round-trip and clamp', () async {
       final repo = AppSettingsRepository.instance;
@@ -69,10 +72,7 @@ void main() {
   group('stty after zoom', () {
     test('sent at a shell prompt on a serial console', () {
       expect(
-        shouldSendSttyAfterZoom(
-          serial: true,
-          recentOutput: 'x\r\nroot@vm:~# ',
-        ),
+        shouldSendSttyAfterZoom(serial: true, recentOutput: 'x\r\nroot@vm:~# '),
         isTrue,
       );
     });

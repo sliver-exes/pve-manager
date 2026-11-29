@@ -16,6 +16,7 @@ import 'package:pve_manager/core/terminal/pinch_zoom.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
 import 'package:pve_manager/data/services/terminal_prompt.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 class LocalTerminalScreen extends StatefulWidget {
   const LocalTerminalScreen.node({
@@ -404,10 +405,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
     Timer(const Duration(milliseconds: 300), () {
       if (_disposed ||
-          !shouldSendSttyAfterZoom(
-            serial: true,
-            recentOutput: _recentOutput,
-          )) {
+          !shouldSendSttyAfterZoom(serial: true, recentOutput: _recentOutput)) {
         return;
       }
       _sendInput(sttyCommand(_terminal.viewHeight, _terminal.viewWidth));
@@ -678,10 +676,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
 
     return Scaffold(
       backgroundColor: backgroundColor,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         backgroundColor: backgroundColor,
-        surfaceTintColor: Colors.transparent,
-        foregroundColor: colorScheme.onSurface,
         title: Text(widget.title),
         actions: [
           AnimatedBuilder(
@@ -732,29 +728,29 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                       onScale: _zoomUpdate,
                       onEnd: _zoomEnd,
                       child: TerminalView(
-                      _terminal,
-                      key: _terminalViewKey,
-                      controller: _controller,
-                      focusNode: _focusNode,
-                      autofocus: _isInputEnabled,
-                      theme: buildTerminalThemeFor(_themeChoice, colorScheme),
-                      boldAsBright: _brightBold,
-                      textScaler: TextScaler.noScaling,
-                      textStyle: TerminalStyle(
-                        fontSize: _fontSize,
-                        height: 1.18,
-                        fontFamily: _font.family,
+                        _terminal,
+                        key: _terminalViewKey,
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        autofocus: _isInputEnabled,
+                        theme: buildTerminalThemeFor(_themeChoice, colorScheme),
+                        boldAsBright: _brightBold,
+                        textScaler: TextScaler.noScaling,
+                        textStyle: TerminalStyle(
+                          fontSize: _fontSize,
+                          height: 1.18,
+                          fontFamily: _font.family,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        keyboardType: TextInputType.visiblePassword,
+                        cursorType: TerminalCursorType.block,
+                        alwaysShowCursor: true,
+                        deleteDetection: true,
+                        onKeyEvent: _handleTerminalKeyEvent,
                       ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      keyboardType: TextInputType.visiblePassword,
-                      cursorType: TerminalCursorType.block,
-                      alwaysShowCursor: true,
-                      deleteDetection: true,
-                      onKeyEvent: _handleTerminalKeyEvent,
-                    ),
                     ),
                   ),
                   if (_connectionState == _TerminalConnectionState.connecting)

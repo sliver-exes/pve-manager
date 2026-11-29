@@ -9,6 +9,8 @@ import 'package:pve_manager/data/models/guest_snapshot.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 /// True when the server refused the request for lack of permission.
 bool isPermissionError(Object error) =>
@@ -111,7 +113,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   }
 
   Future<void> _create() async {
-    final result = await showDialog<_NewSnapshot>(
+    final result = await showGlassDialog<_NewSnapshot>(
       context: context,
       builder: (_) => _CreateDialog(isQemu: _isQemu),
     );
@@ -127,7 +129,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   }
 
   Future<void> _rollback(GuestSnapshotEntry entry) async {
-    final ok = await showDialog<bool>(
+    final ok = await showGlassDialog<bool>(
       context: context,
       builder: (_) => _RollbackDialog(name: entry.name),
     );
@@ -139,7 +141,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
 
   Future<void> _delete(GuestSnapshotEntry entry) async {
     final l10n = context.l10n;
-    final ok = await showDialog<bool>(
+    final ok = await showGlassDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.snapshotDeleteTitle(entry.name)),
@@ -167,7 +169,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text('${l10n.snapshots} - ${widget.guest.name}'),
         actions: [
           IconButton(
@@ -192,7 +194,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
                 color: _taskFailed
                     ? scheme.errorContainer
                     : scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(16),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(
@@ -275,7 +277,7 @@ class _SnapshotTile extends StatelessWidget {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     if (entry.isCurrent) {
-      return Card(
+      return GlassCard(
         color: scheme.primaryContainer.withValues(alpha: 0.45),
         child: ListTile(
           leading: const Icon(Icons.my_location_rounded),
@@ -292,8 +294,7 @@ class _SnapshotTile extends StatelessWidget {
       if (entry.parent != null) l10n.snapshotParent(entry.parent!),
       if (entry.hasRam) l10n.snapshotIncludesRam,
     ];
-    return Card(
-      color: scheme.surfaceContainerLowest,
+    return GlassCard(
       child: ListTile(
         leading: const Icon(Icons.photo_camera_back_rounded),
         title: Text(entry.name),

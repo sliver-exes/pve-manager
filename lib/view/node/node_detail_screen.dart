@@ -22,6 +22,8 @@ import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/core/widgets/performance_history_card.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:pve_manager/view/node/node_tasks_logs_screen.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 class NodeDetailScreen extends StatefulWidget {
   const NodeDetailScreen({
@@ -314,7 +316,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   }
 
   Future<void> _showPowerActions() async {
-    final action = await showModalBottomSheet<NodePowerAction>(
+    final action = await showGlassSheet<NodePowerAction>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -336,7 +338,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGlassDialog<bool>(
       context: context,
       builder: (context) {
         final label = action.localizedLabel(context.l10n);
@@ -389,7 +391,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         automaticallyImplyLeading: !widget.embedded,
         title: Text(l10n.nodeDetails),
         actions: [
@@ -802,8 +804,7 @@ class _DetailCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+    return GlassCard(
       child: Padding(padding: const EdgeInsets.all(18), child: child),
     );
   }

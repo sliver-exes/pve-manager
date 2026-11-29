@@ -49,8 +49,7 @@ double zoomedTerminalFontSize(double startSize, double scale) {
 const terminalScrollbackOptions = <int>[1000, 5000, 10000];
 const terminalScrollbackDefault = 5000;
 
-int sanitizeScrollback(int? value) =>
-    terminalScrollbackOptions.contains(value)
+int sanitizeScrollback(int? value) => terminalScrollbackOptions.contains(value)
     ? value!
     : terminalScrollbackDefault;
 

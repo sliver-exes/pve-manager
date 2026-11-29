@@ -19,6 +19,8 @@ import 'package:pve_manager/view/guest/guest_config_screen.dart';
 import 'package:pve_manager/view/guest/guest_console_card.dart';
 import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 class GuestDetailScreen extends StatefulWidget {
   const GuestDetailScreen({
@@ -293,7 +295,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   }
 
   Future<void> _showPowerActions() async {
-    final action = await showModalBottomSheet<GuestAction>(
+    final action = await showGlassSheet<GuestAction>(
       context: context,
       useRootNavigator: widget.embedded,
       showDragHandle: true,
@@ -347,6 +349,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   }
 
   Future<void> _runAction(GuestAction action) async {
+    lightHaptic();
     setState(() {
       _isActionRunning = true;
     });
@@ -398,7 +401,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         automaticallyImplyLeading: !widget.embedded,
         title: Text(guest.name),
         actions: [
@@ -422,8 +425,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+          GlassCard(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -509,8 +511,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               onOpenDisplay: _openDisplay,
             )
           else
-            Card(
-              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            GlassCard(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: FilledButton.tonalIcon(
@@ -541,7 +542,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               final points = snapshot.data ?? _lastHistory;
               if (snapshot.connectionState == ConnectionState.waiting &&
                   points == null) {
-                return const Card(
+                return const GlassCard(
                   child: SizedBox(
                     height: 212,
                     child: Center(child: CircularProgressIndicator()),
@@ -550,8 +551,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               }
 
               if (snapshot.hasError && points == null) {
-                return Card(
-                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                return GlassCard(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(localizedError(l10n, snapshot.error!)),
@@ -607,8 +607,7 @@ class _GuestTimeframeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+    return GlassCard(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Wrap(

@@ -51,9 +51,7 @@ class RemoteConsoleLauncher {
           'errorHint': l10n.consoleErrorHint,
         });
       } on MissingPluginException {
-        throw const ProxmoxApiException(
-          ProxmoxErrorCode.nativeConsoleMissing,
-        );
+        throw const ProxmoxApiException(ProxmoxErrorCode.nativeConsoleMissing);
       } on PlatformException catch (error) {
         throw ProxmoxApiException(
           ProxmoxErrorCode.consoleOpenFailed,

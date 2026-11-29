@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/guest_terminal_info.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
 
 /// Console buttons for a QEMU VM: serial Terminal and/or Display (VNC).
 class GuestConsoleCard extends StatelessWidget {
@@ -89,8 +90,7 @@ class GuestConsoleCard extends StatelessWidget {
       );
     }
 
-    return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+    return GlassCard(
       child: Padding(padding: const EdgeInsets.all(12), child: content),
     );
   }
@@ -138,7 +138,7 @@ class _NoSerialInfo extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.secondaryContainer.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),

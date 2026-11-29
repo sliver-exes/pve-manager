@@ -1,0 +1,172 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:pve_manager/app/pve_manager_app.dart';
+import 'package:pve_manager/core/settings/app_preferences.dart';
+import 'package:pve_manager/core/ui/glass_background.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/ui/status_glow_chip.dart';
+import 'package:pve_manager/core/widgets/status_pill.dart';
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/view/settings/settings_screen.dart';
+
+Widget host(
+  Widget home, {
+  bool reduce = false,
+  Brightness b = Brightness.dark,
+}) {
+  return MaterialApp(
+    theme: buildGlassTheme(
+      brightness: b,
+      accent: AccentChoice.crimson,
+      reduceTransparency: reduce,
+    ),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    locale: const Locale('en'),
+    home: home,
+  );
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  for (final reduce in [false, true]) {
+    group('glass theme, reduce transparency = $reduce', () {
+      testWidgets('app home renders', (tester) async {
+        await tester.pumpWidget(const PveManagerApp());
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('PVE Manager'), findsOneWidget);
+        expect(find.byType(GlassBackground), findsWidgets);
+      });
+
+      testWidgets('settings screen renders with appearance controls', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          host(
+            SettingsScreen(
+              autoRefreshIntervalListenable: ValueNotifier(
+                const Duration(seconds: 10),
+              ),
+              onAutoRefreshIntervalChanged: (_) {},
+            ),
+            reduce: reduce,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.byKey(const Key('reduceTransparencySwitch')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('accent_crimson')), findsOneWidget);
+        expect(find.byKey(const Key('terminalFontTile')), findsOneWidget);
+        expect(find.byKey(const Key('displaySizeSlider')), findsOneWidget);
+      });
+
+      testWidgets('cards, chips and banners render in both brightnesses', (
+        tester,
+      ) async {
+        for (final b in Brightness.values) {
+          await tester.pumpWidget(
+            host(
+              Scaffold(
+                appBar: const GlassAppBar(title: Text('Title')),
+                body: ListView(
+                  children: [
+                    const GlassCard(child: Text('card')),
+                    const StatusPill(status: 'running'),
+                    const StatusPill(status: 'stopped'),
+                    const StatusGlowChip(
+                      label: 'warn',
+                      color: GlassStatusColors.warning,
+                    ),
+                    const GlassProgressBar(value: 0.4),
+                  ],
+                ),
+              ),
+              reduce: reduce,
+              b: b,
+            ),
+          );
+          await tester.pump();
+          expect(find.text('card'), findsOneWidget);
+          expect(find.text('Running'), findsOneWidget);
+          // A real blur exists only when transparency is not reduced.
+          final blurs = tester.widgetList<BackdropFilter>(
+            find.byType(BackdropFilter),
+          );
+          expect(blurs.isEmpty, reduce);
+          for (final f in blurs) {
+            expect(f.filter, isA<ImageFilter>());
+          }
+        }
+      });
+
+      testWidgets('dialog and sheet open', (tester) async {
+        late BuildContext ctx;
+        await tester.pumpWidget(
+          host(
+            Builder(
+              builder: (c) {
+                ctx = c;
+                return const Scaffold(body: SizedBox());
+              },
+            ),
+            reduce: reduce,
+          ),
+        );
+        showGlassDialog<void>(
+          context: ctx,
+          builder: (_) => const AlertDialog(content: Text('dialog body')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('dialog body'), findsOneWidget);
+        expect(find.byType(BackdropFilter).evaluate().isEmpty, reduce);
+        Navigator.of(ctx).pop();
+        await tester.pumpAndSettle();
+        showGlassSheet<void>(
+          context: ctx,
+          builder: (_) => const SizedBox(height: 80, child: Text('sheet body')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('sheet body'), findsOneWidget);
+        expect(find.byType(BackdropFilter).evaluate().isEmpty, reduce);
+      });
+    });
+  }
+
+  testWidgets('accent and reduce transparency settings apply live', (
+    tester,
+  ) async {
+    final prefs = AppPreferences.instance;
+    prefs.setAccent(AccentChoice.cyan);
+    prefs.setReduceTransparency(true);
+    await tester.pumpWidget(const PveManagerApp());
+    await tester.pump(const Duration(milliseconds: 500));
+    final ctx = tester.element(find.text('PVE Manager'));
+    expect(ctx.glass.reduceTransparency, isTrue);
+    expect(
+      ctx.glass.accent.toARGB32(),
+      isNot(AccentChoice.crimson.color.toARGB32()),
+    );
+    prefs
+      ..setAccent(AccentChoice.defaultChoice)
+      ..setReduceTransparency(false);
+  });
+
+  test('accent names round-trip and default is crimson', () {
+    expect(AccentChoice.defaultChoice, AccentChoice.crimson);
+    expect(AccentChoice.fromName('green'), AccentChoice.green);
+    expect(AccentChoice.fromName('nope'), AccentChoice.crimson);
+  });
+}

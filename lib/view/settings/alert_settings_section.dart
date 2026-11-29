@@ -6,6 +6,8 @@ import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/background_alerts.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 const alertThresholdMin = 30;
 const alertThresholdMax = 120;
@@ -54,7 +56,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
     required Future<void> Function(int) save,
     required void Function(int) apply,
   }) async {
-    final value = await showDialog<int>(
+    final value = await showGlassDialog<int>(
       context: context,
       builder: (_) => _ThresholdDialog(title: title, initial: current),
     );
@@ -82,7 +84,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
 
   Future<void> _pickInterval() async {
     final l10n = context.l10n;
-    final picked = await showDialog<int>(
+    final picked = await showGlassDialog<int>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(l10n.backgroundCheckInterval),
@@ -120,7 +122,6 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final color = Theme.of(context).colorScheme.surfaceContainer;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -131,8 +132,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
             style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
-        Card(
-          color: color,
+        GlassCard(
           child: ListTile(
             key: const Key('cpuWarnTile'),
             leading: const Icon(Icons.memory_rounded),
@@ -153,8 +153,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        Card(
-          color: color,
+        GlassCard(
           child: ListTile(
             key: const Key('boardWarnTile'),
             leading: const Icon(Icons.developer_board_rounded),
@@ -175,8 +174,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        Card(
-          color: color,
+        GlassCard(
           child: SwitchListTile(
             key: const Key('fanStallSwitch'),
             secondary: const Icon(Icons.mode_fan_off_rounded),
@@ -196,8 +194,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        Card(
-          color: color,
+        GlassCard(
           child: SwitchListTile(
             key: const Key('backgroundChecksSwitch'),
             secondary: const Icon(Icons.notifications_active_rounded),
@@ -209,8 +206,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
         ),
         if (_backgroundEnabled) ...[
           const SizedBox(height: 8),
-          Card(
-            color: color,
+          GlassCard(
             child: ListTile(
               leading: const Icon(Icons.schedule_rounded),
               title: Text(l10n.backgroundCheckInterval),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/ui/status_glow_chip.dart';
+
 class UsageLine extends StatelessWidget {
   const UsageLine({
     required this.label,
@@ -51,9 +53,9 @@ class UsageLine extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 5),
-            LinearProgressIndicator(
-              value: isLoading ? null : value.clamp(0, 1),
-            ),
+            isLoading
+                ? const LinearProgressIndicator()
+                : GlassProgressBar(value: value.clamp(0, 1)),
           ],
         );
       },

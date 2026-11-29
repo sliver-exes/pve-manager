@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/cpu_history_chart.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
 
 class PerformanceHistoryPoint {
   const PerformanceHistoryPoint({
@@ -63,8 +64,7 @@ class PerformanceHistoryCard extends StatelessWidget {
     final networkMax = _visibleMax(networkValues, minimum: 1);
     final diskIoMax = _visibleMax(diskIoValues, minimum: 1);
 
-    return Card(
-      color: colorScheme.surfaceContainerLowest,
+    return GlassCard(
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 12 : 18,

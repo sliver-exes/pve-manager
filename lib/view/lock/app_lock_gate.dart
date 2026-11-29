@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
+import 'package:pve_manager/core/ui/glass_background.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
 
 /// Covers the app with a lock screen on cold start and when it returns from
 /// the background after the chosen timeout. The app below stays mounted, so
@@ -147,35 +149,40 @@ class _LockScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surface,
-      child: Center(
-        child: ready
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.lock_rounded, size: 56, color: scheme.primary),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.appLockedTitle,
-                    style: Theme.of(context).textTheme.titleLarge,
+    return GlassBackground(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Center(
+          child: ready
+              ? GlassCard(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.lock_rounded, size: 56, color: scheme.primary),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.appLockedTitle,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      if (failed) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.appLockFailed,
+                          style: TextStyle(color: scheme.error),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+                      FilledButton.icon(
+                        onPressed: onUnlock,
+                        icon: const Icon(Icons.lock_open_rounded),
+                        label: Text(l10n.unlock),
+                      ),
+                    ],
                   ),
-                  if (failed) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.appLockFailed,
-                      style: TextStyle(color: scheme.error),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: onUnlock,
-                    icon: const Icon(Icons.lock_open_rounded),
-                    label: Text(l10n.unlock),
-                  ),
-                ],
-              )
-            : const SizedBox.shrink(),
+                )
+              : const SizedBox.shrink(),
+        ),
       ),
     );
   }

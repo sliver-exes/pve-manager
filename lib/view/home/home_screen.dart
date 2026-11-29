@@ -14,6 +14,7 @@ import 'package:pve_manager/view/home/widgets/empty_servers.dart';
 import 'package:pve_manager/view/home/widgets/server_card.dart';
 import 'package:pve_manager/view/home/widgets/server_form_dialog.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 enum _ServerAction { edit, delete }
 
@@ -108,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openServerForm({PveServerConfig? server, int? index}) async {
-    final result = await showDialog<PveServerConfig>(
+    final result = await showGlassDialog<PveServerConfig>(
       context: context,
       builder: (context) => ServerFormDialog(server: server),
     );
@@ -148,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _showServerActions(int index) async {
     final server = _servers[index];
-    final action = await showModalBottomSheet<_ServerAction>(
+    final action = await showGlassSheet<_ServerAction>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -344,7 +345,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required ProxmoxClient client,
     required ProxmoxTfaRequiredException challenge,
   }) async {
-    final result = await showDialog<bool>(
+    final result = await showGlassDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) =>
@@ -366,14 +367,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
 
     return Scaffold(
-      backgroundColor: colorScheme.surfaceContainerLow,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surfaceContainerLow,
-        surfaceTintColor: Colors.transparent,
+      appBar: GlassAppBar(
         title: Text(l10n.appTitle),
         centerTitle: false,
         actions: [

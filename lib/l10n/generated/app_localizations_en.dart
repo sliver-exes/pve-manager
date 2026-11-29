@@ -1167,4 +1167,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get displaySizeSubtitle =>
       'Scales the whole app. The terminal font has its own size.';
+
+  @override
+  String get accentSetting => 'Accent colour';
+
+  @override
+  String get accentCrimson => 'Crimson red';
+
+  @override
+  String get accentCyan => 'Cyan';
+
+  @override
+  String get accentPurple => 'Purple';
+
+  @override
+  String get accentGreen => 'Green';
+
+  @override
+  String get accentDynamic => 'Dynamic (Material You)';
+
+  @override
+  String get reduceTransparencySetting => 'Reduce transparency';
+
+  @override
+  String get reduceTransparencySettingSubtitle =>
+      'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.';
 }

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/ui/glass_tokens.dart';
+
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/pve_snapshot.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
 
 class ClusterSummary extends StatelessWidget {
   const ClusterSummary({required this.snapshot, super.key});
@@ -15,7 +18,7 @@ class ClusterSummary extends StatelessWidget {
         .length;
     final l10n = context.l10n;
 
-    return Card(
+    return GlassCard(
       color: Theme.of(context).colorScheme.primaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -75,8 +78,9 @@ class _MetricTile extends StatelessWidget {
       width: 132,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(8),
+        color: context.glass.cardFill,
+        border: Border.all(color: context.glass.cardBorder),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

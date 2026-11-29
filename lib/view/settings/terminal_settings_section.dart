@@ -7,6 +7,8 @@ import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 String terminalThemeLabel(AppLocalizations l10n, TerminalThemeChoice c) =>
     switch (c) {
@@ -110,7 +112,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
 
   Future<void> _pick() async {
     final l10n = context.l10n;
-    final picked = await showDialog<TerminalThemeChoice>(
+    final picked = await showGlassDialog<TerminalThemeChoice>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(l10n.terminalThemeSetting),
@@ -148,7 +150,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
 
   Future<void> _pickFont() async {
     final l10n = context.l10n;
-    final picked = await showDialog<TerminalFont>(
+    final picked = await showGlassDialog<TerminalFont>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(l10n.terminalFontSetting),
@@ -177,12 +179,10 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final color = Theme.of(context).colorScheme.surfaceContainer;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Card(
-          color: color,
+        GlassCard(
           child: ListTile(
             key: const Key('terminalThemeTile'),
             leading: const Icon(Icons.terminal_rounded),
@@ -193,8 +193,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        Card(
-          color: color,
+        GlassCard(
           child: ListTile(
             key: const Key('terminalFontTile'),
             leading: const Icon(Icons.font_download_outlined),
@@ -205,8 +204,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        Card(
-          color: color,
+        GlassCard(
           child: ListTile(
             leading: const Icon(Icons.format_size_rounded),
             title: Text(l10n.terminalFontSizeSetting),
@@ -221,10 +219,11 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
                   divisions: (terminalFontSizeMax - terminalFontSizeMin)
                       .round(),
                   value: _fontSize,
-                  label: l10n.terminalFontSizeValue(_fontSize.round().toString()),
+                  label: l10n.terminalFontSizeValue(
+                    _fontSize.round().toString(),
+                  ),
                   onChanged: (v) => setState(() => _fontSize = v),
-                  onChangeEnd: (v) =>
-                      unawaited(_repo.setTerminalFontSize(v)),
+                  onChangeEnd: (v) => unawaited(_repo.setTerminalFontSize(v)),
                 ),
               ],
             ),
@@ -234,8 +233,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        Card(
-          color: color,
+        GlassCard(
           child: SwitchListTile(
             key: const Key('ubuntuPromptSwitch'),
             secondary: const Icon(Icons.format_color_text_rounded),
@@ -249,8 +247,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        Card(
-          color: color,
+        GlassCard(
           child: SwitchListTile(
             key: const Key('brightBoldSwitch'),
             secondary: const Icon(Icons.format_bold_rounded),

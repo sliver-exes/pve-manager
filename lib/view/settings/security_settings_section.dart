@@ -4,6 +4,8 @@ import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 String appLockTimeoutLabel(AppLocalizations l10n, AppLockTimeout t) =>
     switch (t) {
@@ -42,7 +44,7 @@ class SecuritySettingsSection extends StatelessWidget {
 
   Future<void> _pickTimeout(BuildContext context, AppLockController c) async {
     final l10n = context.l10n;
-    final picked = await showDialog<AppLockTimeout>(
+    final picked = await showGlassDialog<AppLockTimeout>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(l10n.appLockTimeout),
@@ -65,13 +67,11 @@ class SecuritySettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller ?? AppLockController.instance;
     final l10n = context.l10n;
-    final color = Theme.of(context).colorScheme.surfaceContainer;
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => Column(
         children: [
-          Card(
-            color: color,
+          GlassCard(
             child: SwitchListTile(
               key: const Key('appLockSwitch'),
               secondary: const Icon(Icons.lock_rounded),
@@ -83,8 +83,7 @@ class SecuritySettingsSection extends StatelessWidget {
           ),
           if (c.enabled) ...[
             const SizedBox(height: 8),
-            Card(
-              color: color,
+            GlassCard(
               child: ListTile(
                 key: const Key('appLockTimeoutTile'),
                 leading: const Icon(Icons.timer_outlined),
@@ -96,8 +95,7 @@ class SecuritySettingsSection extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          Card(
-            color: color,
+          GlassCard(
             child: SwitchListTile(
               key: const Key('hideInRecentsSwitch'),
               secondary: const Icon(Icons.visibility_off_rounded),

@@ -4,7 +4,9 @@ import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
-import 'package:pve_manager/view/terminal_visuals.dart' show TerminalThemeChoice;
+import 'package:pve_manager/core/ui/glass_tokens.dart' show AccentChoice;
+import 'package:pve_manager/view/terminal_visuals.dart'
+    show TerminalThemeChoice;
 
 class AppSettingsRepository {
   AppSettingsRepository._();
@@ -179,8 +181,7 @@ class AppSettingsRepository {
       );
 
   Future<bool> getUbuntuPrompt() async =>
-      (await SharedPreferences.getInstance()).getBool(_ubuntuPromptKey) ??
-      true;
+      (await SharedPreferences.getInstance()).getBool(_ubuntuPromptKey) ?? true;
 
   Future<void> setUbuntuPrompt(bool value) async =>
       (await SharedPreferences.getInstance()).setBool(_ubuntuPromptKey, value);
@@ -219,6 +220,26 @@ class AppSettingsRepository {
       );
 
   // Appearance.
+  static const _accentKey = 'accent_colour';
+  static const _reduceTransparencyKey = 'reduce_transparency';
+
+  Future<AccentChoice> getAccent() async => AccentChoice.fromName(
+    (await SharedPreferences.getInstance()).getString(_accentKey),
+  );
+
+  Future<void> setAccent(AccentChoice value) async =>
+      (await SharedPreferences.getInstance()).setString(_accentKey, value.name);
+
+  Future<bool> getReduceTransparency() async =>
+      (await SharedPreferences.getInstance()).getBool(_reduceTransparencyKey) ??
+      false;
+
+  Future<void> setReduceTransparency(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(
+        _reduceTransparencyKey,
+        value,
+      );
+
   static const _displayScaleKey = 'display_scale';
 
   Future<double> getDisplayScale() async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState({required this.text, super.key});
@@ -7,7 +8,7 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return GlassCard(
       color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(20),

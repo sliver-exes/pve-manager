@@ -10,6 +10,8 @@ import 'package:pve_manager/view/settings/alert_settings_section.dart';
 import 'package:pve_manager/view/settings/appearance_settings_section.dart';
 import 'package:pve_manager/view/settings/security_settings_section.dart';
 import 'package:pve_manager/view/settings/terminal_settings_section.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -94,7 +96,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
 
     final body = SafeArea(
@@ -105,8 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Card(
-                color: colorScheme.surfaceContainer,
+              GlassCard(
                 child: ListTile(
                   leading: const Icon(Icons.sync_rounded),
                   title: Text(l10n.autoRefreshInterval),
@@ -118,8 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              Card(
-                color: colorScheme.surfaceContainer,
+              GlassCard(
                 child: SwitchListTile(
                   secondary: const Icon(Icons.thermostat_rounded),
                   title: Text(l10n.hardwareProbeSetting),
@@ -143,7 +142,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (widget.embedded) {
       return Material(
-        color: colorScheme.surfaceContainerLow,
+        type: MaterialType.transparency,
         child: Column(
           children: [
             SafeArea(
@@ -176,18 +175,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: colorScheme.surfaceContainerLow,
-      appBar: AppBar(
-        title: Text(l10n.settings),
-        backgroundColor: colorScheme.surfaceContainerLow,
-        surfaceTintColor: Colors.transparent,
-      ),
+      appBar: GlassAppBar(title: Text(l10n.settings)),
       body: body,
     );
   }
 
   Future<void> _showRefreshIntervalPicker(BuildContext context) async {
-    final selectedInterval = await showModalBottomSheet<Duration>(
+    final selectedInterval = await showGlassSheet<Duration>(
       context: context,
       showDragHandle: true,
       builder: (context) {
@@ -214,7 +208,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(14),
                         side: BorderSide(
                           color: isSelected
                               ? colorScheme.primary

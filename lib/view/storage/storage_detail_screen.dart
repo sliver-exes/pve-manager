@@ -11,6 +11,9 @@ import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_storage.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 class StorageDetailScreen extends StatefulWidget {
   const StorageDetailScreen({
@@ -163,7 +166,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         automaticallyImplyLeading: !widget.embedded,
         title: Text(widget.storage.name),
         actions: [
@@ -222,9 +225,8 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   }
 
   Widget _buildSectionNavigation(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return ColoredBox(
-      color: colorScheme.surfaceContainerLow,
+      color: context.glass.cardFill,
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 12),
         children: [
@@ -277,7 +279,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   }
 
   Future<void> _showMobileSectionPicker(BuildContext context) async {
-    final selected = await showDialog<_StorageSection>(
+    final selected = await showGlassDialog<_StorageSection>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
@@ -456,7 +458,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 12),
-        Card(
+        GlassCard(
           color: Theme.of(context).colorScheme.surface,
           child: ListView.separated(
             shrinkWrap: true,
@@ -580,8 +582,7 @@ class _StorageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+    return GlassCard(
       child: Padding(padding: const EdgeInsets.all(18), child: child),
     );
   }

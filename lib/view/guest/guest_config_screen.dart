@@ -7,6 +7,8 @@ import 'package:pve_manager/data/models/guest_config.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 const _cpuTypeOptions = <String>[
   'host',
@@ -175,7 +177,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
 
     final options = _configOptions(key);
     final optionValue = _optionValue(key, value);
-    final result = await showDialog<String>(
+    final result = await showGlassDialog<String>(
       context: context,
       builder: (context) {
         if (options.isNotEmpty) {
@@ -227,7 +229,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
   }
 
   Future<void> _editNetwork(String key, String value) async {
-    final result = await showDialog<String>(
+    final result = await showGlassDialog<String>(
       context: context,
       builder: (context) => _NetworkConfigDialog(
         value: value,
@@ -272,7 +274,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    final result = await showDialog<Map<String, String>>(
+    final result = await showGlassDialog<Map<String, String>>(
       context: context,
       builder: (context) => _CpuConfigDialog(config: guestConfig),
     );
@@ -314,7 +316,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    final result = await showDialog<String>(
+    final result = await showGlassDialog<String>(
       context: context,
       builder: (context) =>
           _BootOrderDialog(config: guestConfig.values, initialValue: value),
@@ -357,7 +359,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    final result = await showDialog<Map<String, String>>(
+    final result = await showGlassDialog<Map<String, String>>(
       context: context,
       builder: (context) => _MemoryConfigDialog(config: guestConfig),
     );
@@ -399,7 +401,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    final result = await showDialog<String>(
+    final result = await showGlassDialog<String>(
       context: context,
       builder: (context) =>
           _LxcFeaturesDialog(config: guestConfig, initialValue: value),
@@ -440,7 +442,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scaffold = Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         automaticallyImplyLeading: !widget.embedded,
         leading: widget.embedded && widget.onBack != null
             ? BackButton(onPressed: widget.onBack)
@@ -479,10 +481,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
                   itemBuilder: (context, index) {
                     final entry = entries[index];
                     final editable = _isDisplayEditable(guestConfig, entry.key);
-                    return Card(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerLowest,
+                    return GlassCard(
                       child: ListTile(
                         title: Text(
                           _configLabel(l10n, entry.key),
@@ -1475,7 +1474,7 @@ class _CpuConfigDialogState extends State<_CpuConfigDialog> {
   }
 
   Future<void> _selectCpuType() async {
-    final result = await showDialog<String>(
+    final result = await showGlassDialog<String>(
       context: context,
       builder: (context) => _ConfigOptionDialog(
         title: context.l10n.cpuType,

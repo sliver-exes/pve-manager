@@ -4,6 +4,7 @@ import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
 
 class GuestPanel extends StatelessWidget {
   const GuestPanel({
@@ -23,7 +24,7 @@ class GuestPanel extends StatelessWidget {
       return EmptyState(text: context.l10n.noGuests);
     }
 
-    return Card(
+    return GlassCard(
       color: Theme.of(context).colorScheme.surface,
       child: ListView.separated(
         shrinkWrap: true,

@@ -73,19 +73,21 @@ class MetricHistoryChart extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       height: 210,
-      child: CustomPaint(
-        painter: _MetricHistoryPainter(
-          values: values,
-          timestamps: timestamps,
-          maxValue: visibleMaxValue,
-          valueLabelBuilder: valueLabelBuilder,
-          lineColor: lineColor ?? colorScheme.primary,
-          fillColor:
-              fillColor ??
-              (lineColor ?? colorScheme.primary).withValues(alpha: 0.2),
-          gridColor: colorScheme.outlineVariant.withValues(alpha: 0.8),
-          labelColor: colorScheme.onSurfaceVariant,
-          textStyle: Theme.of(context).textTheme.labelSmall,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _MetricHistoryPainter(
+            values: values,
+            timestamps: timestamps,
+            maxValue: visibleMaxValue,
+            valueLabelBuilder: valueLabelBuilder,
+            lineColor: lineColor ?? colorScheme.primary,
+            fillColor:
+                fillColor ??
+                (lineColor ?? colorScheme.primary).withValues(alpha: 0.2),
+            gridColor: colorScheme.outlineVariant.withValues(alpha: 0.8),
+            labelColor: colorScheme.onSurfaceVariant,
+            textStyle: Theme.of(context).textTheme.labelSmall,
+          ),
         ),
       ),
     );
@@ -198,7 +200,19 @@ class _MetricHistoryPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipRect(chartRect);
-    canvas.drawPath(fillPath, Paint()..color = fillColor);
+    // Gradient fill: strong under the line, fading to nothing at the axis.
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            fillColor.withValues(alpha: (fillColor.a * 2.2).clamp(0.0, 0.6)),
+            fillColor.withValues(alpha: 0),
+          ],
+        ).createShader(chartRect),
+    );
     canvas.drawPath(
       path,
       Paint()

@@ -1,8 +1,5 @@
 class GuestConfig {
-  const GuestConfig({
-    required this.values,
-    required this.editSchema,
-  });
+  const GuestConfig({required this.values, required this.editSchema});
 
   final Map<String, String> values;
   final GuestConfigEditSchema editSchema;

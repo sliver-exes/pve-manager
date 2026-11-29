@@ -19,6 +19,7 @@ import 'package:pve_manager/view/storage/storage_detail_screen.dart';
 import 'package:pve_manager/view/dashboard/widgets/node_grid.dart';
 import 'package:pve_manager/view/dashboard/widgets/section_header.dart';
 import 'package:pve_manager/view/dashboard/widgets/storage_list.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -354,7 +355,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.serverName)),
+      appBar: GlassAppBar(title: Text(widget.serverName)),
       body: FutureBuilder<PveSnapshot>(
         future: _snapshotFuture,
         builder: (context, snapshot) {
@@ -741,9 +742,7 @@ class _DashboardSplitLayout extends StatelessWidget {
             const VerticalDivider(width: 1),
             Expanded(
               child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                ),
+                decoration: const BoxDecoration(color: Colors.transparent),
                 child: detailBuilder(
                   context,
                   selection,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
 
 class ServerCard extends StatelessWidget {
   const ServerCard({
@@ -26,19 +27,10 @@ class ServerCard extends StatelessWidget {
     final cardTextColor = colorScheme.onSurface.withValues(alpha: 0.86);
     final accentColor = colorScheme.primary.withValues(alpha: 0.88);
 
-    return Card(
-      elevation: 2,
-      shadowColor: colorScheme.shadow.withValues(alpha: 0.12),
-      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.72),
+    return GlassCard(
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.28),
-        ),
-      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(20),
         onTap: isConnecting ? null : onTap,
         onLongPress: onLongPress,
         child: Padding(

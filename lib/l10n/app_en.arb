@@ -631,5 +631,13 @@
       }
     }
   },
-  "displaySizeSubtitle": "Scales the whole app. The terminal font has its own size."
+  "displaySizeSubtitle": "Scales the whole app. The terminal font has its own size.",
+  "accentSetting": "Accent colour",
+  "accentCrimson": "Crimson red",
+  "accentCyan": "Cyan",
+  "accentPurple": "Purple",
+  "accentGreen": "Green",
+  "accentDynamic": "Dynamic (Material You)",
+  "reduceTransparencySetting": "Reduce transparency",
+  "reduceTransparencySettingSubtitle": "Solid surfaces instead of blur and glass. Faster on older devices and easier to read."
 }

@@ -6,6 +6,7 @@ import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
 import 'package:pve_manager/core/theme/platform_dynamic_color.dart';
+import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/home/home_screen.dart';
@@ -80,17 +81,13 @@ class _PveManagerAppState extends State<PveManagerApp> {
 
   @override
   Widget build(BuildContext context) {
-    final lightScheme =
-        _lightDynamic ??
-        ColorScheme.fromSeed(
-          seedColor: const Color(0xff256f78),
-          brightness: Brightness.light,
-        );
-    final darkScheme =
-        _darkDynamic ??
-        ColorScheme.fromSeed(
-          seedColor: const Color(0xff256f78),
-          brightness: Brightness.dark,
+    final prefs = AppPreferences.instance;
+    ThemeData themeFor(Brightness brightness, ColorScheme? dynamicScheme) =>
+        buildGlassTheme(
+          brightness: brightness,
+          accent: prefs.accent,
+          reduceTransparency: prefs.reduceTransparency,
+          dynamicScheme: dynamicScheme,
         );
 
     return MaterialApp(
@@ -114,31 +111,11 @@ class _PveManagerAppState extends State<PveManagerApp> {
           ),
         );
       },
-      theme: _buildTheme(lightScheme),
-      darkTheme: _buildTheme(darkScheme),
+      theme: themeFor(Brightness.light, _lightDynamic),
+      darkTheme: themeFor(Brightness.dark, _darkDynamic),
       home: HomeScreen(
         autoRefreshIntervalListenable: _autoRefreshInterval,
         onAutoRefreshIntervalChanged: _setAutoRefreshInterval,
-      ),
-    );
-  }
-
-  ThemeData _buildTheme(ColorScheme colorScheme) {
-    return ThemeData(
-      colorScheme: colorScheme,
-      useMaterial3: true,
-      scaffoldBackgroundColor: colorScheme.surface,
-      cardTheme: const CardThemeData(
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(8)),
-        ),
-      ),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(8)),
-        ),
       ),
     );
   }

@@ -8,6 +8,8 @@ import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 class NodeTasksLogsScreen extends StatefulWidget {
   const NodeTasksLogsScreen({
@@ -215,7 +217,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(l10n.tasksAndLogs),
         actions: [
           IconButton(
@@ -437,8 +439,7 @@ class _TaskList extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final task = tasks[index];
-        return Card(
-          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        return GlassCard(
           child: ListTile(
             title: Text(task.type),
             subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),

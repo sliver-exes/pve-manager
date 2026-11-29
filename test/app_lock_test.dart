@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
+import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/lock/app_lock_gate.dart';
 
@@ -119,6 +120,11 @@ void main() {
 
   group('AppLockGate', () {
     Widget host(_FakeController c, DateTime Function() clock) => MaterialApp(
+      theme: buildGlassTheme(
+        brightness: Brightness.dark,
+        accent: AccentChoice.crimson,
+        reduceTransparency: true,
+      ),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),

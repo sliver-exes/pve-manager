@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/data/models/guest_snapshot.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
@@ -279,6 +280,11 @@ void main() {
 
   group('screen', () {
     Widget host(ProxmoxClient client) => MaterialApp(
+      theme: buildGlassTheme(
+        brightness: Brightness.dark,
+        accent: AccentChoice.crimson,
+        reduceTransparency: false,
+      ),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),

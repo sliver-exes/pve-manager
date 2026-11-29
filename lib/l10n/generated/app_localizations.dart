@@ -2163,6 +2163,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scales the whole app. The terminal font has its own size.'**
   String get displaySizeSubtitle;
+
+  /// No description provided for @accentSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent colour'**
+  String get accentSetting;
+
+  /// No description provided for @accentCrimson.
+  ///
+  /// In en, this message translates to:
+  /// **'Crimson red'**
+  String get accentCrimson;
+
+  /// No description provided for @accentCyan.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyan'**
+  String get accentCyan;
+
+  /// No description provided for @accentPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get accentPurple;
+
+  /// No description provided for @accentGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get accentGreen;
+
+  /// No description provided for @accentDynamic.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic (Material You)'**
+  String get accentDynamic;
+
+  /// No description provided for @reduceTransparencySetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce transparency'**
+  String get reduceTransparencySetting;
+
+  /// No description provided for @reduceTransparencySettingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.'**
+  String get reduceTransparencySettingSubtitle;
 }
 
 class _AppLocalizationsDelegate
