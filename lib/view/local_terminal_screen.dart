@@ -503,15 +503,6 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _focusKeyboard(clearSelection: false);
   }
 
-  /// Quick buttons: ^C, ^D, ^Z, ^L send the control byte straight away.
-  void _sendControl(String letter) {
-    if (!_isInputEnabled) {
-      return;
-    }
-    _sendInput(applyModifiersToText(letter, ctrl: true));
-    _focusKeyboard(clearSelection: false);
-  }
-
   void _tapCtrl() {
     if (!_isInputEnabled) {
       return;
@@ -740,7 +731,6 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                     alt: _alt.state,
                     onKey: _sendSpecialKey,
                     onText: _sendShortcutText,
-                    onControl: _sendControl,
                     onToggleCtrl: _tapCtrl,
                     onToggleAlt: _tapAlt,
                     onFocusKeyboard: _focusKeyboard,
@@ -902,8 +892,8 @@ class _TerminalStatusBanner extends StatelessWidget {
   }
 }
 
-/// Termux-style extra keys above the keyboard: Esc, Tab, sticky Ctrl/Alt,
-/// arrows, Home/End/PgUp/PgDn, `| ~ / -`, and the quick ^C ^D ^Z ^L buttons.
+/// The original two-row shortcut bar. Ctrl and Alt are sticky for the next
+/// key, from this bar or the soft keyboard.
 class TerminalExtraKeysBar extends StatelessWidget {
   const TerminalExtraKeysBar({
     super.key,
@@ -911,7 +901,6 @@ class TerminalExtraKeysBar extends StatelessWidget {
     required this.alt,
     required this.onKey,
     required this.onText,
-    required this.onControl,
     required this.onToggleCtrl,
     required this.onToggleAlt,
     required this.onFocusKeyboard,
@@ -922,7 +911,6 @@ class TerminalExtraKeysBar extends StatelessWidget {
   final StickyState alt;
   final ValueChanged<TerminalSpecialKey> onKey;
   final ValueChanged<String> onText;
-  final ValueChanged<String> onControl;
   final VoidCallback onToggleCtrl;
   final VoidCallback onToggleAlt;
   final VoidCallback onFocusKeyboard;
@@ -943,15 +931,10 @@ class TerminalExtraKeysBar extends StatelessWidget {
       label: label,
       onPressed: () => onText(label),
     );
-    Widget control(String label, String letter) => TerminalShortcutTile.button(
-      key: Key('extraKey_$label'),
-      label: label,
-      onPressed: () => onControl(letter),
-    );
     Widget sticky(String label, StickyState state, VoidCallback onTap) =>
         TerminalShortcutTile.button(
           key: Key('extraKey_$label'),
-          label: state == StickyState.locked ? '$label*' : label,
+          label: label,
           active: state != StickyState.off,
           onPressed: onTap,
         );
@@ -966,37 +949,27 @@ class TerminalExtraKeysBar extends StatelessWidget {
             _TerminalShortcutRow(
               children: [
                 key('ESC', TerminalSpecialKey.escape),
-                key('TAB', TerminalSpecialKey.tab),
-                sticky('CTRL', ctrl, onToggleCtrl),
-                sticky('ALT', alt, onToggleAlt),
-                key('←', TerminalSpecialKey.arrowLeft),
-                key('↑', TerminalSpecialKey.arrowUp),
-                key('↓', TerminalSpecialKey.arrowDown),
-                key('→', TerminalSpecialKey.arrowRight),
-              ],
-            ),
-            _TerminalShortcutRow(
-              children: [
+                text('/'),
+                text('|'),
                 key('HOME', TerminalSpecialKey.home),
+                key('↑', TerminalSpecialKey.arrowUp),
                 key('END', TerminalSpecialKey.end),
                 key('PGUP', TerminalSpecialKey.pageUp),
-                key('PGDN', TerminalSpecialKey.pageDown),
-                text('|'),
-                text('~'),
-                text('/'),
-                text('-'),
-              ],
-            ),
-            _TerminalShortcutRow(
-              children: [
-                control('^C', 'c'),
-                control('^D', 'd'),
-                control('^Z', 'z'),
-                control('^L', 'l'),
                 TerminalShortcutTile.button(
                   label: 'FN',
                   onPressed: onFocusKeyboard,
                 ),
+              ],
+            ),
+            _TerminalShortcutRow(
+              children: [
+                key('TAB', TerminalSpecialKey.tab),
+                sticky('CTRL', ctrl, onToggleCtrl),
+                sticky('ALT', alt, onToggleAlt),
+                key('←', TerminalSpecialKey.arrowLeft),
+                key('↓', TerminalSpecialKey.arrowDown),
+                key('→', TerminalSpecialKey.arrowRight),
+                key('PGDN', TerminalSpecialKey.pageDown),
                 TerminalShortcutTile.icon(
                   icon: Icons.keyboard_alt_rounded,
                   onPressed: onToggleKeyboard,

@@ -156,7 +156,6 @@ void main() {
 class _Recorder {
   final keys = <TerminalSpecialKey>[];
   final texts = <String>[];
-  final controls = <String>[];
   var ctrlTaps = 0;
   var altTaps = 0;
 }
@@ -175,7 +174,6 @@ void _widgetTests() {
           alt: alt,
           onKey: r.keys.add,
           onText: r.texts.add,
-          onControl: r.controls.add,
           onToggleCtrl: () => r.ctrlTaps++,
           onToggleAlt: () => r.altTaps++,
           onFocusKeyboard: () {},
@@ -185,27 +183,30 @@ void _widgetTests() {
     ),
   );
 
-  testWidgets('extra keys row has every required key and fires callbacks', (
+  testWidgets('original two-row bar: exact keys per row, callbacks fire', (
     tester,
   ) async {
     final r = _Recorder();
     await tester.pumpWidget(host(r));
-    for (final label in [
-      'ESC', 'TAB', 'CTRL', 'ALT', '←', '↑', '↓', '→', 'HOME', 'END', //
-      'PGUP', 'PGDN', '|', '~', '/', '-', '^C', '^D', '^Z', '^L',
-    ]) {
-      expect(find.byKey(Key('extraKey_$label')), findsOneWidget, reason: label);
+    const row1 = ['ESC', '/', '|', 'HOME', '↑', 'END', 'PGUP', 'FN'];
+    const row2 = ['TAB', 'CTRL', 'ALT', '←', '↓', '→', 'PGDN'];
+    for (final label in [...row1, ...row2]) {
+      expect(find.text(label), findsOneWidget, reason: label);
     }
-    await tester.tap(find.byKey(const Key('extraKey_^C')));
-    await tester.tap(find.byKey(const Key('extraKey_^D')));
-    await tester.tap(find.byKey(const Key('extraKey_^Z')));
-    await tester.tap(find.byKey(const Key('extraKey_^L')));
-    expect(r.controls, ['c', 'd', 'z', 'l']);
-    // The quick buttons produce the matching control bytes.
-    expect(
-      r.controls.map((c) => applyModifiersToText(c, ctrl: true)).join(),
-      '\x03\x04\x1a\x0c',
-    );
+    // No quick-button row and no extra keys.
+    for (final gone in ['^C', '^D', '^Z', '^L', '~', '-']) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
+    // Two rows only: every tile sits at one of two vertical positions.
+    final ys = {
+      for (final l in [...row1, ...row2])
+        tester.getCenter(find.text(l)).dy.round(),
+    };
+    expect(ys.length, 2);
+    final y1 = tester.getCenter(find.text('ESC')).dy;
+    for (final l in row1) {
+      expect(tester.getCenter(find.text(l)).dy, y1, reason: l);
+    }
     await tester.tap(find.byKey(const Key('extraKey_↑')));
     await tester.tap(find.byKey(const Key('extraKey_PGDN')));
     await tester.tap(find.byKey(const Key('extraKey_ESC')));
@@ -221,11 +222,13 @@ void _widgetTests() {
     expect([r.ctrlTaps, r.altTaps], [1, 1]);
   });
 
-  testWidgets('a locked modifier is marked on its key', (tester) async {
+  testWidgets('armed modifiers are highlighted like the original', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       host(_Recorder(), ctrl: StickyState.locked, alt: StickyState.once),
     );
-    expect(find.text('CTRL*'), findsOneWidget);
+    expect(find.text('CTRL'), findsOneWidget);
     expect(find.text('ALT'), findsOneWidget);
   });
 }
