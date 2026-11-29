@@ -42,8 +42,20 @@ bool endsWithShellPrompt(String text) {
   return _shellPrompt.hasMatch(plain.substring(lastBreak + 1));
 }
 
-/// Watches session output for the first shell prompt and answers with the
-/// line to type, once. Feed every output chunk to [onOutput].
+final _gettyLogin = RegExp(r'(?:^|\s)login: ?$');
+
+/// True when the last line of [text] (ANSI stripped) is a getty login prompt
+/// such as `ubuntu login: `. Used to re-arm the injector after a logout.
+bool endsWithLoginPrompt(String text) {
+  final plain = stripAnsi(text);
+  final lastBreak = plain.lastIndexOf(RegExp(r'[\r\n]'));
+  return _gettyLogin.hasMatch(plain.substring(lastBreak + 1));
+}
+
+/// Watches session output for a shell prompt and answers with the line to
+/// type, once per login: after it fired, a getty `login:` prompt (logout/exit
+/// on a serial or LXC console) re-arms it for the next login's first prompt.
+/// Feed every output chunk to [onOutput].
 class UbuntuPromptInjector {
   UbuntuPromptInjector({required this.enabled, required this.serial});
 
@@ -63,19 +75,28 @@ class UbuntuPromptInjector {
   void cancel() => _done = true;
 
   /// Returns the text to send when [chunk] completes a shell prompt, otherwise
-  /// null. Returns non-null at most once.
+  /// null. Returns non-null at most once per login.
   String? onOutput(String chunk, {int? rows, int? cols}) {
-    if (_done || !enabled) {
+    if (!enabled) {
       return null;
     }
     _tail += chunk;
     if (_tail.length > _tailLimit) {
       _tail = _tail.substring(_tail.length - _tailLimit);
     }
+    if (_done) {
+      if (endsWithLoginPrompt(_tail)) {
+        // A new login follows: wait for its first shell prompt.
+        _done = false;
+        _tail = '';
+      }
+      return null;
+    }
     if (!endsWithShellPrompt(_tail)) {
       return null;
     }
     _done = true;
+    _tail = '';
     return serial
         ? ubuntuPromptCommand(rows: rows, cols: cols)
         : ubuntuPromptCommand();

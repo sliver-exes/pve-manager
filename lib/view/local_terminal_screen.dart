@@ -212,7 +212,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
     _render(data);
     final injector = _promptInjector;
-    if (injector == null || injector.done) {
+    if (injector == null) {
       return;
     }
     final input = injector.onOutput(
