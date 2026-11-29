@@ -77,7 +77,8 @@ void main() {
         startsWith(r'[ -n "$BASH_VERSION" ] && { export TERM=xterm-256color; '),
       );
       expect(ubuntuPromptLine, contains(r"PS1='\[\e[01;32m\]\u@\h\[\e[00m\]:"));
-      expect(ubuntuPromptLine, contains(r'history -d $((HISTCMD-1))'));
+      expect(ubuntuPromptLine, contains('history -d -1 2>/dev/null'));
+      expect(ubuntuPromptLine.contains('HISTCMD'), isFalse);
       expect(ubuntuPromptLine, endsWith('}; clear'));
       expect(ubuntuPromptLine.contains('\n'), isFalse);
     });
