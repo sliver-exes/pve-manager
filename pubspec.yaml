@@ -45,6 +45,10 @@ dependencies:
   # plus a small bold-as-bright patch.
   xterm:
     path: packages/xterm
+  # Android terminal: Termux's own TerminalView (vendored from Termiux, see
+  # packages/termux_terminal_view/NOTICE).
+  termux_terminal_view:
+    path: packages/termux_terminal_view
   flutter_secure_storage: 10.0.0
   workmanager: ^0.10.10
   flutter_local_notifications: 22.3.3
@@ -69,6 +73,10 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
   generate: true
+
+  # Third-party licence texts shown on the licence page (lib/app/licenses.dart).
+  assets:
+    - assets/licenses/
 
   # Bundled terminal fonts (see assets/fonts/FONTS.md for sources/licences).
   fonts:

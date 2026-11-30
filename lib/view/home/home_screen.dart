@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
@@ -18,20 +19,36 @@ import 'package:pve_manager/view/home/widgets/server_form_dialog.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 
-enum _ServerAction { edit, delete }
-
 const double _settingsSidebarWidth = 400;
 const double _settingsSidebarBreakpoint = 840;
+
+/// Width from which the server list becomes a two-column grid.
+const double serverGridBreakpoint = 840;
+
+/// Settings open as a full-height side pane on wide screens and in landscape.
+bool useSettingsPane(Size size) =>
+    size.width >= _settingsSidebarBreakpoint || size.width > size.height;
+
+/// How long the delete can be undone.
+const Duration serverUndoDuration = Duration(seconds: 6);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.autoRefreshIntervalListenable,
     required this.onAutoRefreshIntervalChanged,
+    this.repository,
+    this.linkInbox,
   });
 
   final ValueListenable<Duration> autoRefreshIntervalListenable;
   final ValueChanged<Duration> onAutoRefreshIntervalChanged;
+
+  /// Replaceable in tests; defaults to the shared repository.
+  final ServerRepository? repository;
+
+  /// Replaceable in tests; defaults to the shared link inbox.
+  final AppLinkInbox? linkInbox;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -39,7 +56,11 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final List<PveServerConfig> _servers = <PveServerConfig>[];
-  final ServerRepository _repository = ServerRepository.instance;
+  late final ServerRepository _repository =
+      widget.repository ?? ServerRepository.instance;
+  late final AppLinkInbox _links = widget.linkInbox ?? AppLinkInbox.instance;
+  // Servers removed from the list whose delete can still be undone.
+  final Set<int> _pendingDeleteIds = <int>{};
   RefreshScheduler? _scheduler;
   bool _isInitializing = true;
   bool _isLoading = false;
@@ -51,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
     _startRefreshTimer();
+    _links.addListener(_onLink);
     _loadServers();
   }
 
@@ -70,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
+    _links.removeListener(_onLink);
     _scheduler?.stop();
     super.dispose();
   }
@@ -93,9 +116,10 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _servers
           ..clear()
-          ..addAll(servers);
+          ..addAll(servers.where((s) => !_pendingDeleteIds.contains(s.id)));
         _isInitializing = false;
       });
+      unawaited(_onLink());
       return true;
     } on Object catch (error) {
       if (!mounted) {
@@ -109,10 +133,36 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _openServerForm({PveServerConfig? server, int? index}) async {
+  /// Handles a shared address or a tapped alert once the list is loaded.
+  Future<void> _onLink() async {
+    if (!mounted || _isInitializing) {
+      return;
+    }
+    final link = _links.take();
+    switch (link) {
+      case null:
+        return;
+      case AddServerLink(:final origin):
+        await _openServerForm(initialOrigin: origin);
+      case OpenNodeLink(:final serverId, :final node):
+        for (final server in _servers) {
+          if (server.id == serverId) {
+            await _connect(server, openNode: node);
+            return;
+          }
+        }
+    }
+  }
+
+  Future<void> _openServerForm({
+    PveServerConfig? server,
+    int? index,
+    String? initialOrigin,
+  }) async {
     final result = await showGlassDialog<PveServerConfig>(
       context: context,
-      builder: (context) => ServerFormDialog(server: server),
+      builder: (context) =>
+          ServerFormDialog(server: server, initialOrigin: initialOrigin),
     );
 
     if (result == null) {
@@ -150,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _showServerActions(int index) async {
     final server = _servers[index];
-    final action = await showGlassSheet<_ServerAction>(
+    final action = await showGlassSheet<ServerCardAction>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -161,7 +211,13 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: const Icon(Icons.edit_rounded),
               title: Text(context.l10n.edit),
               subtitle: Text(server.name),
-              onTap: () => Navigator.of(context).pop(_ServerAction.edit),
+              onTap: () => Navigator.of(context).pop(ServerCardAction.edit),
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy_rounded),
+              title: Text(context.l10n.duplicate),
+              onTap: () =>
+                  Navigator.of(context).pop(ServerCardAction.duplicate),
             ),
             ListTile(
               leading: Icon(
@@ -172,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 context.l10n.delete,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-              onTap: () => Navigator.of(context).pop(_ServerAction.delete),
+              onTap: () => Navigator.of(context).pop(ServerCardAction.delete),
             ),
           ],
         ),
@@ -182,36 +238,111 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted || action == null) {
       return;
     }
+    await _applyServerAction(server, action);
+  }
 
+  Future<void> _applyServerAction(
+    PveServerConfig server,
+    ServerCardAction action,
+  ) async {
+    final index = _servers.indexWhere(
+      (item) =>
+          server.id != null ? item.id == server.id : identical(item, server),
+    );
+    if (index == -1) {
+      return;
+    }
     switch (action) {
-      case _ServerAction.edit:
-        await _openServerForm(server: server, index: index);
-      case _ServerAction.delete:
-        try {
-          final id = server.id;
-          if (id != null) {
-            await _repository.deleteServer(id);
-          }
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _servers.removeAt(index);
-            _error = null;
-          });
-        } on Object catch (error) {
-          if (!mounted) {
-            return;
-          }
-          setState(() {
-            _error = localizedError(context.l10n, error);
-          });
-        }
+      case ServerCardAction.edit:
+        await _openServerForm(server: _servers[index], index: index);
+      case ServerCardAction.duplicate:
+        final copy = PveServerConfig(
+          name: context.l10n.duplicateServerName(server.name),
+          origin: server.origin,
+          username: server.username,
+          password: server.password,
+          realm: server.realm,
+          ignoreCertificateErrors: server.ignoreCertificateErrors,
+          authMode: server.authMode,
+          apiTokenId: server.apiTokenId,
+          apiTokenSecret: server.apiTokenSecret,
+        );
+        await _openServerForm(server: copy);
+      case ServerCardAction.delete:
+        _deleteWithUndo(_servers[index], index);
+    }
+  }
+
+  /// Takes the server off the list at once and offers Undo. The saved
+  /// config and its secret are wiped only after the snack bar closes.
+  void _deleteWithUndo(PveServerConfig server, int index) {
+    final id = server.id;
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _servers.removeAt(index);
+      _error = null;
+      if (id != null) {
+        _pendingDeleteIds.add(id);
+      }
+    });
+    messenger.clearSnackBars();
+    final closed = messenger
+        .showSnackBar(
+          SnackBar(
+            persist: false,
+            duration: serverUndoDuration,
+            content: Text(l10n.serverDeleted(server.name)),
+            action: SnackBarAction(label: l10n.undo, onPressed: () {}),
+          ),
+        )
+        .closed;
+    unawaited(closed.then((reason) => _finishDelete(server, index, reason)));
+  }
+
+  Future<void> _finishDelete(
+    PveServerConfig server,
+    int index,
+    SnackBarClosedReason reason,
+  ) async {
+    final id = server.id;
+    if (reason == SnackBarClosedReason.action) {
+      if (id != null) {
+        _pendingDeleteIds.remove(id);
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _servers.insert(
+          index > _servers.length ? _servers.length : index,
+          server,
+        );
+      });
+      return;
+    }
+    Object? failure;
+    try {
+      if (id != null) {
+        await _repository.deleteServer(id);
+      }
+    } on Object catch (error) {
+      failure = error;
+    }
+    if (id != null) {
+      _pendingDeleteIds.remove(id);
+    }
+    if (failure != null && mounted) {
+      setState(() {
+        _error = localizedError(context.l10n, failure!);
+      });
+      // The server is still saved: bring it back into the list.
+      unawaited(_loadServers());
     }
   }
 
   Future<void> _openSettings() async {
-    if (MediaQuery.sizeOf(context).width >= _settingsSidebarBreakpoint) {
+    if (useSettingsPane(MediaQuery.sizeOf(context))) {
       await showGeneralDialog<void>(
         context: context,
         barrierDismissible: true,
@@ -264,7 +395,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _connect(PveServerConfig server) async {
+  Future<void> _connect(PveServerConfig server, {String? openNode}) async {
     if (_isLoading) {
       return;
     }
@@ -308,6 +439,7 @@ class _HomeScreenState extends State<HomeScreen> {
             client: client,
             serverName: server.name,
             autoRefreshIntervalListenable: widget.autoRefreshIntervalListenable,
+            initialNode: openNode,
           ),
         ),
       );
@@ -366,9 +498,21 @@ class _HomeScreenState extends State<HomeScreen> {
         );
   }
 
+  Widget _buildServerCard(int index) {
+    final server = _servers[index];
+    return ServerCard(
+      server: server,
+      isConnecting: _isLoading && _connectingServerKey == _serverKey(server),
+      onTap: () => _connect(server),
+      onLongPress: () => _showServerActions(index),
+      onAction: (action) => _applyServerAction(server, action),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final wide = MediaQuery.sizeOf(context).width >= serverGridBreakpoint;
 
     return Scaffold(
       appBar: GlassAppBar(
@@ -386,7 +530,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            constraints: BoxConstraints(maxWidth: wide ? 1120 : 560),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -401,23 +545,36 @@ class _HomeScreenState extends State<HomeScreen> {
                     EmptyServers(onAdd: () => _openServerForm())
                   else
                     Flexible(
-                      child: ListView.separated(
-                        padding: const EdgeInsets.only(top: 8),
-                        shrinkWrap: true,
-                        itemCount: _servers.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) {
-                          final server = _servers[index];
-                          return ServerCard(
-                            server: server,
-                            isConnecting:
-                                _isLoading &&
-                                _connectingServerKey == _serverKey(server),
-                            onTap: () => _connect(server),
-                            onLongPress: () => _showServerActions(index),
-                          );
-                        },
-                      ),
+                      child: wide
+                          ? SingleChildScrollView(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final cellWidth =
+                                      (constraints.maxWidth - 12) / 2;
+                                  return Wrap(
+                                    spacing: 12,
+                                    runSpacing: 12,
+                                    children: [
+                                      for (var i = 0; i < _servers.length; i++)
+                                        SizedBox(
+                                          width: cellWidth,
+                                          child: _buildServerCard(i),
+                                        ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.only(top: 8),
+                              shrinkWrap: true,
+                              itemCount: _servers.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, index) =>
+                                  _buildServerCard(index),
+                            ),
                     ),
                   if (_error != null) ...[
                     const SizedBox(height: 16),

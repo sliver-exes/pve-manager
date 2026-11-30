@@ -653,5 +653,123 @@
       }
     }
   },
-  "terminalScrollbackSubtitle": "Lines kept for scrolling back. Less uses less memory. Applies to the next terminal you open."
+  "terminalScrollbackSubtitle": "Lines kept for scrolling back. Less uses less memory. Applies to the next terminal you open.",
+  "backupNow": "Backup now",
+  "backupStorage": "Backup storage",
+  "backupMode": "Mode",
+  "backupModeSnapshot": "Snapshot",
+  "backupModeSuspend": "Suspend",
+  "backupModeStop": "Stop",
+  "backupCompression": "Compression",
+  "backupCompressNone": "None",
+  "backupStart": "Start backup",
+  "backupNoStorage": "No storage on this node accepts backups.",
+  "restoreBackup": "Restore from backup",
+  "restoreSelectBackup": "Backup",
+  "restoreNoBackups": "No backups of this guest on this storage.",
+  "restoreWarning": "Restoring overwrites guest {vmid} with the backup. Current data is lost.",
+  "@restoreWarning": {
+    "placeholders": {
+      "vmid": {}
+    }
+  },
+  "restoreAction": "Restore",
+  "typeVmidToConfirm": "Type {vmid} to confirm",
+  "@typeVmidToConfirm": {
+    "placeholders": {
+      "vmid": {}
+    }
+  },
+  "guestSuspend": "Suspend",
+  "guestResume": "Resume",
+  "guestReset": "Reset",
+  "guestActionConfirmTitle": "{action} {name}?",
+  "@guestActionConfirmTitle": {
+    "placeholders": {
+      "action": {},
+      "name": {}
+    }
+  },
+  "guestActionConfirmBody": "The guest is affected immediately and unsaved data may be lost.",
+  "moreActions": "More actions",
+  "deleteGuest": "Delete guest",
+  "deleteGuestTitle": "Delete {name}?",
+  "@deleteGuestTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "deleteGuestWarning": "The guest and all its disks are removed permanently. This cannot be undone.",
+  "deleteGuestPurge": "Purge from job configurations",
+  "deleteGuestDestroyUnreferenced": "Destroy unreferenced disks owned by guest",
+  "taskLog": "Task log",
+  "taskStop": "Stop task",
+  "taskStopConfirm": "Stop this task?",
+  "taskStopRequested": "Stop requested",
+  "taskLogEmpty": "The log is empty.",
+  "search": "Search",
+  "filterAll": "All",
+  "filterPool": "Pool: {pool}",
+  "@filterPool": {
+    "placeholders": {
+      "pool": {}
+    }
+  },
+  "noMatches": "Nothing matches the filter.",
+  "snapshotEditDescription": "Edit description",
+  "snapshotDescriptionSaved": "Description saved",
+  "diskActions": "Disk actions",
+  "diskResize": "Resize disk",
+  "diskResizeSize": "Size, for example +10G or 32G",
+  "diskResizeInvalid": "Enter a size such as +10G.",
+  "diskMove": "Move disk",
+  "diskMoveTarget": "Target storage",
+  "diskMoveDeleteSource": "Delete the source after moving",
+  "diskMoveNoStorage": "No storage available for this disk.",
+  "isoMount": "Mount ISO",
+  "isoEject": "Eject ISO",
+  "isoSelect": "ISO image",
+  "isoNone": "No ISO images found.",
+  "isoEjectConfirm": "Eject the medium from {slot}?",
+  "@isoEjectConfirm": {
+    "placeholders": {
+      "slot": {}
+    }
+  },
+  "undo": "Undo",
+  "serverDeleted": "Deleted {name}",
+  "@serverDeleted": {"placeholders": {"name": {}}},
+  "duplicate": "Duplicate",
+  "duplicateServerName": "{name} (copy)",
+  "@duplicateServerName": {"placeholders": {"name": {}}},
+  "guestStarting": "Starting...",
+  "guestShuttingDown": "Shutting down...",
+  "guestRebooting": "Rebooting...",
+  "guestStopping": "Stopping...",
+  "guestSuspending": "Suspending...",
+  "guestResuming": "Resuming...",
+  "guestResetting": "Resetting...",
+  "guestStatusSettled": "{name} is now {status}",
+  "@guestStatusSettled": {"placeholders": {"name": {}, "status": {}}},
+  "guestActionTimedOut": "{name} is taking longer than expected. Pull to refresh later.",
+  "@guestActionTimedOut": {"placeholders": {"name": {}}},
+  "staleDataBanner": "Last updated {ago} - offline. Tap to retry.",
+  "@staleDataBanner": {"placeholders": {"ago": {}}},
+  "staleDataBannerUnknown": "Offline - showing saved data. Tap to retry.",
+  "agoJustNow": "just now",
+  "agoMinutes": "{count} min ago",
+  "@agoMinutes": {"placeholders": {"count": {}}},
+  "agoHours": "{count} h ago",
+  "@agoHours": {"placeholders": {"count": {}}},
+  "agoDays": "{count} d ago",
+  "@agoDays": {"placeholders": {"count": {}}},
+  "alertActionOpen": "Open",
+  "alertActionMute": "Mute 1 h",
+  "holdToConfirm": "Hold to {action}",
+  "@holdToConfirm": {"placeholders": {"action": {}}},
+  "holdToConfirmHint": "Press and hold the button to confirm.",
+  "taskFollow": "Follow",
+  "taskCopyLog": "Copy log",
+  "taskShareLog": "Share log",
+  "taskLogCopied": "Log copied"
 }

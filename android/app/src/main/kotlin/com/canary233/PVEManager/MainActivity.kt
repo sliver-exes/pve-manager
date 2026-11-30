@@ -11,9 +11,49 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var activeToast: Toast? = null
     private var consoleResult: MethodChannel.Result? = null
+    private var linksChannel: MethodChannel? = null
+    private var initialLink: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        // Shared text and https://host:8006 links add a server; also shares
+        // text out (task logs).
+        initialLink = linkFrom(intent)
+        linksChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "pve_manager/links"
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "initial" -> {
+                        result.success(initialLink)
+                        initialLink = null
+                    }
+                    "share" -> {
+                        val text = call.argument<String>("text")
+                        if (text.isNullOrEmpty()) {
+                            result.error("INVALID_ARGUMENT", "Text is required.", null)
+                        } else {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, text)
+                                call.argument<String>("subject")?.let {
+                                    putExtra(Intent.EXTRA_SUBJECT, it)
+                                }
+                            }
+                            try {
+                                startActivity(Intent.createChooser(send, null))
+                                result.success(null)
+                            } catch (error: Exception) {
+                                result.error("SHARE_FAILED", error.message, null)
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
 
         // "Hide content in recent apps": toggles FLAG_SECURE on this window.
         MethodChannel(
@@ -137,6 +177,20 @@ class MainActivity : FlutterFragmentActivity() {
             }
             result.success(readSystemCorePalette())
         }
+    }
+
+    private fun linkFrom(intent: Intent?): String? {
+        return when (intent?.action) {
+            Intent.ACTION_VIEW -> intent?.dataString
+            Intent.ACTION_SEND -> intent?.getStringExtra(Intent.EXTRA_TEXT)
+            else -> null
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        linkFrom(intent)?.let { linksChannel?.invokeMethod("link", it) }
     }
 
     private fun readSystemCorePalette(): IntArray? {

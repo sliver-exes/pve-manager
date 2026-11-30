@@ -131,6 +131,8 @@ jobs:
           INCLUDE_ARMV7: ${{ inputs.include_armv7 }}
         run: |
           mkdir -p release-assets
+          # A dry run on a branch has a ref like release/r12; keep it a file name.
+          RELEASE_TAG="${RELEASE_TAG//\//-}"
           out=build/app/outputs/flutter-apk
           cp "$out/app-arm64-v8a-release.apk" "release-assets/pve-manager-${RELEASE_TAG}-android-armv8.apk"
           if [ "$INCLUDE_ARMV7" = "true" ]; then
@@ -140,6 +142,14 @@ jobs:
           sha256sum -- *.apk | sort -k2 > SHA256SUMS.txt
           ls -l --block-size=K -- *.apk
           cat SHA256SUMS.txt
+
+      - name: Keep the dry-run APK as a build artifact
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: pve-manager-dry-run-apk
+          path: release-assets/*.apk
+          retention-days: 3
 
       - name: Create or update GitHub Release
         if: ${{ !inputs.dry_run }}

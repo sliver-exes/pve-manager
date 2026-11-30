@@ -68,6 +68,7 @@ class AppSettingsRepository {
   static const _bgEnabledKey = 'alert_background_enabled';
   static const _bgIntervalKey = 'alert_background_minutes';
   static const _lastNotifiedKey = 'alert_last_notified';
+  static const _mutedUntilKey = 'alert_muted_until';
 
   Future<AlertThresholds> getAlertThresholds() async {
     final p = await SharedPreferences.getInstance();
@@ -112,6 +113,20 @@ class AppSettingsRepository {
   Future<void> setLastNotified(Map<String, int> value) async =>
       (await SharedPreferences.getInstance()).setString(
         _lastNotifiedKey,
+        encodeDedupeMap(value),
+      );
+
+  /// Alert keys (server|node) that are muted, with the time (ms since epoch)
+  /// the mute ends.
+  Future<Map<String, int>> getAlertMutedUntil() async {
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    return decodeDedupeMap(p.getString(_mutedUntilKey));
+  }
+
+  Future<void> setAlertMutedUntil(Map<String, int> value) async =>
+      (await SharedPreferences.getInstance()).setString(
+        _mutedUntilKey,
         encodeDedupeMap(value),
       );
 

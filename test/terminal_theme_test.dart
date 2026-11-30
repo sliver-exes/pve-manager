@@ -206,6 +206,14 @@ void promptSuppressorTests() {
       expect(s.feed('setup text\r\n$green'), green);
     });
 
+    test('a redraw of the old prompt before the echo does not end it', () {
+      final s = PromptSetupSuppressor()..begin();
+      expect(s.feed('\r\x1b[Kroot@pve:~# '), isNull);
+      expect(s.active, isTrue);
+      expect(s.feed('setup text\r\n'), isNull);
+      expect(s.feed(green), green);
+    });
+
     test('timeout flush returns everything unchanged', () {
       final s = PromptSetupSuppressor()..begin();
       expect(s.feed('some output\r\nno prompt yet'), isNull);

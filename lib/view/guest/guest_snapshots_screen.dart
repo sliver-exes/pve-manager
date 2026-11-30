@@ -139,6 +139,37 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
     );
   }
 
+  Future<void> _editDescription(GuestSnapshotEntry entry) async {
+    final l10n = context.l10n;
+    final result = await showGlassDialog<String>(
+      context: context,
+      builder: (_) => _DescriptionDialog(initial: entry.description),
+    );
+    if (result == null || result == entry.description || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.client.updateSnapshotDescription(
+        widget.guest,
+        entry.name,
+        result,
+      );
+      if (!mounted) return;
+      setState(() {
+        _taskFailed = false;
+        _taskMessage = l10n.snapshotDescriptionSaved;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _taskFailed = true;
+        _taskMessage = _errorText(error);
+      });
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await _load();
+  }
+
   Future<void> _delete(GuestSnapshotEntry entry) async {
     final l10n = context.l10n;
     final ok = await showGlassDialog<bool>(
@@ -250,6 +281,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
                 entry: entry,
                 busy: _busy,
                 onRollback: () => _rollback(entry),
+                onEdit: () => _editDescription(entry),
                 onDelete: () => _delete(entry),
               ),
             ),
@@ -264,12 +296,14 @@ class _SnapshotTile extends StatelessWidget {
     required this.entry,
     required this.busy,
     required this.onRollback,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final GuestSnapshotEntry entry;
   final bool busy;
   final VoidCallback onRollback;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
@@ -302,12 +336,19 @@ class _SnapshotTile extends StatelessWidget {
         isThreeLine: lines.length > 1,
         trailing: PopupMenuButton<String>(
           enabled: !busy,
-          onSelected: (value) =>
-              value == 'rollback' ? onRollback() : onDelete(),
+          onSelected: (value) => switch (value) {
+            'rollback' => onRollback(),
+            'edit' => onEdit(),
+            _ => onDelete(),
+          },
           itemBuilder: (_) => [
             PopupMenuItem(
               value: 'rollback',
               child: Text(l10n.snapshotRollback),
+            ),
+            PopupMenuItem(
+              value: 'edit',
+              child: Text(l10n.snapshotEditDescription),
             ),
             PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
           ],
@@ -459,6 +500,51 @@ class _RollbackDialogState extends State<_RollbackDialog> {
               ? () => Navigator.of(context).pop(true)
               : null,
           child: Text(l10n.snapshotRollback),
+        ),
+      ],
+    );
+  }
+}
+
+class _DescriptionDialog extends StatefulWidget {
+  const _DescriptionDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_DescriptionDialog> createState() => _DescriptionDialogState();
+}
+
+class _DescriptionDialogState extends State<_DescriptionDialog> {
+  late final _text = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.snapshotEditDescription),
+      content: TextField(
+        key: const Key('snapshotEditDescriptionField'),
+        controller: _text,
+        autofocus: true,
+        maxLines: 3,
+        decoration: InputDecoration(labelText: l10n.snapshotDescription),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const Key('snapshotEditDescriptionSave'),
+          onPressed: () => Navigator.of(context).pop(_text.text.trim()),
+          child: Text(l10n.confirm),
         ),
       ],
     );
