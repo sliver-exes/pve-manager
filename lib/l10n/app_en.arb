@@ -282,6 +282,8 @@
   "openTerminal": "Terminal",
   "openRemoteVnc": "Open remote VNC",
   "openRemoteTerminal": "Open remote terminal",
+  "consoleTextSerial": "Text console (serial)",
+  "consoleScreenVnc": "Screen (display/VNC)",
   "vncTitle": "{name} VNC",
   "@vncTitle": {
     "placeholders": {

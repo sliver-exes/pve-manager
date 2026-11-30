@@ -287,6 +287,46 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     );
   }
 
+  /// VMs: pick the serial text console or the display (the old console card).
+  Future<void> _showVmConsoleSheet() async {
+    final guest = widget.guest;
+    await showGlassSheet<void>(
+      context: context,
+      useRootNavigator: widget.embedded,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Material(
+          type: MaterialType.transparency,
+          child: SingleChildScrollView(
+          child: StatefulBuilder(
+            builder: (context, setSheet) => GuestConsoleCard(
+              key: const Key('guestConsoleSheet'),
+              inSheet: true,
+              vmid: guest.vmid!,
+              info: _terminalInfo,
+              isLoading: _isTerminalInfoLoading,
+              preferDisplay: _preferDisplay,
+              onPreferDisplayChanged: (v) {
+                unawaited(_setPreferDisplay(v));
+                setSheet(() {});
+              },
+              onOpenTerminal: () {
+                Navigator.of(sheetContext).pop();
+                unawaited(_openSerialTerminal());
+              },
+              onOpenDisplay: () {
+                Navigator.of(sheetContext).pop();
+                unawaited(_openDisplay());
+              },
+            ),
+          ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openDisplay() => _openConsole(forceDisplay: true);
 
   Future<void> _openConsole({bool forceDisplay = false}) async {
@@ -550,10 +590,8 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       isGuestStatusRefreshing: _isGuestStatusRefreshing,
     );
     final powerControl = _buildPrimaryPowerControl(l10n);
-    final hasConsoleCard = guest.type == 'qemu' && guest.vmid != null;
-    // Containers: the terminal button sits under the power button, only
-    // while the guest runs. VMs keep their console card.
-    final showConsoleButton = !hasConsoleCard && guest.status == 'running';
+    // The console button sits under the power button, only while running.
+    final showConsoleButton = guest.status == 'running';
 
     final scaffold = Scaffold(
       appBar: GlassAppBar(
@@ -691,7 +729,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                       width: double.infinity,
                       child: FilledButton.tonalIcon(
                         key: const Key('guestConsoleButton'),
-                        onPressed: _openConsole,
+                        onPressed: guest.type == 'qemu' && guest.vmid != null
+                            ? _showVmConsoleSheet
+                            : _openConsole,
                         icon: const Icon(Icons.terminal_rounded),
                         label: Text(l10n.openRemoteTerminal),
                       ),
@@ -731,18 +771,6 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                   ),
             ),
           ),
-          if (hasConsoleCard) ...[
-            const SizedBox(height: 16),
-            GuestConsoleCard(
-              vmid: guest.vmid!,
-              info: _terminalInfo,
-              isLoading: _isTerminalInfoLoading,
-              preferDisplay: _preferDisplay,
-              onPreferDisplayChanged: _setPreferDisplay,
-              onOpenTerminal: _openSerialTerminal,
-              onOpenDisplay: _openDisplay,
-            ),
-          ],
           const SizedBox(height: 16),
           _GuestTimeframeSelector(
             values: _timeframes,

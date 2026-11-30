@@ -608,6 +608,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openRemoteTerminal => 'Open remote terminal';
 
   @override
+  String get consoleTextSerial => 'Text console (serial)';
+
+  @override
+  String get consoleScreenVnc => 'Screen (display/VNC)';
+
+  @override
   String vncTitle(Object name) {
     return '$name VNC';
   }

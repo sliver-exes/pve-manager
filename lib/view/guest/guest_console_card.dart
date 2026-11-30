@@ -15,6 +15,7 @@ class GuestConsoleCard extends StatelessWidget {
     required this.onPreferDisplayChanged,
     required this.onOpenTerminal,
     required this.onOpenDisplay,
+    this.inSheet = false,
     super.key,
   });
 
@@ -27,6 +28,9 @@ class GuestConsoleCard extends StatelessWidget {
   final ValueChanged<bool> onPreferDisplayChanged;
   final VoidCallback onOpenTerminal;
   final VoidCallback onOpenDisplay;
+
+  /// Shown inside the console sheet: no card frame, sheet-style labels.
+  final bool inSheet;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +72,9 @@ class GuestConsoleCard extends StatelessWidget {
               icon: order[i]
                   ? Icons.terminal_rounded
                   : Icons.desktop_windows_rounded,
-              label: order[i] ? l10n.openTerminal : l10n.openDisplayVnc,
+              label: order[i]
+                  ? (inSheet ? l10n.consoleTextSerial : l10n.openTerminal)
+                  : (inSheet ? l10n.consoleScreenVnc : l10n.openDisplayVnc),
               onPressed: order[i] ? onOpenTerminal : onOpenDisplay,
             ),
           ],
@@ -91,6 +97,12 @@ class GuestConsoleCard extends StatelessWidget {
       );
     }
 
+    if (inSheet) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: content,
+      );
+    }
     return AppSection(
       child: Padding(padding: const EdgeInsets.all(12), child: content),
     );

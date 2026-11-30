@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/data/models/guest_action.dart';
+import 'package:pve_manager/data/models/guest_terminal_info.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
@@ -44,6 +45,10 @@ class _GuestClient extends ProxmoxClient {
   }) async => const [];
 
   @override
+  Future<GuestTerminalInfo> getGuestTerminalInfo(PveResource guest) async =>
+      const GuestTerminalInfo(serialPort: 'serial0');
+
+  @override
   Future<PveResource> getGuestCurrentStatus(PveResource guest) async =>
       guest.copyWith(status: status);
 
@@ -75,13 +80,17 @@ const _ct = PveResource(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<_GuestClient> pump(WidgetTester tester, String status) async {
+  Future<_GuestClient> pump(
+    WidgetTester tester,
+    String status, {
+    PveResource base = _ct,
+  }) async {
     final client = _GuestClient()..status = status;
     await tester.pumpWidget(
       _host(
         GuestDetailScreen(
           client: client,
-          guest: _ct.copyWith(status: status),
+          guest: base.copyWith(status: status),
           autoRefreshIntervalListenable: ValueNotifier(
             const Duration(hours: 1),
           ),
@@ -124,6 +133,41 @@ void main() {
 
   testWidgets('paused: no console button', (tester) async {
     await pump(tester, 'paused');
+    expect(find.byKey(console), findsNothing);
+  });
+
+  const vm = PveResource(
+    id: 'qemu/101',
+    type: 'qemu',
+    name: 'vm',
+    node: 'pve1',
+    status: 'stopped',
+    cpu: 0,
+    memoryUsed: 0,
+    memoryTotal: 0,
+    diskUsed: 0,
+    diskTotal: 0,
+    vmid: 101,
+  );
+
+  testWidgets('VM running: console button opens a sheet with both options', (
+    tester,
+  ) async {
+    await pump(tester, 'running', base: vm);
+    expect(find.byKey(const Key('console-terminal')), findsNothing);
+    final p = tester.getRect(find.byKey(power));
+    final c = tester.getRect(find.byKey(console));
+    expect(c.top, greaterThan(p.bottom));
+    expect(c.width, p.width);
+    await tester.ensureVisible(find.byKey(console));
+    await tester.tap(find.byKey(console));
+    await tester.pumpAndSettle();
+    expect(find.text('Text console (serial)'), findsOneWidget);
+    expect(find.text('Screen (display/VNC)'), findsOneWidget);
+  });
+
+  testWidgets('VM stopped: no console button', (tester) async {
+    await pump(tester, 'stopped', base: vm);
     expect(find.byKey(console), findsNothing);
   });
 }

@@ -1228,6 +1228,18 @@ abstract class AppLocalizations {
   /// **'Open remote terminal'**
   String get openRemoteTerminal;
 
+  /// No description provided for @consoleTextSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Text console (serial)'**
+  String get consoleTextSerial;
+
+  /// No description provided for @consoleScreenVnc.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen (display/VNC)'**
+  String get consoleScreenVnc;
+
   /// No description provided for @vncTitle.
   ///
   /// In en, this message translates to:
