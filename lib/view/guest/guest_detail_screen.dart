@@ -845,8 +845,8 @@ class _GuestTimeframeSelector extends StatelessWidget {
           children: values.map((value) {
             final active = value == selected;
             final label = _timeframeLabel(context, value);
-            return SizedBox(
-              width: 92,
+            return ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 92),
               child: active
                   ? FilledButton.tonal(
                       onPressed: () => onSelected(value),
