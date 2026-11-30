@@ -176,6 +176,24 @@ void main() {
       expect(drawn.endsWith('root@pve\x1b[00m:~# '), isTrue);
     });
 
+    test('old-prompt redraw, echo, new prompt: only the new prompt shows', () async {
+      io.startPromptWatch(enabled: true);
+      io.writeOutput('root@pve:~# ');
+      await settle();
+      surface.written.clear();
+      // The shell repaints the old prompt (resize), then echoes the setup
+      // line, then prints the new prompt.
+      io.writeOutput('\r\x1b[Kroot@pve:~# ');
+      await settle();
+      io.writeOutput('SETUP-LINE-ECHO \r');
+      await settle();
+      io.writeOutput('\r\n');
+      await settle();
+      io.writeOutput('\x1b[01;32mroot@pve\x1b[00m:~# ');
+      await settle();
+      expect(surface.written, ['\x1b[01;32mroot@pve\x1b[00m:~# ']);
+    });
+
     test('suppressed output is released unchanged on timeout', () async {
       io.startPromptWatch(enabled: true);
       io.writeOutput('root@pve:~# ');

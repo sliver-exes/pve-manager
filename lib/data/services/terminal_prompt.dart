@@ -138,7 +138,13 @@ class PromptSetupSuppressor {
       return null;
     }
     final line = raw.substring(lastBreak + 1);
-    if (line.isNotEmpty && endsWithShellPrompt(line)) {
+    // The new prompt only counts after the echo's line feed. A redraw of the
+    // OLD prompt (the shell repaints it on a resize, e.g. when the soft
+    // keyboard opens) is also prompt-shaped and has no line feed before it;
+    // taking it for the new prompt ended the suppression too early and the
+    // echo that followed was drawn in full.
+    final sawEchoEnd = raw.substring(0, lastBreak + 1).contains('\n');
+    if (sawEchoEnd && line.isNotEmpty && endsWithShellPrompt(line)) {
       _active = false;
       _buffer.clear();
       return line;
