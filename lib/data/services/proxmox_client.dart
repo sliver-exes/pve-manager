@@ -761,10 +761,15 @@ class ProxmoxClient {
     String node, {
     int start = 0,
     int limit = 20,
+    int? vmid,
   }) async {
     final response = await _getWithParameterFallback(
       '/nodes/$node/tasks',
-      queryParameters: {'start': '$start', 'limit': '$limit'},
+      queryParameters: {
+        'start': '$start',
+        'limit': '$limit',
+        if (vmid != null) 'vmid': '$vmid',
+      },
     );
     final data = response.body['data'];
 

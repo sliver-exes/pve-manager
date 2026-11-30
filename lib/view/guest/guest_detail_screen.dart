@@ -27,6 +27,7 @@ import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
+import 'package:pve_manager/view/guest/guest_tasks_screen.dart';
 
 class GuestDetailScreen extends StatefulWidget {
   const GuestDetailScreen({
@@ -694,6 +695,24 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               ),
             ),
           ],
+          const SizedBox(height: 16),
+          GlassCard(
+            child: ListTile(
+              key: const Key('guestTasksRow'),
+              leading: const Icon(Icons.history_rounded),
+              title: Text(l10n.tasks),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context, rootNavigator: widget.embedded)
+                  .push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => GuestTasksScreen(
+                        client: widget.client,
+                        guest: widget.guest,
+                      ),
+                    ),
+                  ),
+            ),
+          ),
           const SizedBox(height: 16),
           if (guest.type == 'qemu' && guest.vmid != null)
             GuestConsoleCard(
