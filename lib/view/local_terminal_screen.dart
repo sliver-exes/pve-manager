@@ -17,6 +17,16 @@ import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface_factory.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/widgets/menu_row.dart';
+
+/// Read-only starter commands for the terminal menu. Inserted without Enter.
+const List<String> kTerminalQuickCommands = [
+  'pveversion',
+  'qm list',
+  'pct list',
+  'df -h',
+  'journalctl -u pveproxy -n 50',
+];
 
 class LocalTerminalScreen extends StatefulWidget {
   const LocalTerminalScreen.node({
@@ -410,6 +420,16 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     });
   }
 
+  /// Types a starter command without Enter, so the user can read or edit it.
+  void _insertQuickCommand(String command) {
+    if (!_isInputEnabled) {
+      return;
+    }
+    _surface.paste(command);
+    _surface.clearSelection();
+    _focusKeyboard(clearSelection: false);
+  }
+
   Future<void> _pasteClipboard() async {
     if (!_isInputEnabled) {
       return;
@@ -589,6 +609,23 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
         backgroundColor: backgroundColor,
         title: Text(widget.title),
         actions: [
+          PopupMenuButton<String>(
+            key: const Key('terminalQuickCommands'),
+            tooltip: context.l10n.quickCommands,
+            enabled: _isInputEnabled,
+            icon: const Icon(Icons.bolt_rounded),
+            onSelected: _insertQuickCommand,
+            itemBuilder: (_) => [
+              for (final command in kTerminalQuickCommands)
+                PopupMenuItem<String>(
+                  value: command,
+                  child: MenuRow(
+                    icon: Icons.chevron_right_rounded,
+                    label: command,
+                  ),
+                ),
+            ],
+          ),
           AnimatedBuilder(
             animation: _surface.selectionChanges,
             builder: (context, _) {

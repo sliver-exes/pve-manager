@@ -1558,4 +1558,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get copyDiagnosticsHint =>
       'App and PVE version, OS and last error. No passwords or tokens.';
+
+  @override
+  String get quickCommands => 'Quick commands';
 }

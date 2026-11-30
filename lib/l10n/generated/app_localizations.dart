@@ -2841,6 +2841,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'App and PVE version, OS and last error. No passwords or tokens.'**
   String get copyDiagnosticsHint;
+
+  /// No description provided for @quickCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick commands'**
+  String get quickCommands;
 }
 
 class _AppLocalizationsDelegate

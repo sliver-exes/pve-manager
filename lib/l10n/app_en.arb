@@ -806,5 +806,6 @@
   "clearCache": "Clear",
   "cacheCleared": "Offline cache cleared",
   "copyDiagnostics": "Copy diagnostics",
-  "copyDiagnosticsHint": "App and PVE version, OS and last error. No passwords or tokens."
+  "copyDiagnosticsHint": "App and PVE version, OS and last error. No passwords or tokens.",
+  "quickCommands": "Quick commands"
 }
