@@ -2769,6 +2769,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use authenticator code'**
   String get useAuthenticatorCode;
+
+  /// No description provided for @duplicateServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server already added'**
+  String get duplicateServerTitle;
+
+  /// No description provided for @duplicateServerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" uses the same address and user. Edit it instead?'**
+  String duplicateServerBody(String name);
+
+  /// No description provided for @addAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Add anyway'**
+  String get addAnyway;
+
+  /// No description provided for @editExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit existing'**
+  String get editExisting;
 }
 
 class _AppLocalizationsDelegate

@@ -1512,4 +1512,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get useAuthenticatorCode => 'Use authenticator code';
+
+  @override
+  String get duplicateServerTitle => 'Server already added';
+
+  @override
+  String duplicateServerBody(String name) {
+    return '\"$name\" uses the same address and user. Edit it instead?';
+  }
+
+  @override
+  String get addAnyway => 'Add anyway';
+
+  @override
+  String get editExisting => 'Edit existing';
 }

@@ -781,5 +781,14 @@
   "notes": "Notes",
   "recoveryCode": "Recovery code",
   "useRecoveryCode": "Use recovery code",
-  "useAuthenticatorCode": "Use authenticator code"
+  "useAuthenticatorCode": "Use authenticator code",
+  "duplicateServerTitle": "Server already added",
+  "duplicateServerBody": "\"{name}\" uses the same address and user. Edit it instead?",
+  "@duplicateServerBody": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "addAnyway": "Add anyway",
+  "editExisting": "Edit existing"
 }

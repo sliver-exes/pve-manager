@@ -133,3 +133,24 @@ class PveServerConfig {
     );
   }
 }
+
+/// The saved server that [candidate] duplicates (same origin, user and realm,
+/// compared case-insensitively), or null. [candidate]'s own id is skipped.
+PveServerConfig? findDuplicateServer(
+  Iterable<PveServerConfig> servers,
+  PveServerConfig candidate,
+) {
+  String key(PveServerConfig s) =>
+      '${s.origin.toLowerCase().replaceAll(RegExp(r'/+$'), '')}|'
+      '${s.username.toLowerCase()}|${s.realm.toLowerCase()}';
+  final wanted = key(candidate);
+  for (final s in servers) {
+    if (s.id != null && s.id == candidate.id) {
+      continue;
+    }
+    if (key(s) == wanted) {
+      return s;
+    }
+  }
+  return null;
+}

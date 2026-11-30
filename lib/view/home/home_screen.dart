@@ -170,6 +170,46 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
+    final candidate = index == null ? result : result.copyWith(id: server?.id);
+    final duplicate = findDuplicateServer(_servers, candidate);
+    if (duplicate != null && mounted) {
+      final choice = await showGlassDialog<_DuplicateChoice>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(context.l10n.duplicateServerTitle),
+          content: Text(context.l10n.duplicateServerBody(duplicate.name)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(context.l10n.cancel),
+            ),
+            TextButton(
+              key: const Key('duplicateAddAnyway'),
+              onPressed: () =>
+                  Navigator.of(context).pop(_DuplicateChoice.addAnyway),
+              child: Text(context.l10n.addAnyway),
+            ),
+            FilledButton(
+              key: const Key('duplicateEditExisting'),
+              onPressed: () =>
+                  Navigator.of(context).pop(_DuplicateChoice.editExisting),
+              child: Text(context.l10n.editExisting),
+            ),
+          ],
+        ),
+      );
+      if (choice == _DuplicateChoice.editExisting && mounted) {
+        await _openServerForm(
+          server: duplicate,
+          index: _servers.indexWhere((s) => s.id == duplicate.id),
+        );
+        return;
+      }
+      if (choice != _DuplicateChoice.addAnyway) {
+        return;
+      }
+    }
+
     try {
       final serverToSave = index == null
           ? result
@@ -609,6 +649,8 @@ class _TwoFactorDialog extends StatefulWidget {
   @override
   State<_TwoFactorDialog> createState() => _TwoFactorDialogState();
 }
+
+enum _DuplicateChoice { addAnyway, editExisting }
 
 /// The response PVE expects: TOTP codes as typed, recovery codes with the
 /// `recovery:` prefix (added here when the user chose "recovery code").
