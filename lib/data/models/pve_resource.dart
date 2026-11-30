@@ -14,6 +14,8 @@ class PveResource {
     required this.diskTotal,
     this.vmid,
     this.pool,
+    this.tags = const [],
+    this.uptime = 0,
   });
 
   factory PveResource.fromJson(Map<String, dynamic> json) {
@@ -44,6 +46,8 @@ class PveResource {
       diskTotal: asInt(json['maxdisk']),
       vmid: vmid,
       pool: _nullableText(json['pool']),
+      tags: _parseTags(json['tags']),
+      uptime: asInt(json['uptime']),
     );
   }
 
@@ -61,6 +65,8 @@ class PveResource {
     diskTotal: asInt(json['diskTotal']),
     vmid: asNullableInt(json['vmid']),
     pool: _nullableText(json['pool']),
+    tags: _parseTags(json['tags']),
+    uptime: asInt(json['uptime']),
   );
 
   Map<String, dynamic> toCacheJson() => {
@@ -76,6 +82,8 @@ class PveResource {
     'diskTotal': diskTotal,
     'vmid': vmid,
     'pool': pool,
+    'tags': tags.join(';'),
+    'uptime': uptime,
   };
 
   final String id;
@@ -92,6 +100,12 @@ class PveResource {
 
   /// Resource pool the guest belongs to, if any.
   final String? pool;
+
+  /// Guest tags (PVE sends them as one `a;b` string).
+  final List<String> tags;
+
+  /// Seconds since start; 0 when stopped.
+  final int uptime;
 
   bool get isGuest => (type == 'qemu' || type == 'lxc') && vmid != null;
 
@@ -122,6 +136,8 @@ class PveResource {
       diskTotal: diskTotal ?? this.diskTotal,
       vmid: vmid,
       pool: pool,
+      tags: tags,
+      uptime: uptime,
     );
   }
 
@@ -137,6 +153,19 @@ class PveResource {
       diskTotal: json.containsKey('maxdisk') ? asInt(json['maxdisk']) : null,
     );
   }
+}
+
+List<String> _parseTags(Object? value) {
+  final text = value?.toString().trim() ?? '';
+  if (text.isEmpty) {
+    return const [];
+  }
+  return text
+      .split(RegExp('[;, ]+'))
+      .where((t) => t.isNotEmpty)
+      .toSet()
+      .toList()
+    ..sort();
 }
 
 String? _nullableText(Object? value) {

@@ -1485,4 +1485,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get valueCopied => 'Copied';
+
+  @override
+  String get sortBy => 'Sort by';
+
+  @override
+  String get sortName => 'Name';
+
+  @override
+  String get sortCpu => 'CPU';
+
+  @override
+  String get sortMemory => 'Memory';
+
+  @override
+  String get sortUptime => 'Uptime';
 }

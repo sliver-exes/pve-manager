@@ -772,5 +772,10 @@
   "taskCopyLog": "Copy log",
   "taskShareLog": "Share log",
   "taskLogCopied": "Log copied",
-  "valueCopied": "Copied"
+  "valueCopied": "Copied",
+  "sortBy": "Sort by",
+  "sortName": "Name",
+  "sortCpu": "CPU",
+  "sortMemory": "Memory",
+  "sortUptime": "Uptime"
 }

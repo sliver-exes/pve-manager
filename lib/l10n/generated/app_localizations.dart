@@ -2715,6 +2715,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copied'**
   String get valueCopied;
+
+  /// No description provided for @sortBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get sortBy;
+
+  /// No description provided for @sortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get sortName;
+
+  /// No description provided for @sortCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU'**
+  String get sortCpu;
+
+  /// No description provided for @sortMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get sortMemory;
+
+  /// No description provided for @sortUptime.
+  ///
+  /// In en, this message translates to:
+  /// **'Uptime'**
+  String get sortUptime;
 }
 
 class _AppLocalizationsDelegate

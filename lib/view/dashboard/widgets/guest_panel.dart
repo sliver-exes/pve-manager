@@ -6,16 +6,41 @@ import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/widgets/menu_row.dart';
 
 /// Status filter of the guest list.
 enum GuestStatusFilter { all, running, stopped }
 
-/// Guests matching [query] (name, VMID or node), [status] and [pool].
+/// Sort order of the guest list.
+enum GuestSort { name, cpu, memory, uptime }
+
+/// Guests ordered by [sort]; name is ascending, the rest busiest first.
+List<PveResource> sortGuests(List<PveResource> guests, GuestSort sort) {
+  final out = [...guests];
+  int byName(PveResource a, PveResource b) =>
+      a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  out.sort(switch (sort) {
+    GuestSort.name => byName,
+    GuestSort.cpu => (a, b) => b.cpu.compareTo(a.cpu) != 0
+        ? b.cpu.compareTo(a.cpu)
+        : byName(a, b),
+    GuestSort.memory => (a, b) => b.memoryUsed.compareTo(a.memoryUsed) != 0
+        ? b.memoryUsed.compareTo(a.memoryUsed)
+        : byName(a, b),
+    GuestSort.uptime => (a, b) => b.uptime.compareTo(a.uptime) != 0
+        ? b.uptime.compareTo(a.uptime)
+        : byName(a, b),
+  });
+  return out;
+}
+
+/// Guests matching [query] (name, VMID or node), [status], [pool] and [tag].
 List<PveResource> filterGuests(
   List<PveResource> guests, {
   String query = '',
   GuestStatusFilter status = GuestStatusFilter.all,
   String? pool,
+  String? tag,
 }) {
   final needle = query.trim().toLowerCase();
   return guests.where((g) {
@@ -26,6 +51,9 @@ List<PveResource> filterGuests(
       return false;
     }
     if (pool != null && g.pool != pool) {
+      return false;
+    }
+    if (tag != null && !g.tags.contains(tag)) {
       return false;
     }
     if (needle.isEmpty) {
@@ -57,6 +85,8 @@ class _GuestPanelState extends State<GuestPanel> {
   var _query = '';
   var _status = GuestStatusFilter.all;
   String? _pool;
+  String? _tag;
+  var _sort = GuestSort.name;
 
   @override
   Widget build(BuildContext context) {
@@ -71,12 +101,25 @@ class _GuestPanelState extends State<GuestPanel> {
         if (g.pool != null) g.pool!,
     }.toList()..sort();
     final activePool = pools.contains(_pool) ? _pool : null;
-    final guests = filterGuests(
-      allGuests,
-      query: _query,
-      status: _status,
-      pool: activePool,
+    final tags = <String>{for (final g in allGuests) ...g.tags}.toList()
+      ..sort();
+    final activeTag = tags.contains(_tag) ? _tag : null;
+    final guests = sortGuests(
+      filterGuests(
+        allGuests,
+        query: _query,
+        status: _status,
+        pool: activePool,
+        tag: activeTag,
+      ),
+      _sort,
     );
+    String sortLabel(GuestSort s) => switch (s) {
+      GuestSort.name => l10n.sortName,
+      GuestSort.cpu => l10n.sortCpu,
+      GuestSort.memory => l10n.sortMemory,
+      GuestSort.uptime => l10n.sortUptime,
+    };
 
     String statusLabel(GuestStatusFilter f) => switch (f) {
       GuestStatusFilter.all => l10n.filterAll,
@@ -93,6 +136,25 @@ class _GuestPanelState extends State<GuestPanel> {
             prefixIcon: const Icon(Icons.search_rounded),
             hintText: l10n.search,
             isDense: true,
+            suffixIcon: PopupMenuButton<GuestSort>(
+              key: const Key('guestSortMenu'),
+              tooltip: l10n.sortBy,
+              icon: const Icon(Icons.sort_rounded),
+              initialValue: _sort,
+              onSelected: (s) => setState(() => _sort = s),
+              itemBuilder: (_) => [
+                for (final s in GuestSort.values)
+                  PopupMenuItem(
+                    value: s,
+                    child: MenuRow(
+                      icon: s == _sort
+                          ? Icons.check_rounded
+                          : Icons.circle_outlined,
+                      label: sortLabel(s),
+                    ),
+                  ),
+              ],
+            ),
           ),
           onChanged: (value) => setState(() => _query = value),
         ),
@@ -126,6 +188,17 @@ class _GuestPanelState extends State<GuestPanel> {
                 label: Text(l10n.filterPool(pool)),
                 selected: activePool == pool,
                 onSelected: (on) => setState(() => _pool = on ? pool : null),
+              ),
+            for (final t in tags)
+              FilterChip(
+                key: Key('guestTagChip-$t'),
+                avatar: const Icon(
+                  Icons.sell_rounded,
+                  size: AppIconSize.chip + 2,
+                ),
+                label: Text(t),
+                selected: activeTag == t,
+                onSelected: (on) => setState(() => _tag = on ? t : null),
               ),
           ],
         ),
