@@ -22,6 +22,7 @@ import 'package:pve_manager/data/models/pve_storage.dart';
 
 import 'package:pve_manager/data/services/error_messages.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
+import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
 
 class ProxmoxClient {
   ProxmoxClient({
@@ -375,7 +376,9 @@ class ProxmoxClient {
       throw const ProxmoxApiException(ProxmoxErrorCode.nodeStatusInvalid);
     }
 
-    return NodeStatus.fromJson(data);
+    final status = NodeStatus.fromJson(data);
+    DiagnosticsLog.instance.pveVersion = status.pveVersion ?? DiagnosticsLog.instance.pveVersion;
+    return status;
   }
 
   Future<NodeThermalState> getNodeThermalState(String node) async {

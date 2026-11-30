@@ -2829,6 +2829,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Offline cache cleared'**
   String get cacheCleared;
+
+  /// No description provided for @copyDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy diagnostics'**
+  String get copyDiagnostics;
+
+  /// No description provided for @copyDiagnosticsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'App and PVE version, OS and last error. No passwords or tokens.'**
+  String get copyDiagnosticsHint;
 }
 
 class _AppLocalizationsDelegate

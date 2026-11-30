@@ -124,6 +124,7 @@ jobs:
           --split-per-abi
           --build-name ${{ steps.version.outputs.build_name }}
           --build-number ${{ github.run_number }}
+          --dart-define=APP_VERSION=${{ steps.version.outputs.build_name }}+${{ github.run_number }}
 
       - name: Collect release APKs
         env:

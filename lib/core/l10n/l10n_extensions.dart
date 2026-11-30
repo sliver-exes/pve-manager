@@ -7,6 +7,7 @@ import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/node_power_action.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
+import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
 
 extension BuildContextLocalizations on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
@@ -56,6 +57,12 @@ String localizedStatus(AppLocalizations l10n, String status) {
 }
 
 String localizedError(AppLocalizations l10n, Object error) {
+  final text = _localizedError(l10n, error);
+  DiagnosticsLog.instance.recordError(text);
+  return text;
+}
+
+String _localizedError(AppLocalizations l10n, Object error) {
   if (error is ProxmoxApiException) {
     return error.localizedMessage(l10n);
   }

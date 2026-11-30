@@ -13,6 +13,7 @@ import 'package:pve_manager/view/settings/terminal_settings_section.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/view/settings/cache_settings_section.dart';
+import 'package:pve_manager/view/settings/diagnostics_settings_section.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -137,6 +138,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SecuritySettingsSection(),
               const SizedBox(height: 8),
               const CacheSettingsSection(),
+              const SizedBox(height: 8),
+              const DiagnosticsSettingsSection(),
               const SizedBox(height: 8),
               GlassCard(
                 child: ListTile(
