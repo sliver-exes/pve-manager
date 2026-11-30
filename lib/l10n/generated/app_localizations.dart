@@ -2811,6 +2811,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{title}: now {latest}, peak {peak}, average {average} over the period shown'**
   String chartSummary(String title, String latest, String peak, String average);
+
+  /// No description provided for @offlineCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline cache'**
+  String get offlineCache;
+
+  /// No description provided for @clearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearCache;
+
+  /// No description provided for @cacheCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline cache cleared'**
+  String get cacheCleared;
 }
 
 class _AppLocalizationsDelegate

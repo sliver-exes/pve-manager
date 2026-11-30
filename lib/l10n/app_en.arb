@@ -801,5 +801,8 @@
       "peak": {"type": "String"},
       "average": {"type": "String"}
     }
-  }
+  },
+  "offlineCache": "Offline cache",
+  "clearCache": "Clear",
+  "cacheCleared": "Offline cache cleared"
 }

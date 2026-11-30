@@ -1542,4 +1542,13 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '$title: now $latest, peak $peak, average $average over the period shown';
   }
+
+  @override
+  String get offlineCache => 'Offline cache';
+
+  @override
+  String get clearCache => 'Clear';
+
+  @override
+  String get cacheCleared => 'Offline cache cleared';
 }

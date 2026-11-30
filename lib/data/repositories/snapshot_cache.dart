@@ -64,6 +64,28 @@ class SnapshotCache {
     }
   }
 
+  static const _prefix = 'snapshot_cache|';
+
+  /// Stored bytes (UTF-8) of every cached snapshot.
+  Future<int> sizeBytes() async {
+    final prefs = await SharedPreferences.getInstance();
+    var total = 0;
+    for (final key in prefs.getKeys().where((k) => k.startsWith(_prefix))) {
+      total += utf8.encode(prefs.getString(key) ?? '').length;
+    }
+    return total;
+  }
+
+  /// Removes the cached snapshots of all servers; returns how many.
+  Future<int> clearAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs.getKeys().where((k) => k.startsWith(_prefix)).toList();
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
+    return keys.length;
+  }
+
   Future<void> clear(String origin, String username) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(keyFor(origin, username));
