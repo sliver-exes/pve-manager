@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
@@ -90,7 +90,7 @@ class _GuestTasksScreenState extends State<GuestTasksScreen> {
             separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
             itemBuilder: (context, i) {
               final task = tasks[i];
-              return GlassCard(
+              return AppSection(
                 child: ListTile(
                   key: Key('guestTask-${task.upid}'),
                   leading: Icon(

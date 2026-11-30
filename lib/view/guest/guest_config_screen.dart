@@ -9,7 +9,7 @@ import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
@@ -486,7 +486,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
                   itemBuilder: (context, index) {
                     final entry = entries[index];
                     final editable = _isDisplayEditable(guestConfig, entry.key);
-                    return GlassCard(
+                    return AppSection(
                       child: ListTile(
                         leading: Icon(_configIcon(entry.key)),
                         title: Text(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 /// Light haptic tick for taps on actions.
 void lightHaptic() {
@@ -24,7 +25,7 @@ class GlassCard extends StatelessWidget {
     this.color,
     this.onTap,
     this.onLongPress,
-    this.radius = 20,
+    this.radius = AppRadius.card,
     this.clipBehavior = Clip.antiAlias,
   });
 

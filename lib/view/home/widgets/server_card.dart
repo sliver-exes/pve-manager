@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 
 /// What the overflow menu (and the long-press sheet) of a server can do.
@@ -35,7 +35,7 @@ class ServerCard extends StatelessWidget {
     final cardTextColor = colorScheme.onSurface.withValues(alpha: 0.86);
     final accentColor = colorScheme.primary.withValues(alpha: 0.88);
 
-    return GlassCard(
+    return AppSection(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(20),

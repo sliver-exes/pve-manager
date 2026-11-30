@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/cpu_history_chart.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 
 class PerformanceHistoryPoint {
   const PerformanceHistoryPoint({
@@ -64,7 +64,7 @@ class PerformanceHistoryCard extends StatelessWidget {
     final networkMax = _visibleMax(networkValues, minimum: 1);
     final diskIoMax = _visibleMax(diskIoValues, minimum: 1);
 
-    return GlassCard(
+    return AppSection(
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 12 : 16,
@@ -73,7 +73,7 @@ class PerformanceHistoryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _PerformanceTitle(title: context.l10n.cpuUsage),
+            _PerformanceTitle(title: context.l10n.cpuUsage, icon: Icons.memory_rounded),
             const SizedBox(height: 16),
             MetricHistoryChart(
               values: cpuValues,
@@ -84,6 +84,7 @@ class PerformanceHistoryCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             _PerformanceTitle(
+              icon: Icons.sd_card_rounded,
               title: context.l10n.memoryHistory,
               trailing: context.l10n.totalMemory(bytes(memoryTotal)),
             ),
@@ -97,7 +98,7 @@ class PerformanceHistoryCard extends StatelessWidget {
               lineColor: colorScheme.secondary,
             ),
             const SizedBox(height: 16),
-            _PerformanceTitle(title: context.l10n.networkIo),
+            _PerformanceTitle(title: context.l10n.networkIo, icon: Icons.swap_vert_rounded),
             const SizedBox(height: 16),
             MetricHistoryChart(
               values: networkValues,
@@ -109,7 +110,7 @@ class PerformanceHistoryCard extends StatelessWidget {
             ),
             if (showDiskIo) ...[
               const SizedBox(height: 16),
-              _PerformanceTitle(title: context.l10n.diskIo),
+              _PerformanceTitle(title: context.l10n.diskIo, icon: Icons.storage_rounded),
               const SizedBox(height: 16),
               MetricHistoryChart(
                 values: diskIoValues,
@@ -146,36 +147,31 @@ class PerformanceHistoryCard extends StatelessWidget {
 }
 
 class _PerformanceTitle extends StatelessWidget {
-  const _PerformanceTitle({required this.title, this.trailing});
+  const _PerformanceTitle({
+    required this.title,
+    required this.icon,
+    this.trailing,
+  });
 
   final String title;
+  final IconData icon;
   final String? trailing;
 
   @override
   Widget build(BuildContext context) {
     final trailing = this.trailing;
-    final titleStyle = Theme.of(
-      context,
-    ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800);
-
-    return Row(
-      children: [
-        Expanded(child: Text(title, style: titleStyle)),
-        if (trailing != null) ...[
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
+    return AppSectionHeader(
+      title: title,
+      icon: icon,
+      trailing: trailing == null
+          ? null
+          : Text(
               trailing,
-              textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
               ),
             ),
-          ),
-        ],
-      ],
     );
   }
 }

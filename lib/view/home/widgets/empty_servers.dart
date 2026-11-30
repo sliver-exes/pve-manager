@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 
 class EmptyServers extends StatelessWidget {
   const EmptyServers({required this.onAdd, super.key});
@@ -12,7 +12,7 @@ class EmptyServers extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    return GlassCard(
+    return AppSection(
       color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(16),

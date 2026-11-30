@@ -6,7 +6,7 @@ import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/background_alerts.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 const alertThresholdMin = 30;
@@ -132,7 +132,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
             style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
-        GlassCard(
+        AppSection(
           child: ListTile(
             key: const Key('cpuWarnTile'),
             leading: const Icon(Icons.memory_rounded),
@@ -153,7 +153,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        GlassCard(
+        AppSection(
           child: ListTile(
             key: const Key('boardWarnTile'),
             leading: const Icon(Icons.developer_board_rounded),
@@ -174,7 +174,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        GlassCard(
+        AppSection(
           child: SwitchListTile(
             key: const Key('fanStallSwitch'),
             secondary: const Icon(Icons.mode_fan_off_rounded),
@@ -194,7 +194,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        GlassCard(
+        AppSection(
           child: SwitchListTile(
             key: const Key('backgroundChecksSwitch'),
             secondary: const Icon(Icons.notifications_active_rounded),
@@ -206,7 +206,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
         ),
         if (_backgroundEnabled) ...[
           const SizedBox(height: 8),
-          GlassCard(
+          AppSection(
             child: ListTile(
               leading: const Icon(Icons.schedule_rounded),
               title: Text(l10n.backgroundCheckInterval),

@@ -23,7 +23,7 @@ import 'package:pve_manager/view/guest/guest_config_screen.dart';
 import 'package:pve_manager/view/guest/guest_console_card.dart';
 import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
@@ -604,7 +604,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          GlassCard(
+          AppSection(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -685,7 +685,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
           ),
           if (_notes.isNotEmpty) ...[
             const SizedBox(height: 16),
-            GlassCard(
+            AppSection(
               child: ListTile(
                 key: const Key('guestNotesCard'),
                 leading: const Icon(Icons.sticky_note_2_rounded),
@@ -696,7 +696,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
             ),
           ],
           const SizedBox(height: 16),
-          GlassCard(
+          AppSection(
             child: ListTile(
               key: const Key('guestTasksRow'),
               leading: const Icon(Icons.history_rounded),
@@ -725,7 +725,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               onOpenDisplay: _openDisplay,
             )
           else
-            GlassCard(
+            AppSection(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: FilledButton.tonalIcon(
@@ -756,7 +756,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               final points = snapshot.data ?? _lastHistory;
               if (snapshot.connectionState == ConnectionState.waiting &&
                   points == null) {
-                return const GlassCard(
+                return const AppSection(
                   child: SizedBox(
                     height: 212,
                     child: Center(child: CircularProgressIndicator()),
@@ -765,7 +765,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               }
 
               if (snapshot.hasError && points == null) {
-                return GlassCard(
+                return AppSection(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(localizedError(l10n, snapshot.error!)),
@@ -836,7 +836,7 @@ class _GuestTimeframeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
+    return AppSection(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Wrap(

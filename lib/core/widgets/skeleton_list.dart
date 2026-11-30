@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 
 /// Pulsing placeholder cards shown instead of a bare spinner while the first
 /// load is running.
@@ -53,7 +53,7 @@ class _SkeletonListState extends State<SkeletonList>
               padding: const EdgeInsets.all(16),
               itemCount: widget.count,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, _) => GlassCard(
+              itemBuilder: (context, _) => AppSection(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(

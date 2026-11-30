@@ -9,7 +9,7 @@ import 'package:pve_manager/data/models/guest_snapshot.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 
@@ -312,7 +312,7 @@ class _SnapshotTile extends StatelessWidget {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     if (entry.isCurrent) {
-      return GlassCard(
+      return AppSection(
         color: scheme.primaryContainer.withValues(alpha: 0.45),
         child: ListTile(
           leading: const Icon(Icons.my_location_rounded),
@@ -329,7 +329,7 @@ class _SnapshotTile extends StatelessWidget {
       if (entry.parent != null) l10n.snapshotParent(entry.parent!),
       if (entry.hasRam) l10n.snapshotIncludesRam,
     ];
-    return GlassCard(
+    return AppSection(
       child: ListTile(
         leading: const Icon(Icons.photo_camera_back_rounded),
         title: Text(entry.name),

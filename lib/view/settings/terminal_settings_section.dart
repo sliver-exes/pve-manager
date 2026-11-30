@@ -7,7 +7,7 @@ import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 String terminalThemeLabel(AppLocalizations l10n, TerminalThemeChoice c) =>
@@ -185,7 +185,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GlassCard(
+        AppSection(
           child: ListTile(
             key: const Key('terminalThemeTile'),
             leading: const Icon(Icons.terminal_rounded),
@@ -196,7 +196,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        GlassCard(
+        AppSection(
           child: ListTile(
             key: const Key('terminalFontTile'),
             leading: const Icon(Icons.font_download_outlined),
@@ -207,7 +207,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        GlassCard(
+        AppSection(
           child: ListTile(
             leading: const Icon(Icons.format_size_rounded),
             title: Text(l10n.terminalFontSizeSetting),
@@ -236,7 +236,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        GlassCard(
+        AppSection(
           child: ListTile(
             leading: const Icon(Icons.history_rounded),
             title: Text(l10n.terminalScrollbackSetting),
@@ -263,7 +263,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        GlassCard(
+        AppSection(
           child: SwitchListTile(
             key: const Key('ubuntuPromptSwitch'),
             secondary: const Icon(Icons.format_color_text_rounded),
@@ -277,7 +277,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
         ),
         const SizedBox(height: 8),
-        GlassCard(
+        AppSection(
           child: SwitchListTile(
             key: const Key('brightBoldSwitch'),
             secondary: const Icon(Icons.format_bold_rounded),

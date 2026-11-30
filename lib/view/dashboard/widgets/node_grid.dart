@@ -7,7 +7,7 @@ import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/widgets/usage_line.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
 
 class NodeGrid extends StatelessWidget {
@@ -85,7 +85,7 @@ class _NodeCard extends StatelessWidget {
     final hasPermission = node.hasDetailPermission;
     final onSurfaceVariant = Theme.of(context).colorScheme.onSurfaceVariant;
 
-    return GlassCard(
+    return AppSection(
       color: selected ? Theme.of(context).colorScheme.primary : null,
       child: InkWell(
         borderRadius: BorderRadius.circular(20),

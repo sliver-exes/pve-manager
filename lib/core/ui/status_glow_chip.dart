@@ -94,6 +94,7 @@ class GlassProgressBar extends StatelessWidget {
       borderRadius: BorderRadius.circular(height),
       child: SizedBox(
         height: height,
+        width: double.infinity,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: AppGauge.track(theme.brightness),

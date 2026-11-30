@@ -13,10 +13,11 @@ import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_storage.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 class StorageDetailScreen extends StatefulWidget {
   const StorageDetailScreen({
@@ -375,11 +376,9 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l10n.storageOverview,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              AppSectionHeader(
+                title: l10n.storageOverview,
+                icon: Icons.storage_rounded,
               ),
               const SizedBox(height: 16),
               UsageLine(
@@ -426,11 +425,9 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l10n.storageContent,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              AppSectionHeader(
+                title: l10n.storageContent,
+                icon: Icons.folder_open_rounded,
               ),
               const SizedBox(height: 12),
               if (detail.contentTypes.isEmpty)
@@ -461,14 +458,12 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          _sectionLabel(context, _section),
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+        AppSectionHeader(
+          title: _sectionLabel(context, _section),
+          icon: Icons.folder_open_rounded,
         ),
         const SizedBox(height: 12),
-        GlassCard(
+        AppSection(
           color: Theme.of(context).colorScheme.surface,
           child: ListView.separated(
             shrinkWrap: true,
@@ -592,9 +587,7 @@ class _StorageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
-      child: Padding(padding: const EdgeInsets.all(16), child: child),
-    );
+    return AppSection(padding: const EdgeInsets.all(AppSpace.lg), child: child);
   }
 }
 

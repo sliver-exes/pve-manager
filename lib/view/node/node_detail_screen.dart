@@ -24,7 +24,7 @@ import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/core/widgets/performance_history_card.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:pve_manager/view/node/node_tasks_logs_screen.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
@@ -553,7 +553,7 @@ class _SystemInfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _CardTitle(title: l10n.systemInfo),
+          _CardTitle(title: l10n.systemInfo, icon: Icons.info_outline_rounded),
           const SizedBox(height: 16),
           if (cpuModel != null)
             _InfoRow(label: l10n.processor, value: cpuModel),
@@ -741,7 +741,7 @@ class _ResourceUsageCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _CardTitle(title: l10n.resourceUsage),
+          _CardTitle(title: l10n.resourceUsage, icon: Icons.speed_rounded),
           const SizedBox(height: 16),
           UsageLine(label: 'CPU', value: status.cpu, text: percent(status.cpu)),
           const SizedBox(height: 16),
@@ -825,26 +825,19 @@ class _DetailCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
-      child: Padding(padding: const EdgeInsets.all(16), child: child),
-    );
+    return AppSection(padding: const EdgeInsets.all(AppSpace.lg), child: child);
   }
 }
 
 class _CardTitle extends StatelessWidget {
-  const _CardTitle({required this.title});
+  const _CardTitle({required this.title, required this.icon});
 
   final String title;
+  final IconData icon;
 
   @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: Theme.of(
-        context,
-      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-    );
-  }
+  Widget build(BuildContext context) =>
+      AppSectionHeader(title: title, icon: icon);
 }
 
 class _InfoRow extends StatelessWidget {
@@ -1031,7 +1024,10 @@ class _HardwareSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (hasTemps) ...[
-                  _CardTitle(title: l10n.temperaturesTitle),
+                  _CardTitle(
+                    title: l10n.temperaturesTitle,
+                    icon: Icons.thermostat_rounded,
+                  ),
                   const SizedBox(height: 12),
                   if (cpu.isNotEmpty) _CpuTemperatureRows(hardware: hardware),
                   ..._groupedRows(l10n.hwBoard, board),
@@ -1040,7 +1036,7 @@ class _HardwareSection extends StatelessWidget {
                 ],
                 if (hardware.fans.isNotEmpty) ...[
                   if (hasTemps) const SizedBox(height: 12),
-                  _CardTitle(title: l10n.fansTitle),
+                  _CardTitle(title: l10n.fansTitle, icon: Icons.air_rounded),
                   const SizedBox(height: 8),
                   for (final fan in hardware.fans)
                     if (fan.fault)
@@ -1068,7 +1064,7 @@ class _HardwareSection extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _CardTitle(title: l10n.networkTitle),
+                _CardTitle(title: l10n.networkTitle, icon: Icons.lan_rounded),
                 const SizedBox(height: 12),
                 for (final nic in hardware.nics) _NicRow(nic: nic),
               ],

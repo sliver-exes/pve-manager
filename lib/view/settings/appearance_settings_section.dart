@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 
@@ -29,7 +29,7 @@ class AppearanceSettingsSection extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GlassCard(
+            AppSection(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: Column(
@@ -73,7 +73,7 @@ class AppearanceSettingsSection extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            GlassCard(
+            AppSection(
               child: SwitchListTile(
                 key: const Key('reduceTransparencySwitch'),
                 secondary: const Icon(Icons.blur_off_rounded),
@@ -84,7 +84,7 @@ class AppearanceSettingsSection extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            GlassCard(
+            AppSection(
               child: ListTile(
                 leading: const Icon(Icons.zoom_in_rounded),
                 title: Text(l10n.displaySizeSetting),

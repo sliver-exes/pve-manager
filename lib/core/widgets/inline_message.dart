@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
+
 class InlineMessage extends StatelessWidget {
   const InlineMessage({
     required this.icon,
@@ -14,17 +17,16 @@ class InlineMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
+    return AppSection(
+      color: color,
+      padding: const EdgeInsets.all(AppSpace.md),
       child: Row(
         children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 8),
+          Icon(
+            icon,
+            color: ensureContrast(color, Theme.of(context).colorScheme.surface),
+          ),
+          const SizedBox(width: AppSpace.sm),
           Expanded(child: Text(text)),
         ],
       ),

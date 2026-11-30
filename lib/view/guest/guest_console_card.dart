@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/guest_terminal_info.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 
 /// Console buttons for a QEMU VM: serial Terminal and/or Display (VNC).
 class GuestConsoleCard extends StatelessWidget {
@@ -91,7 +91,7 @@ class GuestConsoleCard extends StatelessWidget {
       );
     }
 
-    return GlassCard(
+    return AppSection(
       child: Padding(padding: const EdgeInsets.all(12), child: content),
     );
   }

@@ -5,7 +5,7 @@ import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/usage_line.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 
 class StorageList extends StatelessWidget {
   const StorageList({
@@ -37,7 +37,7 @@ class StorageList extends StatelessWidget {
       );
     }
 
-    return GlassCard(
+    return AppSection(
       color: Theme.of(context).colorScheme.surface,
       child: ListView.separated(
         shrinkWrap: true,

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import 'package:pve_manager/core/ui/glass_tokens.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/pve_snapshot.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 class ClusterSummary extends StatelessWidget {
   const ClusterSummary({required this.snapshot, super.key});
@@ -18,30 +18,16 @@ class ClusterSummary extends StatelessWidget {
         .length;
     final l10n = context.l10n;
 
-    return GlassCard(
+    return AppSection(
       color: Theme.of(context).colorScheme.primaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.hub_rounded,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    snapshot.clusterName,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+            AppSectionHeader(
+              title: snapshot.clusterName,
+              icon: Icons.hub_rounded,
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -74,26 +60,25 @@ class _MetricTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 132,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: context.glass.cardFill,
-        border: Border.all(color: context.glass.cardBorder),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 132),
+      child: IntrinsicWidth(
+        child: AppSection(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: Theme.of(context).textTheme.labelMedium),
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                value,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/data/services/background_alerts.dart'
     show describeAlert;
 
@@ -28,42 +30,31 @@ class HardwareAlertBanner extends StatelessWidget {
     final critical = alerts.any((a) => a.isCritical);
     final tint = critical ? GlassStatusColors.error : GlassStatusColors.warning;
     final foreground = scheme.onSurface;
+    final iconColor = ensureContrast(tint, scheme.surface);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: DecoratedBox(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: AppSection(
         key: Key(critical ? 'alertBannerRed' : 'alertBannerAmber'),
-        decoration: BoxDecoration(
-          color: tint.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: tint.withValues(alpha: 0.55)),
-          boxShadow: [
-            BoxShadow(color: tint.withValues(alpha: 0.28), blurRadius: 16),
+        color: tint,
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              critical ? Icons.warning_rounded : Icons.warning_amber_rounded,
+              color: iconColor,
+              semanticLabel: l10n.alertBadgeTooltip,
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Text(
+                alerts
+                    .map((a) => describeAlert(l10n, a, thresholds))
+                    .join('\n'),
+                style: TextStyle(color: foreground, fontWeight: FontWeight.w600),
+              ),
+            ),
           ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                critical ? Icons.warning_rounded : Icons.warning_amber_rounded,
-                color: tint,
-                semanticLabel: l10n.alertBadgeTooltip,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  alerts
-                      .map((a) => describeAlert(l10n, a, thresholds))
-                      .join('\n'),
-                  style: TextStyle(
-                    color: foreground,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

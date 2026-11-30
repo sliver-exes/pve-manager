@@ -10,7 +10,7 @@ import 'package:pve_manager/view/settings/alert_settings_section.dart';
 import 'package:pve_manager/view/settings/appearance_settings_section.dart';
 import 'package:pve_manager/view/settings/security_settings_section.dart';
 import 'package:pve_manager/view/settings/terminal_settings_section.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/view/settings/cache_settings_section.dart';
 import 'package:pve_manager/view/settings/diagnostics_settings_section.dart';
@@ -108,7 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              GlassCard(
+              AppSection(
                 child: ListTile(
                   leading: const Icon(Icons.sync_rounded),
                   title: Text(l10n.autoRefreshInterval),
@@ -120,7 +120,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              GlassCard(
+              AppSection(
                 child: SwitchListTile(
                   secondary: const Icon(Icons.thermostat_rounded),
                   title: Text(l10n.hardwareProbeSetting),
@@ -141,7 +141,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 8),
               const DiagnosticsSettingsSection(),
               const SizedBox(height: 8),
-              GlassCard(
+              AppSection(
                 child: ListTile(
                   leading: const Icon(Icons.description_outlined),
                   title: const Text('Open source licences'),

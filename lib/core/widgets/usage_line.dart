@@ -26,6 +26,7 @@ class UsageLine extends StatelessWidget {
         final alignRight = constraints.maxWidth < _rightAlignedBreakpoint;
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [

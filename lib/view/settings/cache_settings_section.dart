@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/data/repositories/snapshot_cache.dart';
 
@@ -47,7 +47,7 @@ class _CacheSettingsSectionState extends State<CacheSettingsSection> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final size = _size;
-    return GlassCard(
+    return AppSection(
       child: ListTile(
         key: const Key('cacheRow'),
         leading: const Icon(Icons.cloud_download_rounded),
