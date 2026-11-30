@@ -113,7 +113,50 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Bottom sheet with a blurred, translucent surface and rounded top.
+/// Modal sheet route whose barrier is a frosted blur plus a scrim.
+class _GlassSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _GlassSheetRoute({
+    required super.builder,
+    required super.capturedThemes,
+    required super.isScrollControlled,
+    required super.barrierLabel,
+    required super.barrierOnTapHint,
+    required super.modalBarrierColor,
+    required super.isDismissible,
+    required super.enableDrag,
+    required super.useSafeArea,
+    required this.sigma,
+  });
+
+  final double sigma;
+
+  @override
+  Widget buildModalBarrier() {
+    final barrier = super.buildModalBarrier();
+    if (sigma <= 0) return barrier;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(
+          child: AnimatedBuilder(
+            animation: animation!,
+            builder: (_, _) {
+              final s = sigma * animation!.value.clamp(0.0, 1.0);
+              return BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: s, sigmaY: s),
+                child: const SizedBox.expand(),
+              );
+            },
+          ),
+        ),
+        barrier,
+      ],
+    );
+  }
+}
+
+/// Bottom sheet: opaque solid surface (28 dp top radius, drag handle, subtle
+/// top border) over a frosted, blurred backdrop with a scrim.
 Future<T?> showGlassSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -124,66 +167,84 @@ Future<T?> showGlassSheet<T>({
   bool isDismissible = true,
   bool enableDrag = true,
 }) {
-  return showModalBottomSheet<T>(
-    context: context,
-    useRootNavigator: useRootNavigator,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: isScrollControlled,
-    useSafeArea: useSafeArea,
-    isDismissible: isDismissible,
-    enableDrag: enableDrag,
-    builder: (sheetContext) {
-      final glass = sheetContext.glass;
-      return GlassSurface(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border(top: BorderSide(color: glass.cardBorder)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showDragHandle)
-              Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 6),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Theme.of(
-                      sheetContext,
-                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
+  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  final glass = context.glass;
+  final loc = MaterialLocalizations.of(context);
+  return navigator.push(
+    _GlassSheetRoute<T>(
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      ),
+      isScrollControlled: isScrollControlled,
+      barrierLabel: loc.scrimLabel,
+      barrierOnTapHint: loc.scrimOnTapHint(loc.bottomSheetLabel),
+      modalBarrierColor: glass.scrim,
+      isDismissible: isDismissible,
+      enableDrag: enableDrag,
+      useSafeArea: useSafeArea,
+      sigma: glass.reduceTransparency ? 0 : glass.overlayBlurSigma,
+      builder: (sheetContext) {
+        final scheme = Theme.of(sheetContext).colorScheme;
+        return Material(
+          key: const Key('glassSheetSurface'),
+          color: scheme.surfaceContainerHigh,
+          elevation: 0,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(28),
+            ),
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showDragHandle)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 6),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-            Flexible(child: builder(sheetContext)),
-          ],
-        ),
-      );
-    },
+              Flexible(child: builder(sheetContext)),
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 
-/// Dialog over a frosted, blurred scrim.
+/// Dialog: opaque themed surface over a frosted, blurred scrim.
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
 }) {
+  final glass = context.glass;
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
+    barrierColor: glass.scrim,
     builder: (dialogContext) {
-      final glass = dialogContext.glass;
       final dialog = builder(dialogContext);
       if (glass.reduceTransparency) {
         return dialog;
       }
+      final sigma = glass.overlayBlurSigma;
       return Stack(
         fit: StackFit.expand,
         children: [
           Positioned.fill(
             child: IgnorePointer(
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
                 child: const SizedBox.expand(),
               ),
             ),

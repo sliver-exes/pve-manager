@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/ui/motion.dart';
 
 /// Status chip with a coloured border and a soft glow (running, stopped,
 /// warning, error). The glow is a static shadow, so it costs nothing per frame.
@@ -28,7 +29,9 @@ class StatusGlowChip extends StatelessWidget {
       color,
       Color.alphaBlend(fill, theme.colorScheme.surface),
     );
-    return Container(
+    return AnimatedContainer(
+      duration: motionDuration(context),
+      curve: kEmphasized,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.sm,
         vertical: AppSpace.xs - 1,
@@ -88,7 +91,15 @@ class GlassProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final v = (value ?? 0).clamp(0.0, 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: (value ?? 0).clamp(0.0, 1.0)),
+      duration: motionDuration(context, const Duration(milliseconds: 400)),
+      curve: kEmphasized,
+      builder: (context, v, _) => _bar(theme, v),
+    );
+  }
+
+  Widget _bar(ThemeData theme, double v) {
     final accent = AppGauge.fill(theme.colorScheme.primary, v);
     return ClipRRect(
       borderRadius: BorderRadius.circular(height),

@@ -1601,4 +1601,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickCommands => 'Quick commands';
+
+  @override
+  String get clone => 'Clone';
+
+  @override
+  String cloneTitle(String name) {
+    return 'Clone $name';
+  }
+
+  @override
+  String get cloneNewId => 'New VMID';
+
+  @override
+  String get cloneNewIdInvalid => 'Enter a free VMID of 100 or more';
+
+  @override
+  String get cloneName => 'Name';
+
+  @override
+  String get cloneNameInvalid => 'Letters, digits and hyphens only';
+
+  @override
+  String get cloneMode => 'Mode';
+
+  @override
+  String get cloneModeLinked => 'Linked clone';
+
+  @override
+  String get cloneModeFull => 'Full clone';
+
+  @override
+  String get cloneTargetStorage => 'Target storage';
+
+  @override
+  String get cloneSameStorage => 'Same as source';
+
+  @override
+  String get cloneTargetNode => 'Target node';
+
+  @override
+  String get clonePool => 'Pool (optional)';
+
+  @override
+  String get templateBadge => 'Template';
+
+  @override
+  String get convertToTemplate => 'Convert to template';
+
+  @override
+  String get convertTemplateTitle => 'Convert to template?';
+
+  @override
+  String convertTemplateBody(String name) {
+    return '$name will become a template and can no longer be started. This cannot be undone from this app.';
+  }
+
+  @override
+  String get convertAction => 'Convert';
 }

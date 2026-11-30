@@ -2925,6 +2925,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Quick commands'**
   String get quickCommands;
+
+  /// No description provided for @clone.
+  ///
+  /// In en, this message translates to:
+  /// **'Clone'**
+  String get clone;
+
+  /// No description provided for @cloneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clone {name}'**
+  String cloneTitle(String name);
+
+  /// No description provided for @cloneNewId.
+  ///
+  /// In en, this message translates to:
+  /// **'New VMID'**
+  String get cloneNewId;
+
+  /// No description provided for @cloneNewIdInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a free VMID of 100 or more'**
+  String get cloneNewIdInvalid;
+
+  /// No description provided for @cloneName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get cloneName;
+
+  /// No description provided for @cloneNameInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Letters, digits and hyphens only'**
+  String get cloneNameInvalid;
+
+  /// No description provided for @cloneMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get cloneMode;
+
+  /// No description provided for @cloneModeLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked clone'**
+  String get cloneModeLinked;
+
+  /// No description provided for @cloneModeFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full clone'**
+  String get cloneModeFull;
+
+  /// No description provided for @cloneTargetStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Target storage'**
+  String get cloneTargetStorage;
+
+  /// No description provided for @cloneSameStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as source'**
+  String get cloneSameStorage;
+
+  /// No description provided for @cloneTargetNode.
+  ///
+  /// In en, this message translates to:
+  /// **'Target node'**
+  String get cloneTargetNode;
+
+  /// No description provided for @clonePool.
+  ///
+  /// In en, this message translates to:
+  /// **'Pool (optional)'**
+  String get clonePool;
+
+  /// No description provided for @templateBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get templateBadge;
+
+  /// No description provided for @convertToTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert to template'**
+  String get convertToTemplate;
+
+  /// No description provided for @convertTemplateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert to template?'**
+  String get convertTemplateTitle;
+
+  /// No description provided for @convertTemplateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will become a template and can no longer be started. This cannot be undone from this app.'**
+  String convertTemplateBody(String name);
+
+  /// No description provided for @convertAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert'**
+  String get convertAction;
 }
 
 class _AppLocalizationsDelegate

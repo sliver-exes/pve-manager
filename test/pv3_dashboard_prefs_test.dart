@@ -56,7 +56,7 @@ void main() {
     await tester.tap(find.byKey(const Key('guestFilterButton')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guestStatusChip-running')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(saved?.status, 'running');
     expect(saved?.tags, ['prod']);
     expect(find.text('vm2'), findsNothing);

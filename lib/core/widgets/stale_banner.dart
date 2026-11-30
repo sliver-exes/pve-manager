@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pve_manager/core/ui/motion.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
@@ -102,9 +103,10 @@ class StaleBannerFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        stale
-            ? StaleBanner(lastUpdated: lastUpdated, onRetry: onRetry)
-            : const SizedBox.shrink(),
+        SmoothReveal(
+          show: stale,
+          child: StaleBanner(lastUpdated: lastUpdated, onRetry: onRetry),
+        ),
         Expanded(child: child),
       ],
     );

@@ -26,6 +26,7 @@ import 'package:pve_manager/view/dashboard/widgets/node_grid.dart';
 import 'package:pve_manager/view/dashboard/widgets/section_header.dart';
 import 'package:pve_manager/view/dashboard/widgets/storage_list.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/data/models/dashboard_prefs.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 
@@ -492,13 +493,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final data = snapshot.data ?? _lastSnapshot;
           if (snapshot.connectionState == ConnectionState.waiting &&
               data == null) {
-            return const SkeletonList();
+            return const SmoothSwitcher(child: SkeletonList(key: ValueKey('skeleton')));
           }
 
           if (snapshot.hasError && data == null) {
-            return ErrorState(
-              message: localizedError(l10n, snapshot.error!),
-              onRetry: _refreshSnapshot,
+            return SmoothSwitcher(
+              child: ErrorState(
+                key: const ValueKey('error'),
+                message: localizedError(l10n, snapshot.error!),
+                onRetry: _refreshSnapshot,
+              ),
             );
           }
 
@@ -551,11 +555,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
           // Same tree shape whether or not the banner shows, so scroll and
           // filters survive a refresh; the data is never dimmed.
-          return StaleBannerFrame(
-            stale: _isStale,
-            lastUpdated: _lastUpdated,
-            onRetry: () => unawaited(_refreshSnapshot()),
-            child: content,
+          return SmoothSwitcher(
+            child: StaleBannerFrame(
+              key: const ValueKey('content'),
+              stale: _isStale,
+              lastUpdated: _lastUpdated,
+              onRetry: () => unawaited(_refreshSnapshot()),
+              child: content,
+            ),
           );
         },
       ),

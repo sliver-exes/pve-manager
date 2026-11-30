@@ -583,7 +583,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (_isInitializing)
                     const Center(child: CircularProgressIndicator())
                   else if (_servers.isEmpty)
-                    EmptyServers(onAdd: () => _openServerForm())
+                    Flexible(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: EmptyServers(onAdd: () => _openServerForm()),
+                        ),
+                      ),
+                    )
                   else
                     Flexible(
                       child: wide

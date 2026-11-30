@@ -20,12 +20,14 @@ import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/core/widgets/performance_history_card.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
+import 'package:pve_manager/view/guest/guest_clone.dart';
 import 'package:pve_manager/view/guest/guest_config_screen.dart';
 import 'package:pve_manager/view/guest/guest_console_card.dart';
 import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/view/guest/guest_tasks_screen.dart';
@@ -63,6 +65,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   bool _isRefreshing = false;
   bool _isGuestStatusRefreshing = false;
   bool _isActionRunning = false;
+  bool _canClone = true;
   GuestAction? _pendingAction;
   // True once a power action was sent: the dashboard refreshes on the way back.
   bool _changed = false;
@@ -80,6 +83,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   @override
   void initState() {
     super.initState();
+    widget.client.canCloneGuest(widget.guest).then((ok) {
+      if (mounted && ok != _canClone) setState(() => _canClone = ok);
+    });
     _guest = widget.client.applyCachedGuestDiskUsage(widget.guest);
     _historyFuture = _loadHistory();
     unawaited(_loadTerminalInfo());
@@ -412,6 +418,17 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         if (restored && mounted) {
           await _refreshData();
         }
+      case 'clone':
+        if (await startCloneFlow(context, widget.client, guest) && mounted) {
+          _changed = true;
+          widget.onActionCompleted?.call();
+        }
+      case 'template':
+        if (await startConvertFlow(context, widget.client, guest) && mounted) {
+          _changed = true;
+          await _refreshData();
+          widget.onActionCompleted?.call();
+        }
       case 'delete':
         final deleted = await startDeleteFlow(context, widget.client, guest);
         if (!deleted || !mounted) {
@@ -564,6 +581,14 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         ],
       );
     }
+    if (_guest.template) {
+      return FilledButton.icon(
+        key: const Key('guestCloneButton'),
+        onPressed: () => _onMoreSelected('clone'),
+        icon: const Icon(Icons.copy_rounded),
+        label: Text(l10n.clone),
+      );
+    }
     final GuestAction action;
     switch (_guest.status) {
       case 'running':
@@ -591,7 +616,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     );
     final powerControl = _buildPrimaryPowerControl(l10n);
     // The console button sits under the power button, only while running.
-    final showConsoleButton = guest.status == 'running';
+    final showConsoleButton = guest.status == 'running' && !guest.template;
 
     final scaffold = Scaffold(
       appBar: GlassAppBar(
@@ -609,6 +634,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
             onPressed: _openConfig,
             icon: const Icon(Icons.tune_rounded),
           ),
+          if (!guest.template)
           IconButton(
             tooltip: l10n.powerActions,
             onPressed: _isActionRunning ? null : _showPowerActions,
@@ -619,6 +645,22 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
             tooltip: l10n.moreActions,
             onSelected: _onMoreSelected,
             itemBuilder: (_) => [
+              if (_canClone && !guest.template)
+                PopupMenuItem(
+                  value: 'clone',
+                  child: MenuRow(
+                    icon: Icons.copy_rounded,
+                    label: l10n.clone,
+                  ),
+                ),
+              if (_canClone && !guest.template)
+                PopupMenuItem(
+                  value: 'template',
+                  child: MenuRow(
+                    icon: Icons.inventory_rounded,
+                    label: l10n.convertToTemplate,
+                  ),
+                ),
               PopupMenuItem(
                 value: 'backup',
                 child: MenuRow(
@@ -723,9 +765,11 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                     const SizedBox(height: 16),
                     SizedBox(width: double.infinity, child: powerControl),
                   ],
-                  if (showConsoleButton) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(
+                  SmoothReveal(
+                    show: showConsoleButton,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: SizedBox(
                       width: double.infinity,
                       child: FilledButton.tonalIcon(
                         key: const Key('guestConsoleButton'),
@@ -736,7 +780,8 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                         label: Text(l10n.openRemoteTerminal),
                       ),
                     ),
-                  ],
+                    ),
+                  ),
                 ],
               ),
             ),

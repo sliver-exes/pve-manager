@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
 
 class UsageLine extends StatelessWidget {
@@ -42,12 +43,18 @@ class UsageLine extends StatelessWidget {
                 Expanded(
                   child: isLoading
                       ? _InlineUsageLoadingIndicator(alignRight: alignRight)
-                      : Text(
-                          text,
-                          textAlign: alignRight
-                              ? TextAlign.right
-                              : TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
+                      : SmoothSwitcher(
+                          alignment: alignRight
+                              ? Alignment.centerRight
+                              : Alignment.center,
+                          child: Text(
+                            text,
+                            key: ValueKey(text),
+                            textAlign: alignRight
+                                ? TextAlign.right
+                                : TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                 ),
                 if (!alignRight) const SizedBox(width: _edgeTextWidth),

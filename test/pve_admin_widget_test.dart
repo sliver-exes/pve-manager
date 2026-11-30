@@ -193,25 +193,25 @@ void main() {
     expect(find.text('lab'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('guestSearchField')), 'la');
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('lab'), findsOneWidget);
     expect(find.text('web'), findsNothing);
 
     await tester.enterText(find.byKey(const Key('guestSearchField')), 'zzz');
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Nothing matches the filter.'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('guestSearchField')), '');
     await tester.tap(find.byKey(const Key('guestFilterButton')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guestPoolChip-prod')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('web'), findsOneWidget);
     expect(find.text('db'), findsOneWidget);
     expect(find.text('lab'), findsNothing);
 
     await tester.tap(find.byKey(const Key('guestStatusChip-running')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('web'), findsOneWidget);
     expect(find.text('db'), findsNothing);
   });
@@ -249,14 +249,14 @@ void main() {
     expect(checked('deletePurgeCheck'), isFalse);
     expect(checked('deleteDestroyUnreferencedCheck'), isFalse);
     await tester.tap(find.byKey(const Key('deletePurgeCheck')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(checked('deletePurgeCheck'), isTrue);
     expect(checked('deleteDestroyUnreferencedCheck'), isFalse);
     await tester.enterText(find.byKey(const Key('typeToConfirmField')), '10');
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(button().onPressed, isNull);
     await tester.enterText(find.byKey(const Key('typeToConfirmField')), '100');
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(button().onPressed, isNotNull);
 
     // Cancelling must not delete anything.
@@ -356,7 +356,7 @@ void main() {
     );
     expect(button().onPressed, isNull);
     await tester.enterText(find.byKey(const Key('typeToConfirmField')), '100');
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(button().onPressed, isNotNull);
     await tester.tap(find.byKey(const Key('restoreConfirmButton')));
     await tester.pumpAndSettle();
@@ -440,7 +440,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('resizeSizeField')), 'big');
     await tester.tap(find.byKey(const Key('resizeConfirmButton')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Enter a size such as +10G.'), findsOneWidget);
   });
 

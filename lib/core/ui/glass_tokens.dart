@@ -79,6 +79,10 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
 
   double get blurSigma => 24;
 
+  /// Frosted backdrop behind sheets and dialogs (sigma) and its scrim.
+  double get overlayBlurSigma => 12;
+  Color get scrim => AppPalette.black.withValues(alpha: dark ? 0.45 : 0.30);
+
   @override
   GlassTokens copyWith({
     Brightness? brightness,
@@ -223,12 +227,13 @@ ThemeData buildGlassTheme({
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: tokens.chromeFill,
+      backgroundColor: scheme.surfaceContainerHigh,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
+      elevation: 6,
+      shadowColor: tokens.shadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.sheet),
-        side: BorderSide(color: tokens.cardBorder),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
       titleTextStyle: textTheme.titleLarge,
       contentTextStyle: textTheme.bodyMedium,
@@ -243,12 +248,14 @@ ThemeData buildGlassTheme({
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: dark ? AppPalette.darkMenu : AppPalette.lightMenu,
+      color: scheme.surfaceContainerHigh,
+      elevation: 8,
+      shadowColor: tokens.shadow,
       textStyle: textTheme.bodyMedium,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        side: BorderSide(color: tokens.cardBorder),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -297,8 +304,25 @@ ThemeData buildGlassTheme({
       elevation: 0,
       indicatorColor: accentColor.withValues(alpha: 0.22),
     ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: _buttonStyle(textTheme).copyWith(
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? scheme.primaryContainer
+              : Colors.transparent,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? scheme.onPrimaryContainer
+              : scheme.onSurface,
+        ),
+      ),
+    ),
     chipTheme: ChipThemeData(
-      labelStyle: textTheme.labelLarge,
+      labelStyle: _buttonLabel(textTheme),
       labelPadding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
       shape: RoundedRectangleBorder(
@@ -341,14 +365,24 @@ ThemeData buildGlassTheme({
   );
 }
 
+/// The one label style of every button, segment and chip.
+TextStyle? _buttonLabel(TextTheme t) =>
+    t.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w600);
+
+/// One box for every button: 40 dp high (grows when a label wraps), 16 dp
+/// side padding, 12 dp radius.
 ButtonStyle _buttonStyle(TextTheme t) => ButtonStyle(
   minimumSize: const WidgetStatePropertyAll(Size(64, 40)),
   padding: const WidgetStatePropertyAll(
     EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm),
   ),
-  textStyle: WidgetStatePropertyAll(t.labelLarge),
+  shape: WidgetStatePropertyAll(
+    RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  ),
+  textStyle: WidgetStatePropertyAll(_buttonLabel(t)),
   iconSize: const WidgetStatePropertyAll(AppIconSize.list),
-  visualDensity: VisualDensity.compact,
+  visualDensity: VisualDensity.standard,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 );
 
 Color _deepen(Color c) {

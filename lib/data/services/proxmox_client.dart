@@ -1210,6 +1210,70 @@ class ProxmoxClient {
     return response['data']?.toString() ?? '';
   }
 
+  /// Next free VMID (`GET /cluster/nextid`).
+  Future<int> getNextVmid() async {
+    final response = await _request('GET', '/cluster/nextid');
+    return int.tryParse('${response['data']}') ?? 100;
+  }
+
+  /// Clones [guest] (`POST /nodes/{node}/{qemu|lxc}/{vmid}/clone`). A linked
+  /// clone (`full: false`) never sends a storage. Returns the task UPID.
+  Future<String> cloneGuest(
+    PveResource guest, {
+    required int newVmid,
+    String? name,
+    required bool full,
+    String? storage,
+    String? target,
+    String? pool,
+  }) async {
+    final type = _guestApiPath(guest);
+    String? clean(String? v) => v == null || v.trim().isEmpty ? null : v.trim();
+    final response = await _request(
+      'POST',
+      '/nodes/${guest.node}/$type/${guest.vmid}/clone',
+      body: {
+        'newid': '$newVmid',
+        if (clean(name) != null) 'name': clean(name)!,
+        'full': full ? '1' : '0',
+        if (full && clean(storage) != null) 'storage': clean(storage)!,
+        if (clean(target) != null) 'target': clean(target)!,
+        if (clean(pool) != null) 'pool': clean(pool)!,
+      },
+    );
+    return response['data']?.toString() ?? '';
+  }
+
+  /// Converts [guest] to a template (`POST .../template`). Cannot be undone.
+  Future<String> convertToTemplate(PveResource guest) async {
+    final type = _guestApiPath(guest);
+    final response = await _request(
+      'POST',
+      '/nodes/${guest.node}/$type/${guest.vmid}/template',
+    );
+    return response['data']?.toString() ?? '';
+  }
+
+  /// Whether the user may clone and convert [guest] (VM.Clone and VM.Allocate
+  /// on its path). True when the permissions cannot be read.
+  Future<bool> canCloneGuest(PveResource guest) async {
+    try {
+      final path = '/vms/${guest.vmid}';
+      final response = await _request(
+        'GET',
+        '/access/permissions',
+        queryParameters: {'path': path},
+      );
+      final data = response['data'];
+      if (data is! Map) return true;
+      final privs = data[path];
+      if (privs is! Map) return false;
+      return privs.containsKey('VM.Clone') && privs.containsKey('VM.Allocate');
+    } on Object {
+      return true;
+    }
+  }
+
   /// Changes the description of a snapshot.
   Future<void> updateSnapshotDescription(
     PveResource guest,

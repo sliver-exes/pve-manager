@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:pve_manager/core/widgets/copyable_text.dart';
+import 'package:pve_manager/core/ui/motion.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
@@ -235,7 +238,7 @@ class _GuestPanelState extends State<GuestPanel> {
       _save();
     }
 
-    showModalBottomSheet<void>(
+    showGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -322,7 +325,16 @@ class _GuestPanelState extends State<GuestPanel> {
   Widget _list(BuildContext context, List<PveResource> guests) {
     return AppSection(
       color: Theme.of(context).colorScheme.surface,
-      child: ListView.separated(
+      child: AnimatedSize(
+        duration: motionDuration(context),
+        curve: kEmphasized,
+        alignment: Alignment.topCenter,
+        child: SmoothSwitcher(
+          alignment: Alignment.topCenter,
+          // Same rows in the same order (a refresh) keep the same key: no
+          // fade, no rebuild. A filter or sort change crossfades.
+          child: ListView.separated(
+        key: ValueKey(guests.map((g) => g.id).join(',')),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: guests.length,
@@ -331,6 +343,7 @@ class _GuestPanelState extends State<GuestPanel> {
           final guest = guests[index];
           final selected = guest.id == widget.selectedGuestId;
           return ListTile(
+            key: ValueKey('guest-${guest.id}'),
             selected: selected,
             selectedTileColor: Theme.of(
               context,
@@ -353,10 +366,40 @@ class _GuestPanelState extends State<GuestPanel> {
               '${guest.vmid} · ${guest.node}'
               '${guest.pool == null ? '' : ' · ${guest.pool}'}',
             ),
-            trailing: StatusPill(status: guest.status),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (guest.template) ...[
+                  Container(
+                    key: Key('guestTemplateBadge-${guest.vmid}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      context.l10n.templateBadge,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                StatusPill(status: guest.status),
+              ],
+            ),
             onTap: () => widget.onSelect(guest),
+            onLongPress: () => copyToClipboard(context, guest.name),
           );
         },
+      ),
+        ),
       ),
     );
   }

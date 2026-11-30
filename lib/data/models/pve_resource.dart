@@ -16,6 +16,7 @@ class PveResource {
     this.pool,
     this.tags = const [],
     this.uptime = 0,
+    this.template = false,
   });
 
   factory PveResource.fromJson(Map<String, dynamic> json) {
@@ -48,6 +49,7 @@ class PveResource {
       pool: _nullableText(json['pool']),
       tags: _parseTags(json['tags']),
       uptime: asInt(json['uptime']),
+      template: asInt(json['template']) == 1,
     );
   }
 
@@ -67,6 +69,7 @@ class PveResource {
     pool: _nullableText(json['pool']),
     tags: _parseTags(json['tags']),
     uptime: asInt(json['uptime']),
+    template: json['template'] == true,
   );
 
   Map<String, dynamic> toCacheJson() => {
@@ -84,6 +87,7 @@ class PveResource {
     'pool': pool,
     'tags': tags.join(';'),
     'uptime': uptime,
+    'template': template,
   };
 
   final String id;
@@ -106,6 +110,9 @@ class PveResource {
 
   /// Seconds since start; 0 when stopped.
   final int uptime;
+
+  /// A template (PVE `template=1`): cannot be started, only cloned.
+  final bool template;
 
   bool get isGuest => (type == 'qemu' || type == 'lxc') && vmid != null;
 
@@ -138,6 +145,7 @@ class PveResource {
       pool: pool,
       tags: tags,
       uptime: uptime,
+      template: template,
     );
   }
 
