@@ -1503,4 +1503,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notes => 'Notes';
+
+  @override
+  String get recoveryCode => 'Recovery code';
+
+  @override
+  String get useRecoveryCode => 'Use recovery code';
+
+  @override
+  String get useAuthenticatorCode => 'Use authenticator code';
 }

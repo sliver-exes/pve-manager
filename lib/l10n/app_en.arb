@@ -778,5 +778,8 @@
   "sortCpu": "CPU",
   "sortMemory": "Memory",
   "sortUptime": "Uptime",
-  "notes": "Notes"
+  "notes": "Notes",
+  "recoveryCode": "Recovery code",
+  "useRecoveryCode": "Use recovery code",
+  "useAuthenticatorCode": "Use authenticator code"
 }

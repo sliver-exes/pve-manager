@@ -2751,6 +2751,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notes'**
   String get notes;
+
+  /// No description provided for @recoveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery code'**
+  String get recoveryCode;
+
+  /// No description provided for @useRecoveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Use recovery code'**
+  String get useRecoveryCode;
+
+  /// No description provided for @useAuthenticatorCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Use authenticator code'**
+  String get useAuthenticatorCode;
 }
 
 class _AppLocalizationsDelegate

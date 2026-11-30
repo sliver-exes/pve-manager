@@ -610,11 +610,22 @@ class _TwoFactorDialog extends StatefulWidget {
   State<_TwoFactorDialog> createState() => _TwoFactorDialogState();
 }
 
+/// The response PVE expects: TOTP codes as typed, recovery codes with the
+/// `recovery:` prefix (added here when the user chose "recovery code").
+String twoFactorResponse(String input, {required bool recovery}) {
+  final text = input.trim();
+  if (!recovery || text.toLowerCase().startsWith('recovery:')) {
+    return text;
+  }
+  return 'recovery:$text';
+}
+
 class _TwoFactorDialogState extends State<_TwoFactorDialog> {
   final _controller = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   bool _isSubmitting = false;
+  bool _recovery = false;
   String? _submitError;
 
   @override
@@ -636,7 +647,7 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
     try {
       await widget.client.completeTwoFactor(
         widget.challenge,
-        _controller.text.trim(),
+        twoFactorResponse(_controller.text, recovery: _recovery),
       );
       if (!mounted) {
         return;
@@ -673,9 +684,13 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
                 enabled: !_isSubmitting,
                 autofillHints: const [AutofillHints.oneTimeCode],
                 decoration: InputDecoration(
-                  labelText: l10n.twoFactorCode,
-                  hintText: l10n.twoFactorCodeHint,
-                  prefixIcon: const Icon(Icons.pin_rounded),
+                  labelText: _recovery
+                      ? l10n.recoveryCode
+                      : l10n.twoFactorCode,
+                  hintText: _recovery ? null : l10n.twoFactorCodeHint,
+                  prefixIcon: Icon(
+                    _recovery ? Icons.key_rounded : Icons.pin_rounded,
+                  ),
                 ),
                 keyboardType: TextInputType.text,
                 textInputAction: TextInputAction.done,
@@ -686,6 +701,21 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
                   }
                   return null;
                 },
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('recoveryToggle'),
+                  onPressed: _isSubmitting
+                      ? null
+                      : () => setState(() => _recovery = !_recovery),
+                  icon: Icon(
+                    _recovery ? Icons.pin_rounded : Icons.key_rounded,
+                  ),
+                  label: Text(
+                    _recovery ? l10n.useAuthenticatorCode : l10n.useRecoveryCode,
+                  ),
+                ),
               ),
               if (_submitError != null) ...[
                 const SizedBox(height: 12),
