@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/terminal/pinch_zoom.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
+import 'package:pve_manager/view/terminal_surface/settled_keyboard_inset.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_io.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface_factory.dart';
@@ -99,6 +101,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _io = TerminalIo(
       surface: _surface,
       serial: widget.serialPort != null,
+      resizeDebounce: const Duration(milliseconds: 120),
       isConnected: () => _connectionState == _TerminalConnectionState.connected,
       sendFrame: (frame) => _connection?.socket.add(frame),
       onModifiersChanged: () {
@@ -650,11 +653,12 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final backgroundColor = terminalScreenBackgroundColor(colorScheme);
-    // Read above the Scaffold, which strips this inset from its body.
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Scaffold(
       backgroundColor: backgroundColor,
+      // The terminal and the bar follow the keyboard themselves (see
+      // SettledKeyboardInset): one resize, not one per animation frame.
+      resizeToAvoidBottomInset: false,
       appBar: GlassAppBar(
         backgroundColor: backgroundColor,
         title: Text(widget.title),
@@ -710,66 +714,92 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  IgnorePointer(
-                    ignoring:
-                        _connectionState == _TerminalConnectionState.connecting,
-                    child: RepaintBoundary(
-                      child: _withPinchZoom(
-                        _surface.buildView(
-                          context,
-                          autofocus: _isInputEnabled,
-                          onKeyEvent: _handleTerminalKeyEvent,
+      body: SettledKeyboardInset(
+        builder: (context, raw, settled) {
+          final navPad = MediaQuery.viewPaddingOf(context).bottom;
+          final barRows = 2 * terminalShortcutCellExtent;
+          // The terminal is sized from the settled inset (one resize); the
+          // bar follows the live inset so it rides the keyboard animation.
+          final terminalBottom =
+              math.max(settled, navPad) +
+              (_connectionState != _TerminalConnectionState.connecting &&
+                      _extraKeysMode.visibleFor(settled)
+                  ? barRows
+                  : 0);
+          return Stack(
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                bottom: terminalBottom,
+                child: SafeArea(
+                  bottom: false,
+                  child: Stack(
+                    children: [
+                      IgnorePointer(
+                        ignoring:
+                            _connectionState ==
+                            _TerminalConnectionState.connecting,
+                        child: RepaintBoundary(
+                          child: _withPinchZoom(
+                            _surface.buildView(
+                              context,
+                              autofocus: _isInputEnabled,
+                              onKeyEvent: _handleTerminalKeyEvent,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      if (_connectionState ==
+                          _TerminalConnectionState.connecting)
+                        Positioned.fill(
+                          child: _TerminalLoadingView(
+                            label: context.l10n.terminalConnecting,
+                          ),
+                        )
+                      else if (_statusMessage != null)
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          top: 12,
+                          child: _TerminalStatusBanner(
+                            state: _connectionState,
+                            message: _statusMessage!,
+                          ),
+                        ),
+                    ],
                   ),
-                  if (_connectionState == _TerminalConnectionState.connecting)
-                    Positioned.fill(
-                      child: _TerminalLoadingView(
-                        label: context.l10n.terminalConnecting,
-                      ),
-                    )
-                  else if (_statusMessage != null)
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      top: 12,
-                      child: _TerminalStatusBanner(
-                        state: _connectionState,
-                        message: _statusMessage!,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (_connectionState != _TerminalConnectionState.connecting)
-              ExtraKeysBarGate(
-                mode: _extraKeysMode,
-                keyboardInset: keyboardInset,
-                child: AnimatedBuilder(
-                  animation: _surface.selectionChanges,
-                  builder: (context, _) {
-                    return TerminalExtraKeysBar(
-                      ctrl: _ctrl.state,
-                      alt: _alt.state,
-                      onKey: _sendSpecialKey,
-                      onText: _sendShortcutText,
-                      onToggleCtrl: _tapCtrl,
-                      onToggleAlt: _tapAlt,
-                      onFocusKeyboard: _focusKeyboard,
-                      onToggleKeyboard: _toggleKeyboard,
-                    );
-                  },
                 ),
               ),
-          ],
-        ),
+              if (_connectionState != _TerminalConnectionState.connecting)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: raw,
+                  child: ExtraKeysBarGate(
+                    mode: _extraKeysMode,
+                    keyboardInset: raw,
+                    child: AnimatedBuilder(
+                      animation: _surface.selectionChanges,
+                      builder: (context, _) {
+                        return TerminalExtraKeysBar(
+                          ctrl: _ctrl.state,
+                          alt: _alt.state,
+                          onKey: _sendSpecialKey,
+                          onText: _sendShortcutText,
+                          onToggleCtrl: _tapCtrl,
+                          onToggleAlt: _tapAlt,
+                          onFocusKeyboard: _focusKeyboard,
+                          onToggleKeyboard: _toggleKeyboard,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

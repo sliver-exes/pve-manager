@@ -22,6 +22,7 @@ class TerminalIo {
     required this.isConnected,
     this.serial = false,
     this.onModifiersChanged,
+    this.resizeDebounce = Duration.zero,
     this.outputFlushDelay = const Duration(milliseconds: 16),
     this.suppressTimeout = const Duration(seconds: 2),
     this.promptCap = const Duration(seconds: 20),
@@ -30,9 +31,7 @@ class TerminalIo {
   }) : ctrl = ctrl ?? StickyModifier(),
        alt = alt ?? StickyModifier() {
     _inputSub = surface.input.listen(_onSurfaceInput);
-    _resizeSub = surface.resizes.listen(
-      (size) => sendResize(size.cols, size.rows),
-    );
+    _resizeSub = surface.resizes.listen(_onSurfaceResize);
     _outputBytes = StreamController<List<int>>();
     _outputTextSub = _outputBytes.stream
         .transform(const Utf8Decoder(allowMalformed: true))
@@ -46,6 +45,10 @@ class TerminalIo {
 
   /// Called after Ctrl/Alt were consumed by a key (the bar redraws).
   final void Function()? onModifiersChanged;
+
+  /// Trailing debounce of resize frames: a burst of grid changes (keyboard
+  /// animation, pinch zoom) sends one frame with the final size.
+  final Duration resizeDebounce;
 
   final Duration outputFlushDelay;
   final Duration suppressTimeout;
@@ -79,8 +82,24 @@ class TerminalIo {
   final StringBuffer _pendingInput = StringBuffer();
   bool _inputFlushScheduled = false;
 
+  Timer? _resizeTimer;
+
+  void _onSurfaceResize(TerminalSurfaceSize size) {
+    if (resizeDebounce == Duration.zero) {
+      sendResize(size.cols, size.rows);
+      return;
+    }
+    _resizeTimer?.cancel();
+    _resizeTimer = Timer(resizeDebounce, () {
+      if (!_disposed) {
+        sendResize(surface.cols, surface.rows);
+      }
+    });
+  }
+
   void dispose() {
     _disposed = true;
+    _resizeTimer?.cancel();
     _outputFlushTimer?.cancel();
     _suppressTimer?.cancel();
     _promptCapTimer?.cancel();
