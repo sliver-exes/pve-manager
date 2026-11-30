@@ -212,7 +212,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                   child: Text(
                     l10n.selectAutoRefreshInterval,
                     style: Theme.of(context).textTheme.titleMedium,

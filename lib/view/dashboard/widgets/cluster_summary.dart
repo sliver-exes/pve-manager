@@ -86,7 +86,7 @@ class _MetricTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             value,
             style: Theme.of(

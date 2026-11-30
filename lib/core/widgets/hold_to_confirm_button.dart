@@ -67,7 +67,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
                 children: [
                   Container(
                     height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     alignment: Alignment.center,
                     color: scheme.primary,
                     child: Text(

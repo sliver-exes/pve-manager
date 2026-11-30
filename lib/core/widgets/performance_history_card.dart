@@ -67,8 +67,8 @@ class PerformanceHistoryCard extends StatelessWidget {
     return GlassCard(
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: compact ? 12 : 18,
-          vertical: 18,
+          horizontal: compact ? 12 : 16,
+          vertical: 16,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,7 +81,7 @@ class PerformanceHistoryCard extends StatelessWidget {
               maxValue: cpuMax,
               valueLabelBuilder: percent,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             _PerformanceTitle(
               title: context.l10n.memoryHistory,
               trailing: context.l10n.totalMemory(bytes(memoryTotal)),
@@ -94,7 +94,7 @@ class PerformanceHistoryCard extends StatelessWidget {
               valueLabelBuilder: percent,
               lineColor: colorScheme.secondary,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             _PerformanceTitle(title: context.l10n.networkIo),
             const SizedBox(height: 16),
             MetricHistoryChart(
@@ -105,7 +105,7 @@ class PerformanceHistoryCard extends StatelessWidget {
               lineColor: colorScheme.tertiary,
             ),
             if (showDiskIo) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               _PerformanceTitle(title: context.l10n.diskIo),
               const SizedBox(height: 16),
               MetricHistoryChart(

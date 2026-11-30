@@ -392,7 +392,7 @@ class _ListFooter extends StatelessWidget {
       return SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -414,7 +414,7 @@ class _ListFooter extends StatelessWidget {
       return SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton.tonalIcon(
             onPressed: onLoadMore,
             icon: const Icon(Icons.refresh_rounded),
@@ -431,7 +431,7 @@ class _ListFooter extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: OutlinedButton.icon(
           onPressed: onLoadMore,
           icon: const Icon(Icons.expand_more_rounded),
@@ -459,6 +459,11 @@ class _TaskList extends StatelessWidget {
         return GlassCard(
           child: ListTile(
             onTap: () => onOpen(task),
+            leading: Icon(
+              task.isRunning
+                  ? Icons.autorenew_rounded
+                  : Icons.assignment_rounded,
+            ),
             title: Text(task.type),
             subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),
             trailing: StatusPill(

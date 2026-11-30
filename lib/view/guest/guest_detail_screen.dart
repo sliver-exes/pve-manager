@@ -25,6 +25,7 @@ import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/widgets/menu_row.dart';
 
 class GuestDetailScreen extends StatefulWidget {
   const GuestDetailScreen({
@@ -500,7 +501,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
             dimension: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Text(_pendingLabel(l10n, pending)),
         ],
       );
@@ -557,12 +558,28 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
             tooltip: l10n.moreActions,
             onSelected: _onMoreSelected,
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'backup', child: Text(l10n.backupNow)),
+              PopupMenuItem(
+                value: 'backup',
+                child: MenuRow(
+                  icon: Icons.backup_rounded,
+                  label: l10n.backupNow,
+                ),
+              ),
               PopupMenuItem(
                 value: 'restore',
-                child: Text(l10n.restoreBackup),
+                child: MenuRow(
+                  icon: Icons.settings_backup_restore_rounded,
+                  label: l10n.restoreBackup,
+                ),
               ),
-              PopupMenuItem(value: 'delete', child: Text(l10n.deleteGuest)),
+              PopupMenuItem(
+                value: 'delete',
+                child: MenuRow(
+                  icon: Icons.delete_outline_rounded,
+                  label: l10n.deleteGuest,
+                  destructive: true,
+                ),
+              ),
             ],
           ),
         ],
@@ -618,20 +635,20 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                       StatusPill(status: guest.status),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   UsageLine(
                     label: 'CPU',
                     value: guest.cpu,
                     text: percent(guest.cpu),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   UsageLine(
                     label: l10n.memory,
                     value: guest.memoryRatio,
                     text:
                         '${bytes(guest.memoryUsed)} / ${bytes(guest.memoryTotal)}',
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   UsageLine(
                     label: l10n.disk,
                     value: guest.diskRatio,
@@ -641,7 +658,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                     isLoading: isDiskUsageLoading,
                   ),
                   if (powerControl != null) ...[
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     SizedBox(width: double.infinity, child: powerControl),
                   ],
                 ],

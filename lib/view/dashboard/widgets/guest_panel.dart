@@ -5,6 +5,7 @@ import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 /// Status filter of the guest list.
 enum GuestStatusFilter { all, running, stopped }
@@ -62,7 +63,7 @@ class _GuestPanelState extends State<GuestPanel> {
     final l10n = context.l10n;
     final allGuests = widget.guests;
     if (allGuests.isEmpty) {
-      return EmptyState(text: l10n.noGuests);
+      return EmptyState(text: l10n.noGuests, icon: Icons.dns_rounded);
     }
 
     final pools = <String>{
@@ -103,6 +104,14 @@ class _GuestPanelState extends State<GuestPanel> {
             for (final f in GuestStatusFilter.values)
               ChoiceChip(
                 key: Key('guestStatusChip-${f.name}'),
+                avatar: Icon(
+                  switch (f) {
+                    GuestStatusFilter.all => Icons.apps_rounded,
+                    GuestStatusFilter.running => Icons.play_circle_rounded,
+                    GuestStatusFilter.stopped => Icons.stop_circle_rounded,
+                  },
+                  size: AppIconSize.chip + 2,
+                ),
                 label: Text(statusLabel(f)),
                 selected: _status == f,
                 onSelected: (_) => setState(() => _status = f),
@@ -110,6 +119,10 @@ class _GuestPanelState extends State<GuestPanel> {
             for (final pool in pools)
               FilterChip(
                 key: Key('guestPoolChip-$pool'),
+                avatar: const Icon(
+                  Icons.folder_rounded,
+                  size: AppIconSize.chip + 2,
+                ),
                 label: Text(l10n.filterPool(pool)),
                 selected: activePool == pool,
                 onSelected: (on) => setState(() => _pool = on ? pool : null),
@@ -118,7 +131,7 @@ class _GuestPanelState extends State<GuestPanel> {
         ),
         const SizedBox(height: 8),
         if (guests.isEmpty)
-          EmptyState(text: l10n.noMatches)
+          EmptyState(text: l10n.noMatches, icon: Icons.search_off_rounded)
         else
           _list(context, guests),
       ],
@@ -142,6 +155,7 @@ class _GuestPanelState extends State<GuestPanel> {
               context,
             ).colorScheme.primaryContainer.withValues(alpha: 0.42),
             leading: CircleAvatar(
+              radius: 18,
               backgroundColor: Theme.of(
                 context,
               ).colorScheme.surfaceContainerHighest,
@@ -149,6 +163,7 @@ class _GuestPanelState extends State<GuestPanel> {
                 guest.type == 'qemu'
                     ? Icons.desktop_windows_rounded
                     : Icons.inventory_2_rounded,
+                size: AppIconSize.list,
               ),
             ),
             title: Text(guest.name, overflow: TextOverflow.ellipsis),

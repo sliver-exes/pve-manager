@@ -24,7 +24,7 @@ class InlineMessage extends StatelessWidget {
       child: Row(
         children: [
           Icon(icon, color: color),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(child: Text(text)),
         ],
       ),

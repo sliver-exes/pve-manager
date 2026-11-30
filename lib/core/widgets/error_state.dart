@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 class ErrorState extends StatelessWidget {
   const ErrorState({required this.message, required this.onRetry, super.key});
@@ -12,18 +13,18 @@ class ErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               Icons.cloud_off_rounded,
-              size: 48,
+              size: AppIconSize.empty,
               color: Theme.of(context).colorScheme.error,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),

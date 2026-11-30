@@ -52,7 +52,7 @@ class UsageLine extends StatelessWidget {
                 if (!alignRight) const SizedBox(width: _edgeTextWidth),
               ],
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             isLoading
                 ? const LinearProgressIndicator()
                 : GlassProgressBar(value: value.clamp(0, 1)),

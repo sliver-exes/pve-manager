@@ -11,6 +11,8 @@ import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/widgets/menu_row.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 const _cpuTypeOptions = <String>[
   'host',
@@ -485,6 +487,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
                     final editable = _isDisplayEditable(guestConfig, entry.key);
                     return GlassCard(
                       child: ListTile(
+                        leading: Icon(_configIcon(entry.key)),
                         title: Text(
                           _configLabel(l10n, entry.key),
                           style: const TextStyle(fontWeight: FontWeight.w700),
@@ -525,7 +528,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
           if (_isSaving)
             const Positioned.fill(
               child: ColoredBox(
-                color: Color(0x33000000),
+                color: AppPalette.imageShade,
                 child: Center(child: CircularProgressIndicator()),
               ),
             ),
@@ -544,6 +547,31 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       },
       child: scaffold,
     );
+  }
+
+  IconData _configIcon(String key) {
+    if (_isNetworkKey(key)) {
+      return Icons.lan_rounded;
+    }
+    if (RegExp(r'^(scsi|sata|ide|virtio|rootfs|mp|unused|efidisk|tpmstate)')
+        .hasMatch(key)) {
+      return Icons.storage_rounded;
+    }
+    return switch (key) {
+      'agent' => Icons.support_agent_rounded,
+      'arch' || 'machine' || 'bios' => Icons.developer_board_rounded,
+      'boot' => Icons.power_settings_new_rounded,
+      'cores' || 'cpu' || 'cpuunits' || 'sockets' => Icons.memory_rounded,
+      'features' || 'scsihw' => Icons.tune_rounded,
+      'memory' || 'swap' => Icons.sd_card_rounded,
+      'name' || 'hostname' => Icons.badge_rounded,
+      'ostype' => Icons.computer_rounded,
+      'onboot' => Icons.restart_alt_rounded,
+      'serial0' || 'serial1' => Icons.terminal_rounded,
+      'tags' => Icons.sell_rounded,
+      'vga' => Icons.monitor_rounded,
+      _ => Icons.settings_rounded,
+    };
   }
 
   String _configLabel(AppLocalizations l10n, String key) {
@@ -903,13 +931,34 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       onSelected: (action) => _runDiskAction(action, key, value),
       itemBuilder: (_) => [
         if (cdrom) ...[
-          PopupMenuItem(value: 'mount', child: Text(l10n.isoMount)),
+          PopupMenuItem(
+            value: 'mount',
+            child: MenuRow(icon: Icons.album_rounded, label: l10n.isoMount),
+          ),
           if (!empty)
-            PopupMenuItem(value: 'eject', child: Text(l10n.isoEject)),
+            PopupMenuItem(
+              value: 'eject',
+              child: MenuRow(
+                icon: Icons.eject_rounded,
+                label: l10n.isoEject,
+              ),
+            ),
         ] else ...[
           if (!key.startsWith('efidisk') && !key.startsWith('tpmstate'))
-            PopupMenuItem(value: 'resize', child: Text(l10n.diskResize)),
-          PopupMenuItem(value: 'move', child: Text(l10n.diskMove)),
+            PopupMenuItem(
+              value: 'resize',
+              child: MenuRow(
+                icon: Icons.open_in_full_rounded,
+                label: l10n.diskResize,
+              ),
+            ),
+          PopupMenuItem(
+            value: 'move',
+            child: MenuRow(
+              icon: Icons.drive_file_move_rounded,
+              label: l10n.diskMove,
+            ),
+          ),
         ],
       ],
     );
@@ -1761,12 +1810,14 @@ class _NetworkConfigDialogState extends State<_NetworkConfigDialog> {
       ),
       const SizedBox(height: 4),
       SwitchListTile(
+        secondary: const Icon(Icons.shield_rounded),
         value: _firewall,
         title: Text(l10n.firewall),
         contentPadding: EdgeInsets.zero,
         onChanged: (value) => setState(() => _firewall = value),
       ),
       SwitchListTile(
+        secondary: const Icon(Icons.link_off_rounded),
         value: _linkDown,
         title: Text(l10n.disconnected),
         contentPadding: EdgeInsets.zero,
@@ -1841,6 +1892,7 @@ class _NetworkConfigDialogState extends State<_NetworkConfigDialog> {
       ),
       const SizedBox(height: 4),
       SwitchListTile(
+        secondary: const Icon(Icons.shield_rounded),
         value: _firewall,
         title: Text(l10n.firewall),
         contentPadding: EdgeInsets.zero,

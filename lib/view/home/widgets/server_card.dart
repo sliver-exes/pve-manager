@@ -4,6 +4,7 @@ import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/widgets/menu_row.dart';
 
 /// What the overflow menu (and the long-press sheet) of a server can do.
 enum ServerCardAction { edit, duplicate, delete }
@@ -41,7 +42,7 @@ class ServerCard extends StatelessWidget {
         onTap: isConnecting ? null : onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           child: Stack(
             alignment: Alignment.centerRight,
             children: [
@@ -81,24 +82,28 @@ class ServerCard extends StatelessWidget {
                           itemBuilder: (context) => [
                             PopupMenuItem(
                               value: ServerCardAction.edit,
-                              child: Text(l10n.edit),
+                              child: MenuRow(icon: Icons.edit_rounded, label: l10n.edit),
                             ),
                             PopupMenuItem(
                               value: ServerCardAction.duplicate,
-                              child: Text(l10n.duplicate),
+                              child: MenuRow(
+                                icon: Icons.copy_rounded,
+                                label: l10n.duplicate,
+                              ),
                             ),
                             PopupMenuItem(
                               value: ServerCardAction.delete,
-                              child: Text(
-                                l10n.delete,
-                                style: TextStyle(color: colorScheme.error),
+                              child: MenuRow(
+                                icon: Icons.delete_outline_rounded,
+                                label: l10n.delete,
+                                destructive: true,
                               ),
                             ),
                           ],
                         ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Text(
                     server.origin,
                     maxLines: 1,

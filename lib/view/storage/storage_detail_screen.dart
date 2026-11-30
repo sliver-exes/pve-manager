@@ -328,7 +328,10 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
       return _buildOverview(context, detail);
     }
     if (section.contentType == null) {
-      return EmptyState(text: context.l10n.storageSectionUnsupported);
+      return EmptyState(
+        text: context.l10n.storageSectionUnsupported,
+        icon: Icons.block_rounded,
+      );
     }
 
     return FutureBuilder<List<PveStorageContent>>(
@@ -351,7 +354,10 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
 
         final content = snapshot.data ?? const <PveStorageContent>[];
         if (content.isEmpty) {
-          return EmptyState(text: context.l10n.storageNoContent);
+          return EmptyState(
+            text: context.l10n.storageNoContent,
+            icon: Icons.folder_open_rounded,
+          );
         }
         return _buildContentList(context, content);
       },
@@ -374,13 +380,13 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               UsageLine(
                 label: l10n.storageCapacity,
                 value: status.usedFraction,
                 text: '${bytes(status.used)} / ${bytes(status.total)}',
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               _StorageInfoRow(
                 label: l10n.storageAvailable,
                 value: bytes(status.available),
@@ -586,7 +592,7 @@ class _StorageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      child: Padding(padding: const EdgeInsets.all(18), child: child),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
   }
 }

@@ -27,6 +27,7 @@ import 'package:pve_manager/view/node/node_tasks_logs_screen.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 class NodeDetailScreen extends StatefulWidget {
   const NodeDetailScreen({
@@ -552,7 +553,7 @@ class _SystemInfoCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _CardTitle(title: l10n.systemInfo),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           if (cpuModel != null)
             _InfoRow(label: l10n.processor, value: cpuModel),
           _InfoRow(
@@ -740,21 +741,21 @@ class _ResourceUsageCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _CardTitle(title: l10n.resourceUsage),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           UsageLine(label: 'CPU', value: status.cpu, text: percent(status.cpu)),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           UsageLine(
             label: l10n.memory,
             value: status.memoryRatio,
             text: '${bytes(status.memoryUsed)} / ${bytes(status.memoryTotal)}',
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           UsageLine(
             label: l10n.swap,
             value: status.swapRatio,
             text: '${bytes(status.swapUsed)} / ${bytes(status.swapTotal)}',
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           UsageLine(
             label: l10n.rootPartition,
             value: status.rootRatio,
@@ -824,7 +825,7 @@ class _DetailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      child: Padding(padding: const EdgeInsets.all(18), child: child),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
   }
 }
@@ -1043,12 +1044,12 @@ class _HardwareSection extends StatelessWidget {
                   for (final fan in hardware.fans)
                     if (fan.fault)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.only(bottom: 8),
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: StatusGlowChip(
                             label: l10n.fanFault(_fanName(fan.label)),
-                            color: Colors.red,
+                            color: AppPalette.danger,
                             icon: Icons.warning_amber_rounded,
                           ),
                         ),
@@ -1118,6 +1119,7 @@ class _CpuTemperatureRows extends StatelessWidget {
         if (cores.length > 1)
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
+            leading: const Icon(Icons.memory_rounded),
             title: Text(l10n.hwAllCores),
             children: [
               for (final core in cores)
@@ -1155,10 +1157,13 @@ class _NicRow extends StatelessWidget {
       if (nic.operstate.isNotEmpty) nic.operstate,
     ].join(' · ');
     final color = nic.isSlow
-        ? Colors.amber.shade700
+        ? ensureContrast(
+              AppPalette.warning,
+              Theme.of(context).colorScheme.surface,
+            )
         : Theme.of(context).colorScheme.onSurface;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Text(
         text,
         key: ValueKey('nic-${nic.name}'),

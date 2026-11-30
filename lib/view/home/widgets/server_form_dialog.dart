@@ -4,6 +4,7 @@ import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/core/utils/proxmox_url.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 class ServerFormDialog extends StatefulWidget {
   const ServerFormDialog({this.server, this.initialOrigin, super.key});
@@ -329,7 +330,7 @@ class _RealmSelector extends StatelessWidget {
               children: [
                 Icon(
                   selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                  size: 20,
+                  size: AppIconSize.menu,
                   color: selected
                       ? colorScheme.primary
                       : colorScheme.onSurfaceVariant,

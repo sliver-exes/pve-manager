@@ -49,7 +49,7 @@ class StaleBanner extends StatelessWidget {
         key: const Key('staleBanner'),
         onTap: onRetry,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
               Icon(
@@ -57,7 +57,7 @@ class StaleBanner extends StatelessWidget {
                 size: 20,
                 color: scheme.onErrorContainer,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   text,

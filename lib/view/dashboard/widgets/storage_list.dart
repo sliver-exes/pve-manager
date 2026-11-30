@@ -24,11 +24,17 @@ class StorageList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (permissionDenied) {
-      return EmptyState(text: context.l10n.noPermission);
+      return EmptyState(
+        text: context.l10n.noPermission,
+        icon: Icons.lock_outline_rounded,
+      );
     }
 
     if (storages.isEmpty) {
-      return EmptyState(text: context.l10n.noStorage);
+      return EmptyState(
+        text: context.l10n.noStorage,
+        icon: Icons.storage_rounded,
+      );
     }
 
     return GlassCard(
@@ -49,14 +55,14 @@ class StorageList extends StatelessWidget {
                   ? colorScheme.primaryContainer.withValues(alpha: 0.42)
                   : Colors.transparent,
               child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
                         const Icon(Icons.storage_rounded),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             storage.name,
@@ -72,7 +78,7 @@ class StorageList extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     UsageLine(
                       label: context.l10n.capacity,
                       value: storage.diskRatio,

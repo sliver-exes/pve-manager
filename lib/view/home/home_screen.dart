@@ -18,6 +18,7 @@ import 'package:pve_manager/view/home/widgets/server_card.dart';
 import 'package:pve_manager/view/home/widgets/server_form_dialog.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 const double _settingsSidebarWidth = 400;
 const double _settingsSidebarBreakpoint = 840;
@@ -349,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> {
         barrierLabel: MaterialLocalizations.of(
           context,
         ).modalBarrierDismissLabel,
-        barrierColor: Colors.black.withValues(alpha: 0.24),
+        barrierColor: AppPalette.scrim,
         transitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (context, animation, secondaryAnimation) {
           return Align(

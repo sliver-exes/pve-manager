@@ -60,7 +60,7 @@ class _SkeletonListState extends State<SkeletonList>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       bar(0.5, 18),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       bar(0.9, 10),
                       const SizedBox(height: 8),
                       bar(0.7, 10),

@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/ui/glass_page_transitions.dart';
 
 /// Accent colour choices. [dynamic] uses Material You when the device has it.
 enum AccentChoice {
-  crimson(Color(0xffdc143c)),
-  cyan(Color(0xff22d3ee)),
-  purple(Color(0xff9b6bff)),
-  green(Color(0xff34d399)),
-  dynamic(Color(0xffdc143c));
+  crimson(AppPalette.crimson),
+  cyan(AppPalette.cyan),
+  purple(AppPalette.purple),
+  green(AppPalette.green),
+  dynamic(AppPalette.crimson);
 
   const AccentChoice(this.color);
 
@@ -46,35 +47,35 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   bool get dark => brightness == Brightness.dark;
 
   // Background gradient.
-  Color get bgTop => dark ? const Color(0xff07080c) : const Color(0xfff4f5f9);
+  Color get bgTop => dark ? AppPalette.darkBgTop : AppPalette.lightBgTop;
   Color get bgBottom =>
-      dark ? const Color(0xff0f1118) : const Color(0xffe3e6ee);
+      dark ? AppPalette.darkBgBottom : AppPalette.lightBgBottom;
 
   /// Frosted card fill: about 7% white (dark) or 60% white (light).
   Color get cardFill => reduceTransparency
       ? Color.alphaBlend(
           accent.withValues(alpha: 0.05),
-          dark ? const Color(0xff181b23) : const Color(0xfffbfbfd),
+          dark ? AppPalette.darkSolidCard : AppPalette.lightSolidCard,
         )
       : (dark
-            ? Colors.white.withValues(alpha: 0.07)
-            : Colors.white.withValues(alpha: 0.62));
+            ? AppPalette.white.withValues(alpha: 0.07)
+            : AppPalette.white.withValues(alpha: 0.62));
 
   Color get cardBorder => dark
-      ? Colors.white.withValues(alpha: 0.12)
-      : Colors.white.withValues(alpha: 0.85);
+      ? AppPalette.white.withValues(alpha: 0.12)
+      : AppPalette.white.withValues(alpha: 0.85);
 
-  Color get cardHighlight => Colors.white.withValues(alpha: dark ? 0.08 : 0.5);
+  Color get cardHighlight => AppPalette.white.withValues(alpha: dark ? 0.08 : 0.5);
 
-  Color get shadow => Colors.black.withValues(alpha: dark ? 0.35 : 0.08);
+  Color get shadow => AppPalette.black.withValues(alpha: dark ? 0.35 : 0.08);
 
   /// Translucent chrome (bars, sheets, dialogs) on top of a real blur, or
   /// solid when transparency is reduced.
   Color get chromeFill => reduceTransparency
-      ? (dark ? const Color(0xff13151c) : const Color(0xfff6f7fa))
+      ? (dark ? AppPalette.darkSolidChrome : AppPalette.lightSolidChrome)
       : (dark
-            ? const Color(0xff0d0f15).withValues(alpha: 0.62)
-            : Colors.white.withValues(alpha: 0.66));
+            ? AppPalette.darkGlassChrome.withValues(alpha: 0.62)
+            : AppPalette.white.withValues(alpha: 0.66));
 
   double get blurSigma => 24;
 
@@ -131,39 +132,61 @@ ThemeData buildGlassTheme({
           brightness: brightness,
         ).copyWith(
           primary: dark ? accent.color : _deepen(accent.color),
-          onPrimary: dark ? Colors.black : Colors.white,
+          onPrimary: dark ? AppPalette.black : AppPalette.white,
         );
-  final accentColor = base.primary;
+  final surface = dark ? AppPalette.darkSurface : AppPalette.lightSurface;
+  final onSurface = dark ? AppPalette.darkOnSurface : AppPalette.lightOnSurface;
+  final onSurfaceVariant = dark
+      ? AppPalette.darkOnSurfaceVariant
+      : AppPalette.lightOnSurfaceVariant;
+  final isDynamic = accent == AccentChoice.dynamic && dynamicScheme != null;
   final scheme = base.copyWith(
-    surface: dark ? const Color(0xff0b0d12) : const Color(0xffeef0f5),
+    // AA: the accent must read on the surface and carry its own label.
+    primary: isDynamic
+        ? base.primary
+        : ensureContrast(base.primary, surface, min: 4.5),
+    surface: surface,
+    onSurface: onSurface,
+    onSurfaceVariant: onSurfaceVariant,
+    outline: dark ? AppPalette.darkOutline : AppPalette.lightOutline,
     surfaceContainerLowest: dark
-        ? const Color(0xff090a0f)
-        : const Color(0xfff8f9fc),
+        ? AppPalette.darkSurfaceLowest
+        : AppPalette.lightSurfaceLowest,
     surfaceContainerLow: dark
-        ? const Color(0xff10121a)
-        : const Color(0xfff2f4f8),
-    surfaceContainer: dark ? const Color(0xff161922) : const Color(0xffeceff4),
+        ? AppPalette.darkSurfaceLow
+        : AppPalette.lightSurfaceLow,
+    surfaceContainer: dark
+        ? AppPalette.darkSurfaceContainer
+        : AppPalette.lightSurfaceContainer,
     surfaceContainerHigh: dark
-        ? const Color(0xff1c202a)
-        : const Color(0xffe6e9f0),
+        ? AppPalette.darkSurfaceHigh
+        : AppPalette.lightSurfaceHigh,
     surfaceContainerHighest: dark
-        ? const Color(0xff232834)
-        : const Color(0xffdfe3eb),
+        ? AppPalette.darkSurfaceHighest
+        : AppPalette.lightSurfaceHighest,
     outlineVariant: dark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.10),
+        ? AppPalette.white.withValues(alpha: 0.12)
+        : AppPalette.black.withValues(alpha: 0.10),
   );
 
+  final accentColor = scheme.primary;
   final tokens = GlassTokens(
     brightness: brightness,
     accent: accentColor,
     reduceTransparency: reduceTransparency,
   );
-  const radius = BorderRadius.all(Radius.circular(20));
+  const radius = BorderRadius.all(Radius.circular(AppRadius.card));
+  final textTheme = buildAppTextTheme(onSurface);
 
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
+    fontFamily: 'Inter',
+    textTheme: textTheme,
+    primaryTextTheme: textTheme,
+    visualDensity: VisualDensity.compact,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    iconTheme: IconThemeData(color: onSurfaceVariant, size: AppIconSize.list),
     extensions: [tokens],
     scaffoldBackgroundColor: Colors.transparent,
     canvasColor: scheme.surfaceContainer,
@@ -182,11 +205,10 @@ ThemeData buildGlassTheme({
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-        color: scheme.onSurface,
-      ),
+      toolbarHeight: 52,
+      titleTextStyle: textTheme.titleLarge?.copyWith(fontSize: 19),
+      iconTheme: IconThemeData(color: onSurface, size: 22),
+      actionsIconTheme: IconThemeData(color: onSurface, size: 22),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
@@ -205,9 +227,11 @@ ThemeData buildGlassTheme({
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.sheet),
         side: BorderSide(color: tokens.cardBorder),
       ),
+      titleTextStyle: textTheme.titleLarge,
+      contentTextStyle: textTheme.bodyMedium,
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: Colors.transparent,
@@ -219,29 +243,39 @@ ThemeData buildGlassTheme({
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: dark ? const Color(0xff171a23) : const Color(0xfffbfbfd),
+      color: dark ? AppPalette.darkMenu : AppPalette.lightMenu,
+      textStyle: textTheme.bodyMedium,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         side: BorderSide(color: tokens.cardBorder),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? const Color(0xff222633) : const Color(0xff2b2f3a),
-      contentTextStyle: const TextStyle(color: Colors.white),
+      backgroundColor: dark ? AppPalette.darkSnack : AppPalette.lightSnack,
+      contentTextStyle: textTheme.bodyMedium?.copyWith(
+        color: AppPalette.white,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     dividerTheme: DividerThemeData(
       color: dark
-          ? Colors.white.withValues(alpha: 0.08)
-          : Colors.black.withValues(alpha: 0.08),
+          ? AppPalette.white.withValues(alpha: 0.08)
+          : AppPalette.black.withValues(alpha: 0.08),
+      space: 1,
+      thickness: 1,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.md,
+      ),
       fillColor: dark
-          ? Colors.white.withValues(alpha: 0.05)
-          : Colors.white.withValues(alpha: 0.6),
+          ? AppPalette.white.withValues(alpha: 0.05)
+          : AppPalette.white.withValues(alpha: 0.6),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: tokens.cardBorder),
@@ -256,23 +290,66 @@ ThemeData buildGlassTheme({
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
+      height: 64,
+      labelTextStyle: WidgetStatePropertyAll(textTheme.labelMedium),
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       indicatorColor: accentColor.withValues(alpha: 0.22),
     ),
     chipTheme: ChipThemeData(
+      labelStyle: textTheme.labelLarge,
+      labelPadding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(999),
         side: BorderSide(color: tokens.cardBorder),
       ),
       backgroundColor: Colors.transparent,
     ),
-    listTileTheme: const ListTileThemeData(
-      shape: RoundedRectangleBorder(borderRadius: radius),
+    listTileTheme: ListTileThemeData(
+      shape: const RoundedRectangleBorder(borderRadius: radius),
+      dense: true,
+      minTileHeight: kAppRowHeight,
+      minVerticalPadding: AppSpace.xs,
+      horizontalTitleGap: AppSpace.md,
+      minLeadingWidth: AppIconSize.list,
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+      iconColor: onSurfaceVariant,
+      titleTextStyle: textTheme.bodyLarge,
+      subtitleTextStyle: textTheme.bodySmall?.copyWith(
+        color: onSurfaceVariant,
+      ),
+      leadingAndTrailingTextStyle: textTheme.labelMedium,
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: _buttonStyle(textTheme)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: _buttonStyle(textTheme),
+    ),
+    textButtonTheme: TextButtonThemeData(style: _buttonStyle(textTheme)),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        iconSize: 22,
+        visualDensity: VisualDensity.compact,
+      ),
+    ),
+    expansionTileTheme: ExpansionTileThemeData(
+      tilePadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+      iconColor: onSurfaceVariant,
+      collapsedIconColor: onSurfaceVariant,
     ),
   );
 }
+
+ButtonStyle _buttonStyle(TextTheme t) => ButtonStyle(
+  minimumSize: const WidgetStatePropertyAll(Size(64, 40)),
+  padding: const WidgetStatePropertyAll(
+    EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm),
+  ),
+  textStyle: WidgetStatePropertyAll(t.labelLarge),
+  iconSize: const WidgetStatePropertyAll(AppIconSize.list),
+  visualDensity: VisualDensity.compact,
+);
 
 Color _deepen(Color c) {
   final hsl = HSLColor.fromColor(c);

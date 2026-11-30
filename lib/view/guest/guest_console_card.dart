@@ -75,6 +75,7 @@ class GuestConsoleCard extends StatelessWidget {
           if (hasSerial && showDisplay)
             SwitchListTile(
               key: const ValueKey('console-has-desktop'),
+              secondary: const Icon(Icons.desktop_windows_rounded),
               contentPadding: EdgeInsets.zero,
               dense: true,
               title: Text(l10n.hasDesktopPreference),
@@ -152,10 +153,10 @@ class _NoSerialInfo extends StatelessWidget {
                 Expanded(child: Text(l10n.noSerialConsoleIntro)),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text('1. ${l10n.noSerialConsoleStepHost}'),
             _CommandRow(command: 'qm set $vmid -serial0 socket'),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text('2. ${l10n.noSerialConsoleStepGuest}'),
             const _CommandRow(
               command: 'systemctl enable --now serial-getty@ttyS0',

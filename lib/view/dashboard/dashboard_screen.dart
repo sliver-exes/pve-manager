@@ -680,6 +680,7 @@ class _DashboardList extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           SectionHeader(
+            icon: Icons.dns_rounded,
             title: l10n.nodes,
             trailing: l10n.nodesCount(snapshot.nodes.length),
           ),
@@ -695,6 +696,7 @@ class _DashboardList extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SectionHeader(
+            icon: Icons.layers_rounded,
             title: l10n.guests,
             trailing: l10n.itemsCount(guests.length),
           ),
@@ -710,6 +712,7 @@ class _DashboardList extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SectionHeader(
+            icon: Icons.storage_rounded,
             title: l10n.storage,
             trailing: l10n.itemsCount(storages.length),
           ),

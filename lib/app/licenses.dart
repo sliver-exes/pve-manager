@@ -12,6 +12,7 @@ const List<(String, String)> kBundledLicenses = [
     'Termux terminal-emulator and terminal-view',
     'assets/licenses/LICENSE-Termux-Apache-2.0.txt',
   ),
+  ('Inter (UI font)', 'assets/licenses/LICENSE-Inter-OFL-1.1.txt'),
 ];
 
 bool _registered = false;

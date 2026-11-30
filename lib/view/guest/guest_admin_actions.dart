@@ -803,6 +803,7 @@ class _MoveDialogState extends State<_MoveDialog> {
           ),
           SwitchListTile(
             key: const Key('moveDeleteSwitch'),
+            secondary: const Icon(Icons.delete_sweep_rounded),
             contentPadding: EdgeInsets.zero,
             title: Text(l10n.diskMoveDeleteSource),
             value: _deleteSource,

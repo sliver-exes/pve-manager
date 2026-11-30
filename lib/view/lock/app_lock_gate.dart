@@ -172,7 +172,7 @@ class _LockScreen extends StatelessWidget {
                           style: TextStyle(color: scheme.error),
                         ),
                       ],
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
                       FilledButton.icon(
                         onPressed: onUnlock,
                         icon: const Icon(Icons.lock_open_rounded),

@@ -17,9 +17,16 @@ class StatusPill extends StatelessWidget {
       'permissionDenied' => Theme.of(context).colorScheme.onSurfaceVariant,
       _ => GlassStatusColors.error,
     };
+    final icon = switch (status) {
+      'online' || 'running' => Icons.play_circle_rounded,
+      'stopped' => Icons.stop_circle_rounded,
+      'permissionDenied' => Icons.lock_rounded,
+      _ => Icons.error_rounded,
+    };
     return StatusGlowChip(
       label: localizedStatus(context.l10n, status),
       color: color,
+      icon: icon,
       // Only live/problem states glow; "stopped" stays calm.
       glow: running || (status != 'stopped' && status != 'permissionDenied'),
     );

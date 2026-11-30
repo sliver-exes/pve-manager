@@ -8,6 +8,7 @@ import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 class NodeGrid extends StatelessWidget {
   const NodeGrid({
@@ -30,11 +31,14 @@ class NodeGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (permissionDenied) {
-      return EmptyState(text: context.l10n.noPermission);
+      return EmptyState(
+        text: context.l10n.noPermission,
+        icon: Icons.lock_outline_rounded,
+      );
     }
 
     if (nodes.isEmpty) {
-      return EmptyState(text: context.l10n.noNodes);
+      return EmptyState(text: context.l10n.noNodes, icon: Icons.dns_rounded);
     }
 
     return LayoutBuilder(
@@ -87,7 +91,7 @@ class _NodeCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         onTap: hasPermission ? onTap : null,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -115,16 +119,19 @@ class _NodeCard extends StatelessWidget {
                         }
                         final critical = alerts.any((a) => a.isCritical);
                         return Padding(
-                          padding: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.only(right: 8),
                           child: Icon(
                             critical
                                 ? Icons.warning_rounded
                                 : Icons.warning_amber_rounded,
                             key: const Key('nodeAlertBadge'),
-                            size: 20,
+                            size: AppIconSize.list,
                             color: critical
                                 ? Theme.of(context).colorScheme.error
-                                : Colors.amber[800],
+                                : ensureContrast(
+                                    AppPalette.warning,
+                                    Theme.of(context).colorScheme.surface,
+                                  ),
                             semanticLabel: l10n.alertBadgeTooltip,
                           ),
                         );
@@ -135,7 +142,7 @@ class _NodeCard extends StatelessWidget {
                   else
                     StatusPill(status: 'permissionDenied'),
                   if (hasPermission) ...[
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Icon(Icons.chevron_right_rounded, color: onSurfaceVariant),
                   ],
                 ],
@@ -146,7 +153,7 @@ class _NodeCard extends StatelessWidget {
                 value: node.cpu,
                 text: hasPermission ? percent(node.cpu) : l10n.noPermission,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               UsageLine(
                 label: l10n.memory,
                 value: node.memoryRatio,

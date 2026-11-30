@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({required this.title, required this.trailing, super.key});
+  const SectionHeader({
+    required this.title,
+    required this.trailing,
+    this.icon,
+    super.key,
+  });
 
+  final IconData? icon;
   final String title;
   final String trailing;
 
@@ -10,6 +17,14 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
+        if (icon != null) ...[
+          Icon(
+            icon,
+            size: AppIconSize.list,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: AppSpace.sm),
+        ],
         Expanded(
           child: Text(
             title,

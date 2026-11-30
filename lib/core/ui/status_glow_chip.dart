@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/theme/app_tokens.dart';
+
 /// Status chip with a coloured border and a soft glow (running, stopped,
 /// warning, error). The glow is a static shadow, so it costs nothing per frame.
 class StatusGlowChip extends StatelessWidget {
@@ -18,12 +20,21 @@ class StatusGlowChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final text = dark ? color : Color.lerp(color, Colors.black, 0.25)!;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final fill = color.withValues(alpha: dark ? 0.14 : 0.16);
+    // AA: label and icon reach 4.5:1 on the tinted chip.
+    final text = ensureContrast(
+      color,
+      Color.alphaBlend(fill, theme.colorScheme.surface),
+    );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xs - 1,
+      ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: dark ? 0.14 : 0.16),
+        color: fill,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: color.withValues(alpha: 0.5)),
         boxShadow: glow
@@ -39,8 +50,8 @@ class StatusGlowChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: text),
-            const SizedBox(width: 4),
+            Icon(icon, size: AppIconSize.chip, color: text),
+            const SizedBox(width: AppSpace.xs),
           ],
           Text(
             label,
@@ -59,10 +70,10 @@ class StatusGlowChip extends StatelessWidget {
 class GlassStatusColors {
   const GlassStatusColors._();
 
-  static const running = Color(0xff3ddc84);
-  static const stopped = Color(0xff8a90a0);
-  static const warning = Color(0xffffb020);
-  static const error = Color(0xffff5470);
+  static const running = AppPalette.success;
+  static const stopped = AppPalette.stopped;
+  static const warning = AppPalette.warning;
+  static const error = AppPalette.danger;
 }
 
 /// Thin rounded progress bar with a gradient fill, replacing the flat Material
@@ -76,26 +87,25 @@ class GlassProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final v = (value ?? 0).clamp(0.0, 1.0);
+    final accent = AppGauge.fill(theme.colorScheme.primary, v);
     return ClipRRect(
       borderRadius: BorderRadius.circular(height),
       child: SizedBox(
         height: height,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: dark
-                ? Colors.white.withValues(alpha: 0.09)
-                : Colors.black.withValues(alpha: 0.08),
+            color: AppGauge.track(theme.brightness),
           ),
           child: FractionallySizedBox(
             alignment: Alignment.centerLeft,
-            widthFactor: (value ?? 0).clamp(0.0, 1.0),
+            widthFactor: v,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(height),
                 gradient: LinearGradient(
-                  colors: [Color.lerp(accent, Colors.white, 0.25)!, accent],
+                  colors: [Color.lerp(accent, AppPalette.white, 0.25)!, accent],
                 ),
                 boxShadow: [
                   BoxShadow(

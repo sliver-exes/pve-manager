@@ -11,6 +11,7 @@ import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/widgets/menu_row.dart';
 
 /// True when the server refused the request for lack of permission.
 bool isPermissionError(Object error) =>
@@ -270,7 +271,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
         children: [
           if (real.isEmpty) ...[
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Center(child: Text(l10n.snapshotsEmpty)),
             ),
           ],
@@ -344,13 +345,26 @@ class _SnapshotTile extends StatelessWidget {
           itemBuilder: (_) => [
             PopupMenuItem(
               value: 'rollback',
-              child: Text(l10n.snapshotRollback),
+              child: MenuRow(
+                icon: Icons.history_rounded,
+                label: l10n.snapshotRollback,
+              ),
             ),
             PopupMenuItem(
               value: 'edit',
-              child: Text(l10n.snapshotEditDescription),
+              child: MenuRow(
+                icon: Icons.edit_rounded,
+                label: l10n.snapshotEditDescription,
+              ),
             ),
-            PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
+            PopupMenuItem(
+              value: 'delete',
+              child: MenuRow(
+                icon: Icons.delete_outline_rounded,
+                label: l10n.delete,
+                destructive: true,
+              ),
+            ),
           ],
         ),
       ),
@@ -430,6 +444,7 @@ class _CreateDialogState extends State<_CreateDialog> {
             if (widget.isQemu)
               SwitchListTile(
                 key: const Key('snapshotRamSwitch'),
+                secondary: const Icon(Icons.memory_rounded),
                 contentPadding: EdgeInsets.zero,
                 title: Text(l10n.snapshotIncludeRam),
                 value: _includeRam,
