@@ -6,9 +6,12 @@ import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/core/utils/proxmox_url.dart';
 
 class ServerFormDialog extends StatefulWidget {
-  const ServerFormDialog({this.server, super.key});
+  const ServerFormDialog({this.server, this.initialOrigin, super.key});
 
   final PveServerConfig? server;
+
+  /// Address to start with for a new server (shared text or a link).
+  final String? initialOrigin;
 
   @override
   State<ServerFormDialog> createState() => _ServerFormDialogState();
@@ -33,7 +36,9 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
     super.initState();
     final server = widget.server;
     _nameController = TextEditingController(text: server?.name ?? '');
-    _hostController = TextEditingController(text: server?.origin ?? 'https://');
+    _hostController = TextEditingController(
+      text: server?.origin ?? widget.initialOrigin ?? 'https://',
+    );
     _userController = TextEditingController(text: server?.username ?? 'root');
     _passwordController = TextEditingController(text: server?.password ?? '');
     _apiTokenIdController = TextEditingController(

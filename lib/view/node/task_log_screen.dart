@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
@@ -36,6 +38,9 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
   var _stopping = false;
   String? _exitStatus;
   Timer? _timer;
+  final ScrollController _scroll = ScrollController();
+  // Keeps the view at the newest line while the task runs.
+  late bool _follow = widget.task.isRunning;
 
   @override
   void initState() {
@@ -49,6 +54,7 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -76,12 +82,45 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
         _running = running;
         _exitStatus = exit ?? _exitStatus;
       });
+      _scrollToEnd();
       if (!running) {
         _timer?.cancel();
       }
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _error = error);
+    }
+  }
+
+  void _scrollToEnd() {
+    if (!_follow) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _follow && _scroll.hasClients) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      }
+    });
+  }
+
+  String get _logText =>
+      (_lines ?? const <TaskLogLine>[]).map((line) => line.text).join('\n');
+
+  Future<void> _copy() async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: _logText));
+    messenger.showSnackBar(SnackBar(content: Text(l10n.taskLogCopied)));
+  }
+
+  Future<void> _share() async {
+    final shared = await AppLinkBridge.share(
+      _logText,
+      subject: '${widget.task.type} ${widget.task.upid}',
+    );
+    if (!shared && mounted) {
+      // No share sheet here: fall back to the clipboard.
+      await _copy();
     }
   }
 
@@ -137,6 +176,7 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
       body = Center(child: Text(l10n.taskLogEmpty));
     } else {
       body = ListView.builder(
+        controller: _scroll,
         padding: const EdgeInsets.all(12),
         itemCount: lines.length,
         itemBuilder: (_, i) => SelectableText(
@@ -166,6 +206,29 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
               onPressed: _stopping ? null : _stop,
               icon: const Icon(Icons.stop_circle_outlined),
             ),
+          IconButton(
+            key: const Key('taskFollowButton'),
+            tooltip: l10n.taskFollow,
+            isSelected: _follow,
+            onPressed: () {
+              setState(() => _follow = !_follow);
+              _scrollToEnd();
+            },
+            icon: const Icon(Icons.vertical_align_bottom_rounded),
+            selectedIcon: const Icon(Icons.vertical_align_bottom_rounded),
+          ),
+          IconButton(
+            key: const Key('taskCopyButton'),
+            tooltip: l10n.taskCopyLog,
+            onPressed: lines == null || lines.isEmpty ? null : _copy,
+            icon: const Icon(Icons.copy_rounded),
+          ),
+          IconButton(
+            key: const Key('taskShareButton'),
+            tooltip: l10n.taskShareLog,
+            onPressed: lines == null || lines.isEmpty ? null : _share,
+            icon: const Icon(Icons.share_rounded),
+          ),
           IconButton(
             tooltip: l10n.refresh,
             onPressed: _load,

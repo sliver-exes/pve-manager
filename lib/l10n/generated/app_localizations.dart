@@ -2547,6 +2547,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Eject the medium from {slot}?'**
   String isoEjectConfirm(Object slot);
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @serverDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {name}'**
+  String serverDeleted(Object name);
+
+  /// No description provided for @duplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get duplicate;
+
+  /// No description provided for @duplicateServerName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (copy)'**
+  String duplicateServerName(Object name);
+
+  /// No description provided for @guestStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting...'**
+  String get guestStarting;
+
+  /// No description provided for @guestShuttingDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutting down...'**
+  String get guestShuttingDown;
+
+  /// No description provided for @guestRebooting.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebooting...'**
+  String get guestRebooting;
+
+  /// No description provided for @guestStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping...'**
+  String get guestStopping;
+
+  /// No description provided for @guestSuspending.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspending...'**
+  String get guestSuspending;
+
+  /// No description provided for @guestResuming.
+  ///
+  /// In en, this message translates to:
+  /// **'Resuming...'**
+  String get guestResuming;
+
+  /// No description provided for @guestResetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Resetting...'**
+  String get guestResetting;
+
+  /// No description provided for @guestStatusSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is now {status}'**
+  String guestStatusSettled(Object name, Object status);
+
+  /// No description provided for @guestActionTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is taking longer than expected. Pull to refresh later.'**
+  String guestActionTimedOut(Object name);
+
+  /// No description provided for @staleDataBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated {ago} - offline. Tap to retry.'**
+  String staleDataBanner(Object ago);
+
+  /// No description provided for @staleDataBannerUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline - showing saved data. Tap to retry.'**
+  String get staleDataBannerUnknown;
+
+  /// No description provided for @agoJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get agoJustNow;
+
+  /// No description provided for @agoMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min ago'**
+  String agoMinutes(Object count);
+
+  /// No description provided for @agoHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h ago'**
+  String agoHours(Object count);
+
+  /// No description provided for @agoDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} d ago'**
+  String agoDays(Object count);
+
+  /// No description provided for @alertActionOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get alertActionOpen;
+
+  /// No description provided for @alertActionMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute 1 h'**
+  String get alertActionMute;
+
+  /// No description provided for @holdToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to {action}'**
+  String holdToConfirm(Object action);
+
+  /// No description provided for @holdToConfirmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold the button to confirm.'**
+  String get holdToConfirmHint;
+
+  /// No description provided for @taskFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow'**
+  String get taskFollow;
+
+  /// No description provided for @taskCopyLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy log'**
+  String get taskCopyLog;
+
+  /// No description provided for @taskShareLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Share log'**
+  String get taskShareLog;
+
+  /// No description provided for @taskLogCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Log copied'**
+  String get taskLogCopied;
 }
 
 class _AppLocalizationsDelegate

@@ -14,6 +14,8 @@ import 'package:pve_manager/data/models/pve_snapshot.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
+import 'package:pve_manager/core/widgets/skeleton_list.dart';
+import 'package:pve_manager/core/widgets/stale_banner.dart';
 import 'package:pve_manager/view/guest/guest_config_screen.dart';
 import 'package:pve_manager/view/guest/guest_detail_screen.dart';
 import 'package:pve_manager/view/dashboard/widgets/guest_panel.dart';
@@ -29,11 +31,15 @@ class DashboardScreen extends StatefulWidget {
     required this.client,
     required this.serverName,
     required this.autoRefreshIntervalListenable,
+    this.initialNode,
     super.key,
   });
 
   final ProxmoxClient client;
   final String serverName;
+
+  /// Node to open once the first snapshot is in (from an alert notification).
+  final String? initialNode;
   final ValueListenable<Duration> autoRefreshIntervalListenable;
 
   @override
@@ -47,12 +53,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   RefreshScheduler? _scheduler;
   bool _isSnapshotLoading = false;
   PveSnapshot? _lastSnapshot;
+  DateTime? _lastUpdated;
   _DashboardSelection? _selection;
 
   @override
   void initState() {
     super.initState();
     _snapshotFuture = _loadSnapshotTracked();
+    unawaited(_openInitialNode(_snapshotFuture));
     unawaited(_seedFromCache());
     widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
     _startRefreshTimer();
@@ -77,6 +85,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _scheduler?.stop();
     widget.client.close();
     super.dispose();
+  }
+
+  Future<void> _openInitialNode(Future<PveSnapshot> future) async {
+    final name = widget.initialNode;
+    if (name == null) {
+      return;
+    }
+    try {
+      final snapshot = await future;
+      if (!mounted) {
+        return;
+      }
+      for (final node in snapshot.nodes) {
+        if (node.name != name) {
+          continue;
+        }
+        if (MediaQuery.sizeOf(context).width >= _splitLayoutWidth) {
+          _selectNode(node);
+        } else {
+          await _openNodeRoute(node);
+        }
+        return;
+      }
+    } on Object {
+      // The dashboard shows its own error state.
+    }
   }
 
   /// Paints the last known snapshot right away; the live refresh that is
@@ -145,6 +179,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       storagePermissionDenied: snapshot.storagePermissionDenied,
     );
     _lastSnapshot = snapshotWithNodeUsage;
+    _lastUpdated = DateTime.now();
     unawaited(
       SnapshotCache.instance
           .save(
@@ -389,7 +424,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final data = snapshot.data ?? _lastSnapshot;
           if (snapshot.connectionState == ConnectionState.waiting &&
               data == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const SkeletonList();
           }
 
           if (snapshot.hasError && data == null) {
@@ -409,8 +444,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final useSplitLayout =
               MediaQuery.sizeOf(context).width >= _splitLayoutWidth;
 
+          final Widget content;
           if (useSplitLayout) {
-            return _DashboardSplitLayout(
+            content = _DashboardSplitLayout(
               serverOrigin: widget.client.origin,
               snapshot: snapshotData,
               guests: guests,
@@ -426,17 +462,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
               onStorageTap: _selectStorage,
               detailBuilder: _buildSplitDetail,
             );
+          } else {
+            content = _DashboardList(
+              serverOrigin: widget.client.origin,
+              snapshot: snapshotData,
+              guests: guests,
+              storages: storages,
+              onRefresh: _refreshSnapshot,
+              onNodeTap: _openNodeRoute,
+              onGuestTap: _openGuestRoute,
+              onStorageTap: _openStorageRoute,
+            );
           }
 
-          return _DashboardList(
-            serverOrigin: widget.client.origin,
-            snapshot: snapshotData,
-            guests: guests,
-            storages: storages,
-            onRefresh: _refreshSnapshot,
-            onNodeTap: _openNodeRoute,
-            onGuestTap: _openGuestRoute,
-            onStorageTap: _openStorageRoute,
+          if (!snapshot.hasError) {
+            return content;
+          }
+          // The refresh failed: keep the last data visible but tinted, with a
+          // banner that retries on tap.
+          return Column(
+            children: [
+              StaleBanner(
+                lastUpdated: _lastUpdated,
+                onRetry: () => unawaited(_refreshSnapshot()),
+              ),
+              Expanded(child: Opacity(opacity: 0.6, child: content)),
+            ],
           );
         },
       ),

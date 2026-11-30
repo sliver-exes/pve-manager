@@ -12,6 +12,7 @@ import 'package:pve_manager/data/models/guest_terminal_info.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/data/services/remote_console_launcher.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
@@ -33,6 +34,7 @@ class GuestDetailScreen extends StatefulWidget {
     this.embedded = false,
     this.onActionCompleted,
     this.onOpenConfig,
+    this.statusPollInterval = const Duration(seconds: 2),
     super.key,
   });
 
@@ -42,6 +44,9 @@ class GuestDetailScreen extends StatefulWidget {
   final bool embedded;
   final VoidCallback? onActionCompleted;
   final VoidCallback? onOpenConfig;
+
+  /// How often the status is polled while a power action settles.
+  final Duration statusPollInterval;
 
   @override
   State<GuestDetailScreen> createState() => _GuestDetailScreenState();
@@ -54,6 +59,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   bool _isRefreshing = false;
   bool _isGuestStatusRefreshing = false;
   bool _isActionRunning = false;
+  GuestAction? _pendingAction;
+  // True once a power action was sent: the dashboard refreshes on the way back.
+  bool _changed = false;
   int _guestStatusGeneration = 0;
   List<GuestRrdPoint>? _lastHistory;
   String _timeframe = 'hour';
@@ -388,10 +396,57 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     }
   }
 
+  /// Status a power action ends in, or null when there is no fixed one.
+  static String? _targetStatus(GuestAction action) => switch (action) {
+    GuestAction.start || GuestAction.resume => 'running',
+    GuestAction.shutdown || GuestAction.stop => 'stopped',
+    GuestAction.suspend => 'paused',
+    GuestAction.reboot || GuestAction.reset => null,
+  };
+
+  static String _pendingLabel(AppLocalizations l10n, GuestAction action) =>
+      switch (action) {
+        GuestAction.start => l10n.guestStarting,
+        GuestAction.shutdown => l10n.guestShuttingDown,
+        GuestAction.reboot => l10n.guestRebooting,
+        GuestAction.stop => l10n.guestStopping,
+        GuestAction.suspend => l10n.guestSuspending,
+        GuestAction.resume => l10n.guestResuming,
+        GuestAction.reset => l10n.guestResetting,
+      };
+
+  /// Polls the status until it reaches the action's end state. Returns false
+  /// when it did not settle in time or the screen went away.
+  Future<bool> _waitForSettled(GuestAction action) async {
+    final target = _targetStatus(action);
+    // Reboot and reset have no end state to wait for: look once, later.
+    final attempts = target == null ? 1 : 60;
+    for (var i = 0; i < attempts; i++) {
+      await Future<void>.delayed(widget.statusPollInterval);
+      if (!mounted) {
+        return false;
+      }
+      try {
+        final guest = await widget.client.getGuestCurrentStatus(_guest);
+        if (!mounted) {
+          return false;
+        }
+        setState(() => _guest = guest);
+        if (target == null || guest.status == target) {
+          return true;
+        }
+      } on Object {
+        // Keep polling; a single failed read is not the end.
+      }
+    }
+    return false;
+  }
+
   Future<void> _runAction(GuestAction action) async {
     lightHaptic();
     setState(() {
       _isActionRunning = true;
+      _pendingAction = action;
     });
 
     try {
@@ -399,22 +454,23 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       if (!mounted) {
         return;
       }
+      _changed = true;
+      final settled = await _waitForSettled(action);
+      if (!mounted) {
+        return;
+      }
+      final l10n = context.l10n;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.l10n.guestActionSent(
-              widget.guest.name,
-              action.localizedLabel(context.l10n),
-            ),
+            settled
+                ? l10n.guestStatusSettled(widget.guest.name, _guest.status)
+                : l10n.guestActionTimedOut(widget.guest.name),
           ),
         ),
       );
-      if (widget.embedded) {
-        widget.onActionCompleted?.call();
-        await _refreshData();
-      } else {
-        Navigator.of(context).pop(true);
-      }
+      widget.onActionCompleted?.call();
+      await _refreshData();
     } on Object catch (error) {
       if (!mounted) {
         return;
@@ -426,9 +482,44 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       if (mounted) {
         setState(() {
           _isActionRunning = false;
+          _pendingAction = null;
         });
       }
     }
+  }
+
+  /// Start when stopped, Shutdown when running; the sheet keeps the rest.
+  Widget? _buildPrimaryPowerControl(AppLocalizations l10n) {
+    final pending = _pendingAction;
+    if (pending != null) {
+      return Row(
+        key: const Key('guestPendingAction'),
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 10),
+          Text(_pendingLabel(l10n, pending)),
+        ],
+      );
+    }
+    final GuestAction action;
+    switch (_guest.status) {
+      case 'running':
+        action = GuestAction.shutdown;
+      case 'stopped':
+        action = GuestAction.start;
+      default:
+        return null;
+    }
+    return FilledButton.icon(
+      key: const Key('guestPrimaryPowerButton'),
+      onPressed: _isActionRunning ? null : () => _runAction(action),
+      icon: Icon(action.icon),
+      label: Text(action.localizedLabel(l10n)),
+    );
   }
 
   @override
@@ -439,8 +530,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       guest,
       isGuestStatusRefreshing: _isGuestStatusRefreshing,
     );
+    final powerControl = _buildPrimaryPowerControl(l10n);
 
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: GlassAppBar(
         automaticallyImplyLeading: !widget.embedded,
         title: Text(guest.name),
@@ -548,6 +640,10 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                         : '${bytes(guest.diskUsed)} / ${bytes(guest.diskTotal)}',
                     isLoading: isDiskUsageLoading,
                   ),
+                  if (powerControl != null) ...[
+                    const SizedBox(height: 18),
+                    SizedBox(width: double.infinity, child: powerControl),
+                  ],
                 ],
               ),
             ),
@@ -633,6 +729,21 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
           ),
         ],
       ),
+    );
+
+    if (widget.embedded) {
+      return scaffold;
+    }
+    // Backing out hands the dashboard a result so it refreshes after a power
+    // action; the screen itself stays open while the action settles.
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          Navigator.of(context).pop(_changed);
+        }
+      },
+      child: scaffold,
     );
   }
 }

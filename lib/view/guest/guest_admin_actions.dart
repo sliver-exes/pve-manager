@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
+import 'package:pve_manager/core/widgets/hold_to_confirm_button.dart';
 import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_storage.dart';
@@ -62,16 +63,18 @@ Future<bool> confirmGuestAction(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(l10n.guestActionConfirmTitle(actionLabel, guestName)),
-      content: Text(l10n.guestActionConfirmBody),
+      content: Text(
+        '${l10n.guestActionConfirmBody}\n\n${l10n.holdToConfirmHint}',
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(l10n.cancel),
         ),
-        FilledButton(
+        HoldToConfirmButton(
           key: const Key('confirmActionButton'),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(actionLabel),
+          label: l10n.holdToConfirm(actionLabel),
+          onConfirmed: () => Navigator.of(context).pop(true),
         ),
       ],
     ),

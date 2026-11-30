@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/data/models/node_hardware.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
@@ -13,6 +14,45 @@ import 'package:pve_manager/data/services/node_hardware_probe.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 
 const backgroundAlertTask = 'pve_manager_hardware_check';
+
+/// Ids of the two actions on an alert notification.
+const alertOpenActionId = 'open';
+const alertMuteActionId = 'mute';
+
+/// How long the "Mute 1 h" action silences a node.
+const alertMuteDuration = Duration(hours: 1);
+
+/// Handles a tap on an alert notification or one of its actions. Mute is
+/// stored (it can run in a background isolate); anything else opens the node.
+Future<void> handleAlertResponse(
+  NotificationResponse response, {
+  AppLinkInbox? inbox,
+  AppSettingsRepository? settings,
+  DateTime Function()? clock,
+}) async {
+  final payload = AlertPayload.decode(response.payload);
+  if (payload == null) {
+    return;
+  }
+  if (response.actionId == alertMuteActionId) {
+    final repository = settings ?? AppSettingsRepository.instance;
+    final muted = await repository.getAlertMutedUntil();
+    muted[payload.key] = (clock ?? DateTime.now)()
+        .add(alertMuteDuration)
+        .millisecondsSinceEpoch;
+    await repository.setAlertMutedUntil(muted);
+    return;
+  }
+  (inbox ?? AppLinkInbox.instance).post(
+    OpenNodeLink(serverId: payload.serverId, node: payload.node),
+  );
+}
+
+/// Entry point for actions that do not open the app.
+@pragma('vm:entry-point')
+void alertNotificationBackgroundResponse(NotificationResponse response) {
+  unawaited(handleAlertResponse(response));
+}
 
 /// Text for one alert, shared by the banner and the notification.
 String describeAlert(
@@ -61,8 +101,23 @@ class AlertNotifications {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
+      onDidReceiveNotificationResponse: (response) =>
+          unawaited(handleAlertResponse(response)),
+      onDidReceiveBackgroundNotificationResponse:
+          alertNotificationBackgroundResponse,
     );
     _ready = true;
+  }
+
+  /// Starts listening for taps on alerts, and handles the tap that launched
+  /// the app, if any. Called once from the app, not from the background task.
+  static Future<void> listenForTaps() async {
+    await _init();
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    final response = launch?.notificationResponse;
+    if (launch?.didNotificationLaunchApp == true && response != null) {
+      await handleAlertResponse(response);
+    }
   }
 
   /// Asks for POST_NOTIFICATIONS (Android 13+). True when allowed.
@@ -79,6 +134,7 @@ class AlertNotifications {
     required String key,
     required String title,
     required String body,
+    String? payload,
   }) async {
     await _init();
     final l10n = lookupAppLocalizations(const Locale('en'));
@@ -86,6 +142,7 @@ class AlertNotifications {
       id: key.hashCode & 0x7fffffff,
       title: title,
       body: body,
+      payload: payload,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'hardware_alerts',
@@ -93,6 +150,14 @@ class AlertNotifications {
           channelDescription: l10n.alertChannelDescription,
           importance: Importance.high,
           priority: Priority.high,
+          actions: [
+            AndroidNotificationAction(
+              alertOpenActionId,
+              l10n.alertActionOpen,
+              showsUserInterface: true,
+            ),
+            AndroidNotificationAction(alertMuteActionId, l10n.alertActionMute),
+          ],
         ),
       ),
     );
@@ -115,11 +180,18 @@ class BackgroundAlertRunner {
     }
     final thresholds = await settings.getAlertThresholds();
     final l10n = lookupAppLocalizations(const Locale('en'));
+    // Set per node below; the default sender attaches it to the notification.
+    String? payload;
     final send =
         notify ??
-        (key, title, body) =>
-            AlertNotifications.show(key: key, title: title, body: body);
+        (key, title, body) => AlertNotifications.show(
+          key: key,
+          title: title,
+          body: body,
+          payload: payload,
+        );
     var lastNotified = await settings.getLastNotified();
+    final mutedUntil = await settings.getAlertMutedUntil();
 
     final servers = await ServerRepository.instance.getServers();
     for (final server in servers) {
@@ -142,16 +214,28 @@ class BackgroundAlertRunner {
             continue; // Probe unavailable on this node.
           }
           final nodeKey = '${server.origin}|${node.name}';
+          final now = (clock ?? DateTime.now)();
+          if ((mutedUntil[nodeKey] ?? 0) > now.millisecondsSinceEpoch) {
+            continue; // Muted from the notification for an hour.
+          }
           final result = dedupeAlerts(
             lastNotified,
             nodeKey,
             evaluateHardware(hardware, thresholds),
-            (clock ?? DateTime.now)(),
+            now,
           );
           lastNotified = result.updated;
           if (result.fresh.isEmpty) {
             continue;
           }
+          final serverId = server.id;
+          payload = serverId == null
+              ? null
+              : AlertPayload(
+                  serverId: serverId,
+                  node: node.name,
+                  key: nodeKey,
+                ).encode();
           await send(
             nodeKey,
             l10n.alertNotificationTitle('${node.name} (${server.name})'),

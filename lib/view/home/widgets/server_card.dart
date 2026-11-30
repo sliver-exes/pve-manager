@@ -5,12 +5,16 @@ import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 
+/// What the overflow menu (and the long-press sheet) of a server can do.
+enum ServerCardAction { edit, duplicate, delete }
+
 class ServerCard extends StatelessWidget {
   const ServerCard({
     required this.server,
     required this.isConnecting,
     required this.onTap,
     required this.onLongPress,
+    this.onAction,
     super.key,
   });
 
@@ -18,6 +22,9 @@ class ServerCard extends StatelessWidget {
   final bool isConnecting;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+
+  /// Shows a trailing overflow menu when set; long press stays a shortcut.
+  final ValueChanged<ServerCardAction>? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +68,34 @@ class ServerCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (onAction != null)
+                        PopupMenuButton<ServerCardAction>(
+                          key: const Key('serverCardMenu'),
+                          tooltip: l10n.moreActions,
+                          padding: EdgeInsets.zero,
+                          icon: Icon(
+                            Icons.more_vert_rounded,
+                            color: accentColor,
+                          ),
+                          onSelected: onAction,
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: ServerCardAction.edit,
+                              child: Text(l10n.edit),
+                            ),
+                            PopupMenuItem(
+                              value: ServerCardAction.duplicate,
+                              child: Text(l10n.duplicate),
+                            ),
+                            PopupMenuItem(
+                              value: ServerCardAction.delete,
+                              child: Text(
+                                l10n.delete,
+                                style: TextStyle(color: colorScheme.error),
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                   const SizedBox(height: 14),

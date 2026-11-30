@@ -1379,4 +1379,103 @@ class AppLocalizationsEn extends AppLocalizations {
   String isoEjectConfirm(Object slot) {
     return 'Eject the medium from $slot?';
   }
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String serverDeleted(Object name) {
+    return 'Deleted $name';
+  }
+
+  @override
+  String get duplicate => 'Duplicate';
+
+  @override
+  String duplicateServerName(Object name) {
+    return '$name (copy)';
+  }
+
+  @override
+  String get guestStarting => 'Starting...';
+
+  @override
+  String get guestShuttingDown => 'Shutting down...';
+
+  @override
+  String get guestRebooting => 'Rebooting...';
+
+  @override
+  String get guestStopping => 'Stopping...';
+
+  @override
+  String get guestSuspending => 'Suspending...';
+
+  @override
+  String get guestResuming => 'Resuming...';
+
+  @override
+  String get guestResetting => 'Resetting...';
+
+  @override
+  String guestStatusSettled(Object name, Object status) {
+    return '$name is now $status';
+  }
+
+  @override
+  String guestActionTimedOut(Object name) {
+    return '$name is taking longer than expected. Pull to refresh later.';
+  }
+
+  @override
+  String staleDataBanner(Object ago) {
+    return 'Last updated $ago - offline. Tap to retry.';
+  }
+
+  @override
+  String get staleDataBannerUnknown => 'Offline - showing saved data. Tap to retry.';
+
+  @override
+  String get agoJustNow => 'just now';
+
+  @override
+  String agoMinutes(Object count) {
+    return '$count min ago';
+  }
+
+  @override
+  String agoHours(Object count) {
+    return '$count h ago';
+  }
+
+  @override
+  String agoDays(Object count) {
+    return '$count d ago';
+  }
+
+  @override
+  String get alertActionOpen => 'Open';
+
+  @override
+  String get alertActionMute => 'Mute 1 h';
+
+  @override
+  String holdToConfirm(Object action) {
+    return 'Hold to $action';
+  }
+
+  @override
+  String get holdToConfirmHint => 'Press and hold the button to confirm.';
+
+  @override
+  String get taskFollow => 'Follow';
+
+  @override
+  String get taskCopyLog => 'Copy log';
+
+  @override
+  String get taskShareLog => 'Share log';
+
+  @override
+  String get taskLogCopied => 'Log copied';
 }
