@@ -2,6 +2,7 @@ package com.canary233.PVEManager
 
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -13,6 +14,35 @@ class MainActivity : FlutterFragmentActivity() {
     private var consoleResult: MethodChannel.Result? = null
     private var linksChannel: MethodChannel? = null
     private var initialLink: String? = null
+
+    // Ask for the panel's top refresh rate at the current resolution (120 Hz
+    // on the S23 Ultra) instead of the system's adaptive default.
+    private fun requestHighRefreshRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val display = display ?: return
+        val current = display.mode
+        val best = display.supportedModes
+            .filter {
+                it.physicalWidth == current.physicalWidth &&
+                    it.physicalHeight == current.physicalHeight
+            }
+            .maxByOrNull { it.refreshRate } ?: return
+        val attrs = window.attributes
+        if (attrs.preferredDisplayModeId != best.modeId) {
+            attrs.preferredDisplayModeId = best.modeId
+            window.attributes = attrs
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestHighRefreshRate()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        requestHighRefreshRate()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
