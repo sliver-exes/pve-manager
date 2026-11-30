@@ -91,6 +91,8 @@ class FakeSurface implements TerminalSurface {
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 40));
 
+Future<void> quick() => Future<void>.delayed(const Duration(milliseconds: 8));
+
 void main() {
   late FakeSurface surface;
   late List<String> frames;
@@ -184,13 +186,13 @@ void main() {
       // The shell repaints the old prompt (resize), then echoes the setup
       // line, then prints the new prompt.
       io.writeOutput('\r\x1b[Kroot@pve:~# ');
-      await settle();
+      await quick();
       io.writeOutput('SETUP-LINE-ECHO \r');
-      await settle();
+      await quick();
       io.writeOutput('\r\n');
-      await settle();
+      await quick();
       io.writeOutput('\x1b[01;32mroot@pve\x1b[00m:~# ');
-      await settle();
+      await quick();
       expect(surface.written, ['\x1b[01;32mroot@pve\x1b[00m:~# ']);
     });
 
