@@ -257,7 +257,8 @@ void main() {
     testWidgets('delete shows Undo and wipes only after 6 s', (tester) async {
       final repo = await pumpHome(tester);
       await chooseFromMenu(tester, 'Delete');
-      await tester.pump();
+      // Let the snack bar slide in: its 6 s timer starts once it is shown.
+      await tester.pumpAndSettle();
       expect(find.text('Lab'), findsNothing);
       expect(find.text('Deleted Lab'), findsOneWidget);
       expect(find.text('Undo'), findsOneWidget);
@@ -265,7 +266,7 @@ void main() {
 
       await tester.pump(const Duration(seconds: 5));
       expect(repo.deleted, isEmpty);
-      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(repo.deleted, [1]);
     });
