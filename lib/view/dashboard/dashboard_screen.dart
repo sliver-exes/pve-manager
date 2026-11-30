@@ -25,6 +25,8 @@ import 'package:pve_manager/view/dashboard/widgets/node_grid.dart';
 import 'package:pve_manager/view/dashboard/widgets/section_header.dart';
 import 'package:pve_manager/view/dashboard/widgets/storage_list.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/data/models/dashboard_prefs.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -55,10 +57,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   PveSnapshot? _lastSnapshot;
   DateTime? _lastUpdated;
   _DashboardSelection? _selection;
+  DashboardPrefs _prefs = const DashboardPrefs();
+  bool _prefsLoaded = false;
+  String get _serverKey =>
+      '${widget.client.origin}|${widget.client.username}';
 
   @override
   void initState() {
     super.initState();
+    unawaited(_loadPrefs());
     _snapshotFuture = _loadSnapshotTracked();
     unawaited(_openInitialNode(_snapshotFuture));
     unawaited(_seedFromCache());
@@ -87,10 +94,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
+  Future<void> _loadPrefs() async {
+    try {
+      final prefs = await AppSettingsRepository.instance.getDashboardPrefs(
+        _serverKey,
+      );
+      if (mounted) {
+        setState(() {
+          _prefs = prefs;
+          _prefsLoaded = true;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        setState(() => _prefsLoaded = true);
+      }
+    }
+  }
+
+  void _savePrefs(DashboardPrefs prefs) {
+    _prefs = prefs;
+    unawaited(
+      AppSettingsRepository.instance
+          .setDashboardPrefs(_serverKey, prefs)
+          .catchError((Object _) {}),
+    );
+  }
+
   Future<void> _openInitialNode(Future<PveSnapshot> future) async {
-    final name = widget.initialNode;
+    var name = widget.initialNode;
     if (name == null) {
-      return;
+      // Reopen the node the user left open in the split layout.
+      await _loadPrefs();
+      name = _prefs.node;
+      if (name == null || !mounted) {
+        return;
+      }
+      if (MediaQuery.sizeOf(context).width < _splitLayoutWidth) {
+        return;
+      }
     }
     try {
       final snapshot = await future;
@@ -371,6 +413,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() {
       _selection = _DashboardSelection.node(node.name);
     });
+    _savePrefs(_prefs.copyWith(node: node.name));
   }
 
   Future<void> _openNodeRoute(PveNode node) async {
@@ -447,6 +490,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final Widget content;
           if (useSplitLayout) {
             content = _DashboardSplitLayout(
+              prefs: _prefs,
+              prefsLoaded: _prefsLoaded,
+              onPrefsChanged: _savePrefs,
               serverOrigin: widget.client.origin,
               snapshot: snapshotData,
               guests: guests,
@@ -464,6 +510,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
           } else {
             content = _DashboardList(
+              prefs: _prefs,
+              prefsLoaded: _prefsLoaded,
+              onPrefsChanged: _savePrefs,
               serverOrigin: widget.client.origin,
               snapshot: snapshotData,
               guests: guests,
@@ -649,6 +698,9 @@ class _DashboardSelection {
 
 class _DashboardList extends StatelessWidget {
   const _DashboardList({
+    required this.prefs,
+    required this.prefsLoaded,
+    required this.onPrefsChanged,
     required this.serverOrigin,
     required this.snapshot,
     required this.guests,
@@ -660,6 +712,9 @@ class _DashboardList extends StatelessWidget {
     this.selection,
   });
 
+  final DashboardPrefs prefs;
+  final bool prefsLoaded;
+  final ValueChanged<DashboardPrefs> onPrefsChanged;
   final String serverOrigin;
   final PveSnapshot snapshot;
   final List<PveResource> guests;
@@ -702,6 +757,9 @@ class _DashboardList extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           GuestPanel(
+            key: ValueKey('guestPanel-$prefsLoaded'),
+            initial: prefs,
+            onChanged: onPrefsChanged,
             guests: guests,
             onSelect: onGuestTap,
             selectedGuestId:
@@ -766,6 +824,9 @@ class _NodeStatusLoadResult {
 
 class _DashboardSplitLayout extends StatelessWidget {
   const _DashboardSplitLayout({
+    required this.prefs,
+    required this.prefsLoaded,
+    required this.onPrefsChanged,
     required this.serverOrigin,
     required this.snapshot,
     required this.guests,
@@ -778,6 +839,9 @@ class _DashboardSplitLayout extends StatelessWidget {
     required this.detailBuilder,
   });
 
+  final DashboardPrefs prefs;
+  final bool prefsLoaded;
+  final ValueChanged<DashboardPrefs> onPrefsChanged;
   final String serverOrigin;
   final PveSnapshot snapshot;
   final List<PveResource> guests;
@@ -809,6 +873,9 @@ class _DashboardSplitLayout extends StatelessWidget {
             SizedBox(
               width: masterWidth,
               child: _DashboardList(
+                prefs: prefs,
+                prefsLoaded: prefsLoaded,
+                onPrefsChanged: onPrefsChanged,
                 serverOrigin: serverOrigin,
                 snapshot: snapshot,
                 guests: guests,

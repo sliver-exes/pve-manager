@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
@@ -12,6 +14,7 @@ import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 
 class NodeTasksLogsScreen extends StatefulWidget {
   const NodeTasksLogsScreen({
@@ -55,6 +58,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     super.initState();
     _tabController = TabController(length: 2, vsync: this)
       ..addListener(_handleTabChange);
+    unawaited(_restoreTab());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _loadTasks(reset: true);
@@ -73,7 +77,39 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     super.dispose();
   }
 
+  String get _serverKey =>
+      '${widget.client.origin}|${widget.client.username}';
+
+  Future<void> _restoreTab() async {
+    try {
+      final prefs = await AppSettingsRepository.instance.getDashboardPrefs(
+        _serverKey,
+      );
+      if (mounted && prefs.tasksTab != _tabController.index) {
+        _tabController.index = prefs.tasksTab;
+      }
+    } on Object {
+      // Stay on the first tab.
+    }
+  }
+
+  Future<void> _saveTab() async {
+    try {
+      final repo = AppSettingsRepository.instance;
+      final prefs = await repo.getDashboardPrefs(_serverKey);
+      await repo.setDashboardPrefs(
+        _serverKey,
+        prefs.copyWith(tasksTab: _tabController.index),
+      );
+    } on Object {
+      // Not saving the tab is harmless.
+    }
+  }
+
   void _handleTabChange() {
+    if (!_tabController.indexIsChanging) {
+      unawaited(_saveTab());
+    }
     if (_tabController.index == 1 && _logs == null && !_logsLoading) {
       _loadLogs(reset: true);
     }

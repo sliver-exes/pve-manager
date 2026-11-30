@@ -7,6 +7,7 @@ import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
+import 'package:pve_manager/data/models/dashboard_prefs.dart';
 
 /// Status filter of the guest list.
 enum GuestStatusFilter { all, running, stopped }
@@ -70,9 +71,14 @@ class GuestPanel extends StatefulWidget {
     required this.guests,
     required this.onSelect,
     this.selectedGuestId,
+    this.initial = const DashboardPrefs(),
+    this.onChanged,
     super.key,
   });
 
+  /// Filters restored from the last visit, and the callback that saves them.
+  final DashboardPrefs initial;
+  final ValueChanged<DashboardPrefs>? onChanged;
   final List<PveResource> guests;
   final ValueChanged<PveResource> onSelect;
   final String? selectedGuestId;
@@ -83,10 +89,27 @@ class GuestPanel extends StatefulWidget {
 
 class _GuestPanelState extends State<GuestPanel> {
   var _query = '';
-  var _status = GuestStatusFilter.all;
-  String? _pool;
-  String? _tag;
-  var _sort = GuestSort.name;
+  late var _status = GuestStatusFilter.values.firstWhere(
+    (s) => s.name == widget.initial.status,
+    orElse: () => GuestStatusFilter.all,
+  );
+  late String? _pool = widget.initial.pool;
+  late String? _tag = widget.initial.tag;
+  late var _sort = GuestSort.values.firstWhere(
+    (s) => s.name == widget.initial.sort,
+    orElse: () => GuestSort.name,
+  );
+
+  void _save() => widget.onChanged?.call(
+    widget.initial.copyWith(
+      status: _status.name,
+      pool: _pool,
+      clearPool: _pool == null,
+      tag: _tag,
+      clearTag: _tag == null,
+      sort: _sort.name,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +164,10 @@ class _GuestPanelState extends State<GuestPanel> {
               tooltip: l10n.sortBy,
               icon: const Icon(Icons.sort_rounded),
               initialValue: _sort,
-              onSelected: (s) => setState(() => _sort = s),
+              onSelected: (s) {
+                setState(() => _sort = s);
+                _save();
+              },
               itemBuilder: (_) => [
                 for (final s in GuestSort.values)
                   PopupMenuItem(
@@ -176,7 +202,10 @@ class _GuestPanelState extends State<GuestPanel> {
                 ),
                 label: Text(statusLabel(f)),
                 selected: _status == f,
-                onSelected: (_) => setState(() => _status = f),
+                onSelected: (_) {
+                  setState(() => _status = f);
+                  _save();
+                },
               ),
             for (final pool in pools)
               FilterChip(
@@ -187,7 +216,10 @@ class _GuestPanelState extends State<GuestPanel> {
                 ),
                 label: Text(l10n.filterPool(pool)),
                 selected: activePool == pool,
-                onSelected: (on) => setState(() => _pool = on ? pool : null),
+                onSelected: (on) {
+                  setState(() => _pool = on ? pool : null);
+                  _save();
+                },
               ),
             for (final t in tags)
               FilterChip(
@@ -198,7 +230,10 @@ class _GuestPanelState extends State<GuestPanel> {
                 ),
                 label: Text(t),
                 selected: activeTag == t,
-                onSelected: (on) => setState(() => _tag = on ? t : null),
+                onSelected: (on) {
+                  setState(() => _tag = on ? t : null);
+                  _save();
+                },
               ),
           ],
         ),

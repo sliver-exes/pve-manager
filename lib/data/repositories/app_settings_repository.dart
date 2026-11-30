@@ -5,6 +5,7 @@ import 'package:pve_manager/core/security/app_lock_policy.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart' show AccentChoice;
+import 'package:pve_manager/data/models/dashboard_prefs.dart';
 import 'package:pve_manager/view/terminal_visuals.dart'
     show TerminalThemeChoice;
 
@@ -37,6 +38,17 @@ class AppSettingsRepository {
 
   static String preferDisplayKey(String serverId, int vmid) =>
       'prefer_display:$serverId:$vmid';
+
+  /// Dashboard state per server; [serverKey] is origin + user.
+  Future<DashboardPrefs> getDashboardPrefs(String serverKey) async {
+    final p = await SharedPreferences.getInstance();
+    return DashboardPrefs.decode(p.getString('dashboard_prefs|$serverKey'));
+  }
+
+  Future<void> setDashboardPrefs(String serverKey, DashboardPrefs prefs) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('dashboard_prefs|$serverKey', prefs.encode());
+  }
 
   Future<bool> getPreferDisplay(String serverId, int vmid) async {
     final preferences = await SharedPreferences.getInstance();
