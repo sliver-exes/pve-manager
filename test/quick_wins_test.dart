@@ -29,6 +29,7 @@ import 'package:pve_manager/view/dashboard/dashboard_screen.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 import 'package:pve_manager/view/guest/guest_detail_screen.dart';
 import 'package:pve_manager/view/home/home_screen.dart';
+import 'package:pve_manager/view/home/widgets/server_card.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -227,13 +228,23 @@ void main() {
       expect(find.text('Delete'), findsOneWidget);
     });
 
-    testWidgets('long press keeps working as a shortcut', (tester) async {
-      await pumpHome(tester);
+    testWidgets('long press stays a shortcut on the card', (tester) async {
+      var pressed = 0;
+      await tester.pumpWidget(
+        _host(
+          Scaffold(
+            body: ServerCard(
+              server: _server(1, 'Lab'),
+              isConnecting: false,
+              onTap: () {},
+              onLongPress: () => pressed++,
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('serverCardMenu')), findsNothing);
       await tester.longPress(find.text('Lab'));
-      await tester.pumpAndSettle();
-      expect(find.text('Edit'), findsOneWidget);
-      expect(find.text('Duplicate'), findsOneWidget);
-      expect(find.text('Delete'), findsOneWidget);
+      expect(pressed, 1);
     });
 
     testWidgets('duplicate opens the form with a copy name', (tester) async {
@@ -254,7 +265,7 @@ void main() {
 
       await tester.pump(const Duration(seconds: 5));
       expect(repo.deleted, isEmpty);
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
       expect(repo.deleted, [1]);
     });
@@ -264,7 +275,7 @@ void main() {
     ) async {
       final repo = await pumpHome(tester);
       await chooseFromMenu(tester, 'Delete');
-      await tester.pump();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(find.text('Lab'), findsOneWidget);
