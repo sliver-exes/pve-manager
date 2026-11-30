@@ -1532,4 +1532,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hideSecret => 'Hide';
+
+  @override
+  String chartSummary(
+    String title,
+    String latest,
+    String peak,
+    String average,
+  ) {
+    return '$title: now $latest, peak $peak, average $average over the period shown';
+  }
 }

@@ -2805,6 +2805,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide'**
   String get hideSecret;
+
+  /// No description provided for @chartSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}: now {latest}, peak {peak}, average {average} over the period shown'**
+  String chartSummary(String title, String latest, String peak, String average);
 }
 
 class _AppLocalizationsDelegate

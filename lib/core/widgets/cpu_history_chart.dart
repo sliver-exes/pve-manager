@@ -35,9 +35,12 @@ class MetricHistoryChart extends StatelessWidget {
     this.maxValue,
     this.lineColor,
     this.fillColor,
+    this.semanticTitle,
     super.key,
   });
 
+  /// Spoken name of the chart; when set, TalkBack reads a text summary.
+  final String? semanticTitle;
   final List<double> values;
   final List<int> timestamps;
   final String Function(double value) valueLabelBuilder;
@@ -71,7 +74,21 @@ class MetricHistoryChart extends StatelessWidget {
     );
     final colorScheme = Theme.of(context).colorScheme;
 
-    return SizedBox(
+    final title = semanticTitle;
+    final summary = title == null
+        ? null
+        : context.l10n.chartSummary(
+            title,
+            valueLabelBuilder(values.last),
+            valueLabelBuilder(computedMaxValue),
+            valueLabelBuilder(values.reduce((a, b) => a + b) / values.length),
+          );
+
+    return Semantics(
+      container: summary != null,
+      label: summary,
+      excludeSemantics: summary != null,
+      child: SizedBox(
       width: double.infinity,
       height: 210,
       child: RepaintBoundary(
@@ -91,6 +108,7 @@ class MetricHistoryChart extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

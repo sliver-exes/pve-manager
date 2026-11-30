@@ -77,6 +77,7 @@ class PerformanceHistoryCard extends StatelessWidget {
             const SizedBox(height: 16),
             MetricHistoryChart(
               values: cpuValues,
+              semanticTitle: context.l10n.cpuUsage,
               timestamps: timestamps,
               maxValue: cpuMax,
               valueLabelBuilder: percent,
@@ -89,6 +90,7 @@ class PerformanceHistoryCard extends StatelessWidget {
             const SizedBox(height: 16),
             MetricHistoryChart(
               values: memoryRatios,
+              semanticTitle: context.l10n.memoryHistory,
               timestamps: timestamps,
               maxValue: memoryMax,
               valueLabelBuilder: percent,
@@ -99,6 +101,7 @@ class PerformanceHistoryCard extends StatelessWidget {
             const SizedBox(height: 16),
             MetricHistoryChart(
               values: networkValues,
+              semanticTitle: context.l10n.networkIo,
               timestamps: timestamps,
               maxValue: networkMax,
               valueLabelBuilder: _bytesPerSecond,
@@ -110,6 +113,7 @@ class PerformanceHistoryCard extends StatelessWidget {
               const SizedBox(height: 16),
               MetricHistoryChart(
                 values: diskIoValues,
+                semanticTitle: context.l10n.diskIo,
                 timestamps: timestamps,
                 maxValue: diskIoMax,
                 valueLabelBuilder: _bytesPerSecond,

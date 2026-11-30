@@ -792,5 +792,14 @@
   "addAnyway": "Add anyway",
   "editExisting": "Edit existing",
   "showSecret": "Show",
-  "hideSecret": "Hide"
+  "hideSecret": "Hide",
+  "chartSummary": "{title}: now {latest}, peak {peak}, average {average} over the period shown",
+  "@chartSummary": {
+    "placeholders": {
+      "title": {"type": "String"},
+      "latest": {"type": "String"},
+      "peak": {"type": "String"},
+      "average": {"type": "String"}
+    }
+  }
 }
