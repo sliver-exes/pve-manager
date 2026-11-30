@@ -100,7 +100,9 @@ class AppSection extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         clipBehavior: clipBehavior,
-        padding: padding ?? (title == null ? null : const EdgeInsets.all(AppSpace.lg)),
+        padding:
+            padding ??
+            (title == null ? null : const EdgeInsets.all(AppSpace.lg)),
         child: body,
       ),
     );

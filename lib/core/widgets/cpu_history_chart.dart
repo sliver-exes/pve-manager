@@ -88,26 +88,26 @@ class MetricHistoryChart extends StatelessWidget {
       label: summary,
       excludeSemantics: summary != null,
       child: SizedBox(
-      width: double.infinity,
-      height: 210,
-      child: RepaintBoundary(
-        child: CustomPaint(
-          painter: _MetricHistoryPainter(
-            values: values,
-            timestamps: timestamps,
-            maxValue: visibleMaxValue,
-            valueLabelBuilder: valueLabelBuilder,
-            lineColor: lineColor ?? colorScheme.primary,
-            fillColor:
-                fillColor ??
-                (lineColor ?? colorScheme.primary).withValues(alpha: 0.2),
-            gridColor: colorScheme.outlineVariant.withValues(alpha: 0.8),
-            labelColor: colorScheme.onSurfaceVariant,
-            textStyle: Theme.of(context).textTheme.labelSmall,
+        width: double.infinity,
+        height: 210,
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: _MetricHistoryPainter(
+              values: values,
+              timestamps: timestamps,
+              maxValue: visibleMaxValue,
+              valueLabelBuilder: valueLabelBuilder,
+              lineColor: lineColor ?? colorScheme.primary,
+              fillColor:
+                  fillColor ??
+                  (lineColor ?? colorScheme.primary).withValues(alpha: 0.2),
+              gridColor: colorScheme.outlineVariant.withValues(alpha: 0.8),
+              labelColor: colorScheme.onSurfaceVariant,
+              textStyle: Theme.of(context).textTheme.labelSmall,
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }

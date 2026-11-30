@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 /// animations" setting is on.
 const Duration kStateMotion = Duration(milliseconds: 200);
 const Duration kPageMotion = Duration(milliseconds: 280);
+/// Content swaps (loading -> content, text changes): a plain short fade.
+const Duration kSwapMotion = Duration(milliseconds: 150);
 const Curve kEmphasized = Curves.easeInOutCubicEmphasized;
 
 Duration motionDuration(
@@ -27,8 +29,8 @@ class SmoothSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: motionDuration(context),
-    switchInCurve: kEmphasized,
+    duration: motionDuration(context, kSwapMotion),
+    switchInCurve: Curves.easeOut,
     switchOutCurve: Curves.easeOut,
     layoutBuilder: (current, previous) => Stack(
       fit: StackFit.passthrough,

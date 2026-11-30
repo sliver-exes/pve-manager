@@ -166,10 +166,7 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
     final lines = _lines;
     Widget body;
     if (_error != null && lines == null) {
-      body = ErrorState(
-        message: localizedError(l10n, _error!),
-        onRetry: _load,
-      );
+      body = ErrorState(message: localizedError(l10n, _error!), onRetry: _load);
     } else if (lines == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (lines.isEmpty) {

@@ -553,8 +553,9 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
     if (_isNetworkKey(key)) {
       return Icons.lan_rounded;
     }
-    if (RegExp(r'^(scsi|sata|ide|virtio|rootfs|mp|unused|efidisk|tpmstate)')
-        .hasMatch(key)) {
+    if (RegExp(
+      r'^(scsi|sata|ide|virtio|rootfs|mp|unused|efidisk|tpmstate)',
+    ).hasMatch(key)) {
       return Icons.storage_rounded;
     }
     return switch (key) {
@@ -942,10 +943,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
           if (!empty)
             PopupMenuItem(
               value: 'eject',
-              child: MenuRow(
-                icon: Icons.eject_rounded,
-                label: l10n.isoEject,
-              ),
+              child: MenuRow(icon: Icons.eject_rounded, label: l10n.isoEject),
             ),
         ] else ...[
           if (!key.startsWith('efidisk') && !key.startsWith('tpmstate'))

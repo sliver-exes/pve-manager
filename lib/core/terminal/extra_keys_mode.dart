@@ -5,12 +5,14 @@ enum ExtraKeysBarMode {
   /// Only while the on-screen keyboard is up (hardware keyboards get the
   /// full screen).
   auto,
+
+  /// Always shown, like Termux. The default.
   always,
   never;
 
   static ExtraKeysBarMode fromName(String? name) => values.firstWhere(
     (m) => m.name == name,
-    orElse: () => ExtraKeysBarMode.auto,
+    orElse: () => ExtraKeysBarMode.always,
   );
 
   bool visibleFor(double keyboardInset) => switch (this) {

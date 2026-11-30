@@ -80,7 +80,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   var _choice = TerminalThemeChoice.terminalBlack;
   var _prompt = true;
   var _brightBold = true;
-  var _extraKeys = ExtraKeysBarMode.auto;
+  var _extraKeys = ExtraKeysBarMode.always;
   var _font = TerminalFont.defaultFont;
   var _fontSize = terminalFontSizeDefault;
   var _scrollback = terminalScrollbackDefault;

@@ -77,7 +77,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   Timer? _handshakeTimer;
   int _toastRequestId = 0;
   bool _ubuntuPrompt = true;
-  ExtraKeysBarMode _extraKeysMode = ExtraKeysBarMode.auto;
+  ExtraKeysBarMode _extraKeysMode = ExtraKeysBarMode.always;
   double _fontSize = terminalFontSizeDefault;
   StreamSubscription<double>? _fontSizeSub;
   double _zoomStartSize = terminalFontSizeDefault;
@@ -775,7 +775,9 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: raw,
+                  // On the keyboard while it is up, above the navigation bar
+                  // otherwise (Termux adjustResize).
+                  bottom: math.max(raw, navPad),
                   child: ExtraKeysBarGate(
                     mode: _extraKeysMode,
                     keyboardInset: raw,

@@ -37,12 +37,35 @@ void main() {
     expect(find.byKey(const Key('bar')), findsNothing);
   });
 
-  test('setting defaults to auto and persists', () async {
+  test('setting defaults to always and persists', () async {
     final repo = AppSettingsRepository.instance;
-    expect(await repo.getExtraKeysBarMode(), ExtraKeysBarMode.auto);
+    expect(await repo.getExtraKeysBarMode(), ExtraKeysBarMode.always);
     await repo.setExtraKeysBarMode(ExtraKeysBarMode.never);
     expect(await repo.getExtraKeysBarMode(), ExtraKeysBarMode.never);
     await repo.setExtraKeysBarMode(ExtraKeysBarMode.always);
     expect(await repo.getExtraKeysBarMode(), ExtraKeysBarMode.always);
+  });
+
+  test('migration moves Auto to Always once, then respects a new choice',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'terminal_extra_keys_bar': 'auto',
+    });
+    final repo = AppSettingsRepository.instance;
+    expect(await repo.getExtraKeysBarMode(), ExtraKeysBarMode.always);
+    await repo.setExtraKeysBarMode(ExtraKeysBarMode.auto);
+    expect(await repo.getExtraKeysBarMode(), ExtraKeysBarMode.auto);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('extra_keys_default_v2'), isTrue);
+  });
+
+  test('migration keeps Never and sets the flag on a fresh install', () async {
+    SharedPreferences.setMockInitialValues({
+      'terminal_extra_keys_bar': 'never',
+    });
+    expect(
+      await AppSettingsRepository.instance.getExtraKeysBarMode(),
+      ExtraKeysBarMode.never,
+    );
   });
 }

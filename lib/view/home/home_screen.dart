@@ -729,9 +729,7 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
                 enabled: !_isSubmitting,
                 autofillHints: const [AutofillHints.oneTimeCode],
                 decoration: InputDecoration(
-                  labelText: _recovery
-                      ? l10n.recoveryCode
-                      : l10n.twoFactorCode,
+                  labelText: _recovery ? l10n.recoveryCode : l10n.twoFactorCode,
                   hintText: _recovery ? null : l10n.twoFactorCodeHint,
                   prefixIcon: Icon(
                     _recovery ? Icons.key_rounded : Icons.pin_rounded,
@@ -754,11 +752,11 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
                   onPressed: _isSubmitting
                       ? null
                       : () => setState(() => _recovery = !_recovery),
-                  icon: Icon(
-                    _recovery ? Icons.pin_rounded : Icons.key_rounded,
-                  ),
+                  icon: Icon(_recovery ? Icons.pin_rounded : Icons.key_rounded),
                   label: Text(
-                    _recovery ? l10n.useAuthenticatorCode : l10n.useRecoveryCode,
+                    _recovery
+                        ? l10n.useAuthenticatorCode
+                        : l10n.useRecoveryCode,
                   ),
                 ),
               ),

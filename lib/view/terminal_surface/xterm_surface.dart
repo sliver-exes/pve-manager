@@ -46,7 +46,8 @@ class XtermSurface implements TerminalSurface {
     maxLines: maxLines,
     platform: TerminalTargetPlatform.android,
     onOutput: _input.add,
-    onResize: (cols, rows, _, _) => _resizes.add(TerminalSurfaceSize(cols, rows)),
+    onResize: (cols, rows, _, _) =>
+        _resizes.add(TerminalSurfaceSize(cols, rows)),
   );
 
   @override

@@ -377,7 +377,8 @@ class ProxmoxClient {
     }
 
     final status = NodeStatus.fromJson(data);
-    DiagnosticsLog.instance.pveVersion = status.pveVersion ?? DiagnosticsLog.instance.pveVersion;
+    DiagnosticsLog.instance.pveVersion =
+        status.pveVersion ?? DiagnosticsLog.instance.pveVersion;
     return status;
   }
 
@@ -966,9 +967,7 @@ class ProxmoxClient {
     }
 
     if (!action.isAvailableFor(guest.type)) {
-      throw const ProxmoxApiException(
-        ProxmoxErrorCode.unsupportedResourceType,
-      );
+      throw const ProxmoxApiException(ProxmoxErrorCode.unsupportedResourceType);
     }
 
     final path = switch (guest.type) {
@@ -1319,7 +1318,7 @@ class ProxmoxClient {
     final response = await _request(
       'POST',
       '/nodes/${guest.node}/${_guestApiPath(guest)}/${guest.vmid}/'
-      '${isQemu ? 'move_disk' : 'move_volume'}',
+          '${isQemu ? 'move_disk' : 'move_volume'}',
       body: {
         isQemu ? 'disk' : 'volume': disk,
         'storage': storage,

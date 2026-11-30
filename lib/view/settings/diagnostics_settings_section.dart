@@ -19,8 +19,7 @@ class DiagnosticsSettingsSection extends StatelessWidget {
         title: Text(l10n.copyDiagnostics),
         subtitle: Text(l10n.copyDiagnosticsHint),
         trailing: const Icon(Icons.copy_rounded),
-        onTap: () =>
-            copyToClipboard(context, DiagnosticsLog.instance.report()),
+        onTap: () => copyToClipboard(context, DiagnosticsLog.instance.report()),
       ),
     );
   }

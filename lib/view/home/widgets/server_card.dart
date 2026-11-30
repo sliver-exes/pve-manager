@@ -80,7 +80,10 @@ class ServerCard extends StatelessWidget {
                           itemBuilder: (context) => [
                             PopupMenuItem(
                               value: ServerCardAction.edit,
-                              child: MenuRow(icon: Icons.edit_rounded, label: l10n.edit),
+                              child: MenuRow(
+                                icon: Icons.edit_rounded,
+                                label: l10n.edit,
+                              ),
                             ),
                             PopupMenuItem(
                               value: ServerCardAction.duplicate,

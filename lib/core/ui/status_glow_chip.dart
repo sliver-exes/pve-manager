@@ -107,9 +107,7 @@ class GlassProgressBar extends StatelessWidget {
         height: height,
         width: double.infinity,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppGauge.track(theme.brightness),
-          ),
+          decoration: BoxDecoration(color: AppGauge.track(theme.brightness)),
           child: FractionallySizedBox(
             alignment: Alignment.centerLeft,
             widthFactor: v,

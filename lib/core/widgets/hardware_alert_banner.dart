@@ -50,7 +50,10 @@ class HardwareAlertBanner extends StatelessWidget {
                 alerts
                     .map((a) => describeAlert(l10n, a, thresholds))
                     .join('\n'),
-                style: TextStyle(color: foreground, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: foreground,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

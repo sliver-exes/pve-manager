@@ -149,7 +149,11 @@ class TermuxSurface implements TerminalSurface {
     bool ctrl = false,
     bool alt = false,
   }) => unawaited(
-    _controller.sendKey(TermuxKey.values.byName(key.name), ctrl: ctrl, alt: alt),
+    _controller.sendKey(
+      TermuxKey.values.byName(key.name),
+      ctrl: ctrl,
+      alt: alt,
+    ),
   );
 
   /// The screen reads the clipboard and passes the text in; the controller's
@@ -157,9 +161,7 @@ class TermuxSurface implements TerminalSurface {
   @override
   void paste(String text) {
     final normalized = text.replaceAll(RegExp(r'\r\n|\r|\n'), '\r');
-    _input.add(
-      _bracketedPaste ? '\x1b[200~$normalized\x1b[201~' : normalized,
-    );
+    _input.add(_bracketedPaste ? '\x1b[200~$normalized\x1b[201~' : normalized);
   }
 
   // Termux shows its own floating Copy/Paste menu on a selection and copies to

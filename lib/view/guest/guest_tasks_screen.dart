@@ -99,9 +99,7 @@ class _GuestTasksScreenState extends State<GuestTasksScreen> {
                         : Icons.assignment_rounded,
                   ),
                   title: Text(task.type),
-                  subtitle: Text(
-                    '${task.user} · ${timestamp(task.startTime)}',
-                  ),
+                  subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),
                   trailing: StatusPill(
                     status: task.isRunning ? 'running' : task.status,
                   ),

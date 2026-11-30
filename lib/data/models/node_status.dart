@@ -118,9 +118,7 @@ class NodeThermalState {
   }
 
   List<NodeTemperatureSensor> get cpuCoreSensors {
-    return cpuSensors
-        .where(_isCpuCoreTemperatureSensor)
-        .toList();
+    return cpuSensors.where(_isCpuCoreTemperatureSensor).toList();
   }
 
   NodeTemperatureSensor? get cpuPackageSensor {

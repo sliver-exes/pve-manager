@@ -203,10 +203,20 @@ class AppSettingsRepository {
 
   static const _extraKeysBarKey = 'terminal_extra_keys_bar';
 
-  Future<ExtraKeysBarMode> getExtraKeysBarMode() async =>
-      ExtraKeysBarMode.fromName(
-        (await SharedPreferences.getInstance()).getString(_extraKeysBarKey),
-      );
+  /// Flag set once the "Always" default has been applied to installs that
+  /// were on the old "Auto" default.
+  static const extraKeysDefaultV2Key = 'extra_keys_default_v2';
+
+  Future<ExtraKeysBarMode> getExtraKeysBarMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(extraKeysDefaultV2Key) != true) {
+      if (prefs.getString(_extraKeysBarKey) == ExtraKeysBarMode.auto.name) {
+        await prefs.setString(_extraKeysBarKey, ExtraKeysBarMode.always.name);
+      }
+      await prefs.setBool(extraKeysDefaultV2Key, true);
+    }
+    return ExtraKeysBarMode.fromName(prefs.getString(_extraKeysBarKey));
+  }
 
   Future<void> setExtraKeysBarMode(ExtraKeysBarMode value) async =>
       (await SharedPreferences.getInstance()).setString(

@@ -57,3 +57,17 @@ Rebuild counts and layer counts are the reliable numbers.
 - analysis_options: strict-casts, strict-raw-types and extra lints (no new findings in lib).
 - lib/ lines (excluding generated l10n): 25844 before, 25761 after. Generated l10n 1662 -> 1608 lines.
 - `TerminalExtraKeysBar` to EOF: sha256 dba3d86b... unchanged.
+
+## Round 2: Termux-style defaults and motion (bench re-run, numbers held)
+- Extra-keys bar default is now Always (setting kept). One-time migration (prefs flag
+  `extra_keys_default_v2`) moves installs on Auto to Always; Never is kept. Tests added.
+  The bar sits above the navigation bar when the keyboard is closed and on the keyboard
+  while it is up; the terminal still resizes once (SettledKeyboardInset).
+- Page transitions on Android: Flutter's PredictiveBackPageTransitionsBuilder (system slide
+  plus predictive back), wrapped so each page keeps its opaque background.
+- Content swaps (SmoothSwitcher): plain 150 ms fade, no scale. No Hero, no animated list.
+  Sheets and dialogs keep the platform route motion. Zero durations under "Remove animations"
+  (tests added).
+- Bench after: dashboard scroll rebuilds 569, unchanged refresh 28, changed refresh 22092,
+  filter sheet 1644 rebuilds, terminal inset 2674 rebuilds (bar now always built; was 2364).
+- dart format applied to lib (formatting-only diffs in about 28 files).

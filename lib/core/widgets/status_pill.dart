@@ -31,7 +31,8 @@ class StatusPill extends StatelessWidget {
       color: color,
       icon: icon,
       // Only live/problem states glow; "stopped" stays calm.
-      glow: running ||
+      glow:
+          running ||
           (status != 'stopped' &&
               status != 'permissionDenied' &&
               status != 'OK'),

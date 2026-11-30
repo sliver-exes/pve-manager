@@ -46,3 +46,41 @@ class GlassPageTransitionsBuilder extends PageTransitionsBuilder {
     );
   }
 }
+
+/// Android: the system's own page motion (slide, plus the predictive back
+/// gesture) from Flutter's [PredictiveBackPageTransitionsBuilder]. Every page
+/// still brings its own opaque [GlassBackground], so the two overlapping pages
+/// never show through each other.
+class NativePageTransitionsBuilder extends PageTransitionsBuilder {
+  const NativePageTransitionsBuilder();
+
+  static const _system = PredictiveBackPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => _system.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => _system.reverseTransitionDuration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final dialogLike = route.fullscreenDialog || !route.opaque;
+    final page = dialogLike ? child : GlassBackground(child: child);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return page;
+    }
+    return _system.buildTransitions<T>(
+      route,
+      context,
+      animation,
+      secondaryAnimation,
+      page,
+    );
+  }
+}

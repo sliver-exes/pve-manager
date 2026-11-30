@@ -65,7 +65,8 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
       ? AppPalette.white.withValues(alpha: 0.12)
       : AppPalette.white.withValues(alpha: 0.85);
 
-  Color get cardHighlight => AppPalette.white.withValues(alpha: dark ? 0.08 : 0.5);
+  Color get cardHighlight =>
+      AppPalette.white.withValues(alpha: dark ? 0.08 : 0.5);
 
   Color get shadow => AppPalette.black.withValues(alpha: dark ? 0.35 : 0.08);
 
@@ -146,9 +147,7 @@ ThemeData buildGlassTheme({
   final isDynamic = accent == AccentChoice.dynamic && dynamicScheme != null;
   final scheme = base.copyWith(
     // AA: the accent must read on the surface and carry its own label.
-    primary: isDynamic
-        ? base.primary
-        : ensureContrast(base.primary, surface),
+    primary: isDynamic ? base.primary : ensureContrast(base.primary, surface),
     surface: surface,
     onSurface: onSurface,
     onSurfaceVariant: onSurfaceVariant,
@@ -196,7 +195,7 @@ ThemeData buildGlassTheme({
     canvasColor: scheme.surfaceContainer,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: GlassPageTransitionsBuilder(),
+        TargetPlatform.android: NativePageTransitionsBuilder(),
         TargetPlatform.iOS: GlassPageTransitionsBuilder(),
         TargetPlatform.linux: GlassPageTransitionsBuilder(),
         TargetPlatform.macOS: GlassPageTransitionsBuilder(),
@@ -261,9 +260,7 @@ ThemeData buildGlassTheme({
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: dark ? AppPalette.darkSnack : AppPalette.lightSnack,
-      contentTextStyle: textTheme.bodyMedium?.copyWith(
-        color: AppPalette.white,
-      ),
+      contentTextStyle: textTheme.bodyMedium?.copyWith(color: AppPalette.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     dividerTheme: DividerThemeData(
@@ -341,9 +338,7 @@ ThemeData buildGlassTheme({
       contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
       iconColor: onSurfaceVariant,
       titleTextStyle: textTheme.bodyLarge,
-      subtitleTextStyle: textTheme.bodySmall?.copyWith(
-        color: onSurfaceVariant,
-      ),
+      subtitleTextStyle: textTheme.bodySmall?.copyWith(color: onSurfaceVariant),
       leadingAndTrailingTextStyle: textTheme.labelMedium,
     ),
     filledButtonTheme: FilledButtonThemeData(style: _buttonStyle(textTheme)),

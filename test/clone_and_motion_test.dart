@@ -20,22 +20,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/pve_fixture.dart';
 
-Widget host(Widget home, {Brightness b = Brightness.dark, bool noAnim = false}) =>
-    MaterialApp(
-      theme: buildGlassTheme(
-        brightness: b,
-        accent: AccentChoice.crimson,
-        reduceTransparency: false,
-      ),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: const Locale('en'),
-      builder: (c, child) => MediaQuery(
-        data: MediaQuery.of(c).copyWith(disableAnimations: noAnim),
-        child: child!,
-      ),
-      home: home,
-    );
+Widget host(
+  Widget home, {
+  Brightness b = Brightness.dark,
+  bool noAnim = false,
+}) => MaterialApp(
+  theme: buildGlassTheme(
+    brightness: b,
+    accent: AccentChoice.crimson,
+    reduceTransparency: false,
+  ),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  locale: const Locale('en'),
+  builder: (c, child) => MediaQuery(
+    data: MediaQuery.of(c).copyWith(disableAnimations: noAnim),
+    child: child!,
+  ),
+  home: home,
+);
 
 PveResource res(int vmid, {String type = 'qemu', bool template = false}) =>
     PveResource.fromJson({
@@ -70,13 +73,15 @@ class _Fake extends ProxmoxClient {
   @override
   Future<List<PveNode>> getNodes() async => const [];
   @override
-  Future<List<PveNodeStorage>> getNodeStorages(String node,
-          {String? content}) async =>
-      const [];
+  Future<List<PveNodeStorage>> getNodeStorages(
+    String node, {
+    String? content,
+  }) async => const [];
   @override
-  Future<List<GuestRrdPoint>> getGuestRrdData(PveResource guest,
-          {String timeframe = 'hour'}) async =>
-      const [];
+  Future<List<GuestRrdPoint>> getGuestRrdData(
+    PveResource guest, {
+    String timeframe = 'hour',
+  }) async => const [];
   @override
   Future<PveResource> getGuestCurrentStatus(PveResource guest) async => guest;
   @override
@@ -121,32 +126,60 @@ void main() {
     expect(c.converted, 0);
   });
 
-  testWidgets('clone sheet prefills the next VMID; linked is default for templates',
-      (t) async {
-    await t.pumpWidget(
-      host(Scaffold(body: CloneSheet(client: _Fake(), guest: res(9000, template: true)))),
-    );
-    await t.pumpAndSettle();
-    final field = t.widget<TextField>(find.byKey(const Key('cloneVmidField')));
-    expect(field.controller!.text, '123');
-    expect(find.byKey(const Key('cloneStorageField')), findsNothing);
-    expect(isValidNewVmid('99'), isFalse);
-    expect(isValidNewVmid('123'), isTrue);
-  });
+  testWidgets(
+    'clone sheet prefills the next VMID; linked is default for templates',
+    (t) async {
+      await t.pumpWidget(
+        host(
+          Scaffold(
+            body: CloneSheet(client: _Fake(), guest: res(9000, template: true)),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final field = t.widget<TextField>(
+        find.byKey(const Key('cloneVmidField')),
+      );
+      expect(field.controller!.text, '123');
+      expect(find.byKey(const Key('cloneStorageField')), findsNothing);
+      expect(isValidNewVmid('99'), isFalse);
+      expect(isValidNewVmid('123'), isTrue);
+    },
+  );
 
   test('clone request params: linked and full', () async {
     final (client, calls) = await fixture((_) async => (200, 'UPID:x'));
     final tpl = res(9000, template: true);
-    await client.cloneGuest(tpl,
-        newVmid: 123, name: 'web', full: false, storage: 'ignored', target: 'pve2', pool: 'p');
+    await client.cloneGuest(
+      tpl,
+      newVmid: 123,
+      name: 'web',
+      full: false,
+      storage: 'ignored',
+      target: 'pve2',
+      pool: 'p',
+    );
     expect(calls.last.method, 'POST');
     expect(calls.last.path, '/api2/json/nodes/pve1/qemu/9000/clone');
-    expect(calls.last.body,
-        {'newid': '123', 'name': 'web', 'full': '0', 'target': 'pve2', 'pool': 'p'});
-    await client.cloneGuest(res(5, type: 'lxc'),
-        newVmid: 124, full: true, storage: 'local-lvm');
+    expect(calls.last.body, {
+      'newid': '123',
+      'name': 'web',
+      'full': '0',
+      'target': 'pve2',
+      'pool': 'p',
+    });
+    await client.cloneGuest(
+      res(5, type: 'lxc'),
+      newVmid: 124,
+      full: true,
+      storage: 'local-lvm',
+    );
     expect(calls.last.path, '/api2/json/nodes/pve1/lxc/5/clone');
-    expect(calls.last.body, {'newid': '124', 'full': '1', 'storage': 'local-lvm'});
+    expect(calls.last.body, {
+      'newid': '124',
+      'full': '1',
+      'storage': 'local-lvm',
+    });
     await client.convertToTemplate(res(7, type: 'lxc'));
     expect(calls.last.path, '/api2/json/nodes/pve1/lxc/7/template');
     expect(await client.getNextVmid(), isNonZero);
@@ -154,58 +187,138 @@ void main() {
   });
 
   testWidgets('list shows the Template badge', (t) async {
-    await t.pumpWidget(host(Scaffold(
-      body: SingleChildScrollView(
-        child: GuestPanel(guests: [res(9000, template: true), res(1)], onSelect: (_) {}),
+    await t.pumpWidget(
+      host(
+        Scaffold(
+          body: SingleChildScrollView(
+            child: GuestPanel(
+              guests: [res(9000, template: true), res(1)],
+              onSelect: (_) {},
+            ),
+          ),
+        ),
       ),
-    )));
+    );
     await t.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('guestTemplateBadge-9000')), findsOneWidget);
     expect(find.byKey(const Key('guestTemplateBadge-1')), findsNothing);
   });
 
   for (final b in Brightness.values) {
-    testWidgets('Filter sheet is opaque, blurred and AA in ${b.name}', (t) async {
-      await t.pumpWidget(host(
-        Scaffold(
-          body: SingleChildScrollView(
-            child: GuestPanel(guests: [res(1)], onSelect: (_) {}),
+    testWidgets('Filter sheet is opaque, blurred and AA in ${b.name}', (
+      t,
+    ) async {
+      await t.pumpWidget(
+        host(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: GuestPanel(guests: [res(1)], onSelect: (_) {}),
+            ),
           ),
+          b: b,
         ),
-        b: b,
-      ));
+      );
       await t.pump(const Duration(milliseconds: 300));
       await t.tap(find.byKey(const Key('guestFilterButton')));
       await t.pumpAndSettle();
-      final surface = t.widget<Material>(find.byKey(const Key('glassSheetSurface')));
+      final surface = t.widget<Material>(
+        find.byKey(const Key('glassSheetSurface')),
+      );
       expect(surface.color!.a, 1.0);
       expect((surface.color!.a * 255).round(), 255);
       expect(find.byType(BackdropFilter), findsWidgets);
-      final scheme = Theme.of(t.element(find.byKey(const Key('glassSheetSurface')))).colorScheme;
-      expect(contrastRatio(scheme.onSurface, surface.color!), greaterThanOrEqualTo(4.5));
-      expect(contrastRatio(scheme.onSurfaceVariant, surface.color!), greaterThanOrEqualTo(4.5));
+      final scheme = Theme.of(
+        t.element(find.byKey(const Key('glassSheetSurface'))),
+      ).colorScheme;
+      expect(
+        contrastRatio(scheme.onSurface, surface.color!),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(scheme.onSurfaceVariant, surface.color!),
+        greaterThanOrEqualTo(4.5),
+      );
     });
   }
 
   testWidgets('durations are zero when animations are disabled', (t) async {
     late Duration on, off;
-    await t.pumpWidget(host(Builder(builder: (c) {
-      off = motionDuration(c);
-      return const SizedBox();
-    }), noAnim: true));
+    await t.pumpWidget(
+      host(
+        Builder(
+          builder: (c) {
+            off = motionDuration(c);
+            return const SizedBox();
+          },
+        ),
+        noAnim: true,
+      ),
+    );
     expect(off, Duration.zero);
-    await t.pumpWidget(host(Builder(builder: (c) {
-      on = motionDuration(c);
-      return const SizedBox();
-    })));
+    await t.pumpWidget(
+      host(
+        Builder(
+          builder: (c) {
+            on = motionDuration(c);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
     expect(on, kStateMotion);
   });
 
-  testWidgets('refresh with the same rows keeps them, no extra frame', (t) async {
+  testWidgets('swap fade is 150 ms, and zero without animations', (t) async {
+    late Duration on, off;
+    await t.pumpWidget(
+      host(
+        Builder(
+          builder: (c) {
+            off = motionDuration(c, kSwapMotion);
+            return const SizedBox();
+          },
+        ),
+        noAnim: true,
+      ),
+    );
+    expect(off, Duration.zero);
+    await t.pumpWidget(
+      host(
+        Builder(
+          builder: (c) {
+            on = motionDuration(c, kSwapMotion);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(on, const Duration(milliseconds: 150));
+  });
+
+  testWidgets(
+    'a content swap shows only the new child at once when animations are off',
+    (t) async {
+      Widget w(String k) =>
+          host(SmoothSwitcher(child: Text(k, key: ValueKey(k))), noAnim: true);
+      await t.pumpWidget(w('a'));
+      await t.pumpWidget(w('b'));
+      await t.pump();
+      expect(find.text('a'), findsNothing);
+      expect(find.text('b'), findsOneWidget);
+    },
+  );
+
+  testWidgets('refresh with the same rows keeps them, no extra frame', (
+    t,
+  ) async {
     final a = [res(1), res(2)];
-    Widget w(List<PveResource> g) => host(Scaffold(
-      body: SingleChildScrollView(child: GuestPanel(guests: g, onSelect: (_) {})),
-    ));
+    Widget w(List<PveResource> g) => host(
+      Scaffold(
+        body: SingleChildScrollView(
+          child: GuestPanel(guests: g, onSelect: (_) {}),
+        ),
+      ),
+    );
     await t.pumpWidget(w(a));
     await t.pump(const Duration(milliseconds: 300));
     final before = t.element(find.byKey(const ValueKey('guest-qemu 1')));

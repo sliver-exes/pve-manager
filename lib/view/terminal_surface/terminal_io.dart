@@ -165,7 +165,11 @@ class TerminalIo {
     if (injector == null) {
       return;
     }
-    final input = injector.onOutput(data, rows: surface.rows, cols: surface.cols);
+    final input = injector.onOutput(
+      data,
+      rows: surface.rows,
+      cols: surface.cols,
+    );
     if (input != null) {
       _promptCapTimer?.cancel();
       // Erase the old plain prompt locally, hide the echo of the setup line

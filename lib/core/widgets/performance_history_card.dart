@@ -72,7 +72,10 @@ class PerformanceHistoryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _PerformanceTitle(title: context.l10n.cpuUsage, icon: Icons.memory_rounded),
+            _PerformanceTitle(
+              title: context.l10n.cpuUsage,
+              icon: Icons.memory_rounded,
+            ),
             const SizedBox(height: 16),
             MetricHistoryChart(
               values: cpuValues,
@@ -97,7 +100,10 @@ class PerformanceHistoryCard extends StatelessWidget {
               lineColor: colorScheme.secondary,
             ),
             const SizedBox(height: 16),
-            _PerformanceTitle(title: context.l10n.networkIo, icon: Icons.swap_vert_rounded),
+            _PerformanceTitle(
+              title: context.l10n.networkIo,
+              icon: Icons.swap_vert_rounded,
+            ),
             const SizedBox(height: 16),
             MetricHistoryChart(
               values: networkValues,
@@ -109,7 +115,10 @@ class PerformanceHistoryCard extends StatelessWidget {
             ),
             if (showDiskIo) ...[
               const SizedBox(height: 16),
-              _PerformanceTitle(title: context.l10n.diskIo, icon: Icons.storage_rounded),
+              _PerformanceTitle(
+                title: context.l10n.diskIo,
+                icon: Icons.storage_rounded,
+              ),
               const SizedBox(height: 16),
               MetricHistoryChart(
                 values: diskIoValues,

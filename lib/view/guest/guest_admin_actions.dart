@@ -31,11 +31,7 @@ Future<bool> runTaskWithFeedback(
   say(l10n.snapshotTaskRunning);
   try {
     final upid = await start();
-    final status = await client.waitForTask(
-      node,
-      upid,
-      interval: pollInterval,
-    );
+    final status = await client.waitForTask(node, upid, interval: pollInterval);
     if (status.isRunning) {
       say(l10n.snapshotTaskTimeout);
       return false;
@@ -477,9 +473,7 @@ class _RestoreDialogState extends State<RestoreDialog> {
         ),
         FilledButton(
           key: const Key('restoreConfirmButton'),
-          onPressed: ready
-              ? () => Navigator.of(context).pop(_volume)
-              : null,
+          onPressed: ready ? () => Navigator.of(context).pop(_volume) : null,
           child: Text(l10n.restoreAction),
         ),
       ],
@@ -555,7 +549,10 @@ Future<bool> startDeleteFlow(
 
 /// The two delete options of the Proxmox web UI (both off by default).
 class _DeleteOptions extends StatelessWidget {
-  const _DeleteOptions({required this.purge, required this.destroyUnreferenced});
+  const _DeleteOptions({
+    required this.purge,
+    required this.destroyUnreferenced,
+  });
 
   final ValueNotifier<bool> purge;
   final ValueNotifier<bool> destroyUnreferenced;
@@ -976,8 +973,5 @@ Future<bool> startEjectIsoFlow(
     ),
   );
   if (ok != true || !context.mounted) return false;
-  return _saveWithFeedback(
-    context,
-    () => client.ejectIso(guest, slot: slot),
-  );
+  return _saveWithFeedback(context, () => client.ejectIso(guest, slot: slot));
 }

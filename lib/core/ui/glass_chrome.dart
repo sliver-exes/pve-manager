@@ -37,9 +37,10 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Color? backgroundColor;
 
   @override
-  Size get preferredSize =>
-      Size.fromHeight(
-    (compact ? compactHeight : kToolbarHeight) + (bottom?.preferredSize.height ?? 0));
+  Size get preferredSize => Size.fromHeight(
+    (compact ? compactHeight : kToolbarHeight) +
+        (bottom?.preferredSize.height ?? 0),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +59,9 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       // (terminal) keeps the framework default.
       systemOverlayStyle: backgroundColor != null
           ? null
-          : (glass.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          : (glass.dark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark)
                 .copyWith(statusBarColor: Colors.transparent),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -161,9 +164,7 @@ Future<T?> showGlassSheet<T>({
           color: scheme.surfaceContainerHigh,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(28),
-            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             side: BorderSide(color: scheme.outlineVariant),
           ),
           child: Column(

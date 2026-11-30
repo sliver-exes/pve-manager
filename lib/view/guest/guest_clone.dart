@@ -85,7 +85,9 @@ Future<bool> startCloneFlow(
     );
     return true;
   } on Object catch (error) {
-    messenger.showSnackBar(SnackBar(content: Text(localizedError(l10n, error))));
+    messenger.showSnackBar(
+      SnackBar(content: Text(localizedError(l10n, error))),
+    );
     return false;
   }
 }
@@ -178,7 +180,10 @@ class _CloneSheetState extends State<CloneSheet> {
 
   Future<void> _loadStorages() async {
     try {
-      final all = await widget.client.getNodeStorages(_target, content: 'images');
+      final all = await widget.client.getNodeStorages(
+        _target,
+        content: 'images',
+      );
       final ct = widget.guest.type == 'lxc'
           ? await widget.client.getNodeStorages(_target, content: 'rootdir')
           : const <PveNodeStorage>[];
@@ -187,7 +192,8 @@ class _CloneSheetState extends State<CloneSheet> {
       if (mounted) {
         setState(() {
           _storages = list.where((s) => s.content.contains(want)).toList();
-          if (_storage != null && !_storages.any((s) => s.storage == _storage)) {
+          if (_storage != null &&
+              !_storages.any((s) => s.storage == _storage)) {
             _storage = null;
           }
         });
@@ -241,7 +247,9 @@ class _CloneSheetState extends State<CloneSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final guest = widget.guest;
-    final nodes = _nodes.contains(guest.node) ? _nodes : [guest.node, ..._nodes];
+    final nodes = _nodes.contains(guest.node)
+        ? _nodes
+        : [guest.node, ..._nodes];
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -283,10 +291,7 @@ class _CloneSheetState extends State<CloneSheet> {
             key: const Key('cloneModeSwitch'),
             segments: [
               if (guest.template)
-                ButtonSegment(
-                  value: false,
-                  label: Text(l10n.cloneModeLinked),
-                ),
+                ButtonSegment(value: false, label: Text(l10n.cloneModeLinked)),
               ButtonSegment(value: true, label: Text(l10n.cloneModeFull)),
             ],
             selected: {_full},
