@@ -1142,6 +1142,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.';
 
   @override
+  String get extraKeysBarSetting => 'Extra keys bar';
+
+  @override
+  String get extraKeysBarSubtitle =>
+      'Auto shows the Esc/Ctrl/arrow rows only while the on-screen keyboard is up.';
+
+  @override
+  String get extraKeysBarAuto => 'Auto (with on-screen keyboard)';
+
+  @override
+  String get extraKeysBarAlways => 'Always';
+
+  @override
+  String get extraKeysBarNever => 'Never';
+
+  @override
   String get ubuntuPromptSetting => 'Ubuntu-style prompt';
 
   @override

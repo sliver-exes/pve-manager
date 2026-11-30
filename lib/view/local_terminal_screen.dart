@@ -10,6 +10,7 @@ import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
+import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/terminal/pinch_zoom.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_io.dart';
@@ -75,6 +76,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   Timer? _handshakeTimer;
   int _toastRequestId = 0;
   bool _ubuntuPrompt = true;
+  ExtraKeysBarMode _extraKeysMode = ExtraKeysBarMode.auto;
   double _fontSize = terminalFontSizeDefault;
   StreamSubscription<double>? _fontSizeSub;
   double _zoomStartSize = terminalFontSizeDefault;
@@ -133,6 +135,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       final choice = await settings.getTerminalTheme();
       final prompt = await settings.getUbuntuPrompt();
       final brightBold = await settings.getBrightBold();
+      final extraKeysMode = await settings.getExtraKeysBarMode();
       final font = await settings.getTerminalFont();
       final fontSize = await settings.getTerminalFontSize();
       final scrollback = await settings.getTerminalScrollback();
@@ -145,6 +148,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
             // can be rebuilt with the chosen scrollback.
             ..setScrollback(scrollback);
           _ubuntuPrompt = prompt;
+          _extraKeysMode = extraKeysMode;
           _font = font;
           _fontSize = fontSize;
         });
@@ -335,9 +339,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
 
   /// Serial consoles get no resize events, so set the size with stty.
   void _fitSerialSize() {
-    _io.sendInput(
-      'stty rows ${_surface.rows} cols ${_surface.cols}\r',
-    );
+    _io.sendInput('stty rows ${_surface.rows} cols ${_surface.cols}\r');
   }
 
   void _zoomStart() => _zoomStartSize = _fontSize;
@@ -364,7 +366,10 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
     Timer(const Duration(milliseconds: 300), () {
       if (_disposed ||
-          !shouldSendSttyAfterZoom(serial: true, recentOutput: _io.recentOutput)) {
+          !shouldSendSttyAfterZoom(
+            serial: true,
+            recentOutput: _io.recentOutput,
+          )) {
         return;
       }
       _io.sendInput(sttyCommand(_surface.rows, _surface.cols));
@@ -645,6 +650,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final backgroundColor = terminalScreenBackgroundColor(colorScheme);
+    // Read above the Scaffold, which strips this inset from its body.
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -742,20 +749,24 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
               ),
             ),
             if (_connectionState != _TerminalConnectionState.connecting)
-              AnimatedBuilder(
-                animation: _surface.selectionChanges,
-                builder: (context, _) {
-                  return TerminalExtraKeysBar(
-                    ctrl: _ctrl.state,
-                    alt: _alt.state,
-                    onKey: _sendSpecialKey,
-                    onText: _sendShortcutText,
-                    onToggleCtrl: _tapCtrl,
-                    onToggleAlt: _tapAlt,
-                    onFocusKeyboard: _focusKeyboard,
-                    onToggleKeyboard: _toggleKeyboard,
-                  );
-                },
+              ExtraKeysBarGate(
+                mode: _extraKeysMode,
+                keyboardInset: keyboardInset,
+                child: AnimatedBuilder(
+                  animation: _surface.selectionChanges,
+                  builder: (context, _) {
+                    return TerminalExtraKeysBar(
+                      ctrl: _ctrl.state,
+                      alt: _alt.state,
+                      onKey: _sendSpecialKey,
+                      onText: _sendShortcutText,
+                      onToggleCtrl: _tapCtrl,
+                      onToggleAlt: _tapAlt,
+                      onFocusKeyboard: _focusKeyboard,
+                      onToggleKeyboard: _toggleKeyboard,
+                    );
+                  },
+                ),
               ),
           ],
         ),

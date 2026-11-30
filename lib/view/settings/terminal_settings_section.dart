@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
@@ -80,6 +81,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   var _choice = TerminalThemeChoice.terminalBlack;
   var _prompt = true;
   var _brightBold = true;
+  var _extraKeys = ExtraKeysBarMode.auto;
   var _font = TerminalFont.defaultFont;
   var _fontSize = terminalFontSizeDefault;
   var _scrollback = terminalScrollbackDefault;
@@ -95,6 +97,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
       final choice = await _repo.getTerminalTheme();
       final prompt = await _repo.getUbuntuPrompt();
       final brightBold = await _repo.getBrightBold();
+      final extraKeys = await _repo.getExtraKeysBarMode();
       final font = await _repo.getTerminalFont();
       final fontSize = await _repo.getTerminalFontSize();
       final scrollback = await _repo.getTerminalScrollback();
@@ -103,6 +106,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           _choice = choice;
           _prompt = prompt;
           _brightBold = brightBold;
+          _extraKeys = extraKeys;
           _font = font;
           _fontSize = fontSize;
           _scrollback = scrollback;
@@ -288,6 +292,43 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
               setState(() => _brightBold = v);
               unawaited(_repo.setBrightBold(v));
             },
+          ),
+        ),
+        const SizedBox(height: 8),
+        AppSection(
+          child: ListTile(
+            leading: const Icon(Icons.keyboard_alt_outlined),
+            title: Text(l10n.extraKeysBarSetting),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.extraKeysBarSubtitle),
+                const SizedBox(height: 8),
+                SegmentedButton<ExtraKeysBarMode>(
+                  key: const Key('extraKeysBarButtons'),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: ExtraKeysBarMode.auto,
+                      label: Text(l10n.extraKeysBarAuto),
+                    ),
+                    ButtonSegment(
+                      value: ExtraKeysBarMode.always,
+                      label: Text(l10n.extraKeysBarAlways),
+                    ),
+                    ButtonSegment(
+                      value: ExtraKeysBarMode.never,
+                      label: Text(l10n.extraKeysBarNever),
+                    ),
+                  ],
+                  selected: {_extraKeys},
+                  onSelectionChanged: (v) {
+                    setState(() => _extraKeys = v.first);
+                    unawaited(_repo.setExtraKeysBarMode(v.first));
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ],

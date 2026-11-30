@@ -2116,6 +2116,36 @@ abstract class AppLocalizations {
   /// **'Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.'**
   String get brightBoldSettingSubtitle;
 
+  /// No description provided for @extraKeysBarSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra keys bar'**
+  String get extraKeysBarSetting;
+
+  /// No description provided for @extraKeysBarSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto shows the Esc/Ctrl/arrow rows only while the on-screen keyboard is up.'**
+  String get extraKeysBarSubtitle;
+
+  /// No description provided for @extraKeysBarAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (with on-screen keyboard)'**
+  String get extraKeysBarAuto;
+
+  /// No description provided for @extraKeysBarAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always'**
+  String get extraKeysBarAlways;
+
+  /// No description provided for @extraKeysBarNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get extraKeysBarNever;
+
   /// No description provided for @ubuntuPromptSetting.
   ///
   /// In en, this message translates to:

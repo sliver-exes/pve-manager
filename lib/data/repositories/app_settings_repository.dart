@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
@@ -200,6 +201,19 @@ class AppSettingsRepository {
 
   Future<void> setBrightBold(bool value) async =>
       (await SharedPreferences.getInstance()).setBool(_brightBoldKey, value);
+
+  static const _extraKeysBarKey = 'terminal_extra_keys_bar';
+
+  Future<ExtraKeysBarMode> getExtraKeysBarMode() async =>
+      ExtraKeysBarMode.fromName(
+        (await SharedPreferences.getInstance()).getString(_extraKeysBarKey),
+      );
+
+  Future<void> setExtraKeysBarMode(ExtraKeysBarMode value) async =>
+      (await SharedPreferences.getInstance()).setString(
+        _extraKeysBarKey,
+        value.name,
+      );
 
   Future<void> setTerminalTheme(TerminalThemeChoice value) async =>
       (await SharedPreferences.getInstance()).setString(
