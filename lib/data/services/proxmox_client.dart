@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/guest_config.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
@@ -20,10 +21,8 @@ import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_storage.dart';
-
 import 'package:pve_manager/data/services/error_messages.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
-import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
 
 /// Responses above [kIsolateJsonThreshold] characters (big task logs, long
 /// guest lists) are parsed on a worker isolate so the UI thread keeps drawing.
@@ -79,7 +78,6 @@ class ProxmoxClient {
 
   static const Duration _requestTimeout = Duration(seconds: 12);
 
-  String get displayHost => Uri.parse(origin).host;
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
       usesApiToken ? _apiTokenAuthenticated : _ticket != null;
@@ -151,16 +149,6 @@ class ProxmoxClient {
     return <String, dynamic>{
       HttpHeaders.cookieHeader: 'PVEAuthCookie=$authCookieValue',
     };
-  }
-
-  Uri nodeShellConsoleUri(String node) {
-    return _consoleUri('/', {
-      'console': 'shell',
-      'node': node,
-      'novnc': '1',
-      'resize': 'scale',
-      'cmd': 'login',
-    });
   }
 
   Uri guestConsoleUri(PveResource guest) {

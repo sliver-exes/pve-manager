@@ -140,7 +140,7 @@ void main() {
       'injects WebView compatibility before noVNC modules (gzip=$compressed)',
       () async {
         final fixture = await _Fixture.create(ProxmoxAuthMode.password);
-        final html =
+        const html =
             '<!DOCTYPE html><html><head><script type="module" src="/novnc/app.js"></script></head><body></body></html>';
         fixture.handle = (request) async {
           fixture.expectAuthentication(request);

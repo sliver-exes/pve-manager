@@ -39,7 +39,6 @@ void main() {
     () async {
       final repository = ServerRepository.forTesting(
         databasePath: databasePath,
-        secureStorage: secureStorage,
       );
       addTearDown(repository.close);
 
@@ -107,7 +106,6 @@ void main() {
 
       final repository = ServerRepository.forTesting(
         databasePath: databasePath,
-        secureStorage: secureStorage,
       );
       addTearDown(repository.close);
       final loaded = await repository.getServers();
@@ -162,7 +160,6 @@ void main() {
   test('deleting a server also deletes its secure credentials', () async {
     final repository = ServerRepository.forTesting(
       databasePath: databasePath,
-      secureStorage: secureStorage,
     );
     addTearDown(repository.close);
     final saved = await repository.saveServer(

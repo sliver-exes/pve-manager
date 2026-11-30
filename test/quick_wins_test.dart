@@ -150,7 +150,7 @@ class _TaskClient extends ProxmoxClient {
 
   @override
   Future<TaskStatus> getTaskStatus(String node, String upid) async =>
-      const TaskStatus(status: 'running', exitStatus: null);
+      const TaskStatus(status: 'running');
 }
 
 class _DashClient extends ProxmoxClient {

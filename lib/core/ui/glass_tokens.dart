@@ -148,7 +148,7 @@ ThemeData buildGlassTheme({
     // AA: the accent must read on the surface and carry its own label.
     primary: isDynamic
         ? base.primary
-        : ensureContrast(base.primary, surface, min: 4.5),
+        : ensureContrast(base.primary, surface),
     surface: surface,
     onSurface: onSurface,
     onSurfaceVariant: onSurfaceVariant,

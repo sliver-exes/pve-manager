@@ -26,7 +26,6 @@ void main() {
     await tester.pumpWidget(
       host(
         Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             AppSection(
               key: const Key('network'),
@@ -64,7 +63,6 @@ void main() {
           title: 'Resource usage',
           icon: Icons.speed_rounded,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: const [
               UsageLine(label: 'CPU', value: 0.036, text: '3.6%'),
               UsageLine(label: 'Memory', value: 0.11, text: '3.4 GiB / 31.2 GiB'),

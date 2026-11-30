@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
-import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
+import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/data/models/guest_config.dart';
 import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
-import 'package:pve_manager/core/widgets/menu_row.dart';
-import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 
 const _cpuTypeOptions = <String>[
   'host',

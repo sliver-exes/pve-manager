@@ -760,12 +760,6 @@ abstract class AppLocalizations {
   /// **'Enter username'**
   String get enterUsername;
 
-  /// No description provided for @enterRealm.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter realm'**
-  String get enterRealm;
-
   /// No description provided for @enterPassword.
   ///
   /// In en, this message translates to:
@@ -819,12 +813,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Storage'**
   String get storage;
-
-  /// No description provided for @storageDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Storage details'**
-  String get storageDetails;
 
   /// No description provided for @storageOverview.
   ///
@@ -904,23 +892,11 @@ abstract class AppLocalizations {
   /// **'Capacity'**
   String get storageCapacity;
 
-  /// No description provided for @storageUsed.
-  ///
-  /// In en, this message translates to:
-  /// **'Used'**
-  String get storageUsed;
-
   /// No description provided for @storageAvailable.
   ///
   /// In en, this message translates to:
   /// **'Available'**
   String get storageAvailable;
-
-  /// No description provided for @storageActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Active'**
-  String get storageActive;
 
   /// No description provided for @storageEnabled.
   ///
@@ -940,29 +916,11 @@ abstract class AppLocalizations {
   /// **'Content'**
   String get storageContent;
 
-  /// No description provided for @storageVolume.
-  ///
-  /// In en, this message translates to:
-  /// **'Volume'**
-  String get storageVolume;
-
-  /// No description provided for @storageFormat.
-  ///
-  /// In en, this message translates to:
-  /// **'Format'**
-  String get storageFormat;
-
   /// No description provided for @storageVmid.
   ///
   /// In en, this message translates to:
   /// **'VM/CT ID'**
   String get storageVmid;
-
-  /// No description provided for @storageCreatedAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Created'**
-  String get storageCreatedAt;
 
   /// No description provided for @storageNoContent.
   ///
@@ -1204,23 +1162,11 @@ abstract class AppLocalizations {
   /// **'Power actions'**
   String get powerActions;
 
-  /// No description provided for @openVnc.
-  ///
-  /// In en, this message translates to:
-  /// **'Open VNC'**
-  String get openVnc;
-
   /// No description provided for @openTerminal.
   ///
   /// In en, this message translates to:
   /// **'Terminal'**
   String get openTerminal;
-
-  /// No description provided for @openRemoteVnc.
-  ///
-  /// In en, this message translates to:
-  /// **'Open remote VNC'**
-  String get openRemoteVnc;
 
   /// No description provided for @openRemoteTerminal.
   ///
@@ -1414,12 +1360,6 @@ abstract class AppLocalizations {
   /// **'Opens one read-only shell session per node visit (appears in the Proxmox task log)'**
   String get hardwareProbeSettingSubtitle;
 
-  /// No description provided for @guestActionSent.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} {action} request sent'**
-  String guestActionSent(Object name, Object action);
-
   /// No description provided for @nodePowerConfirm.
   ///
   /// In en, this message translates to:
@@ -1528,23 +1468,11 @@ abstract class AppLocalizations {
   /// **'1 year'**
   String get timeframeYear;
 
-  /// No description provided for @onlineNodes.
-  ///
-  /// In en, this message translates to:
-  /// **'Online nodes'**
-  String get onlineNodes;
-
   /// No description provided for @runningGuests.
   ///
   /// In en, this message translates to:
   /// **'Running guests'**
   String get runningGuests;
-
-  /// No description provided for @totalResources.
-  ///
-  /// In en, this message translates to:
-  /// **'Total resources'**
-  String get totalResources;
 
   /// No description provided for @nativeConsoleMissing.
   ///
@@ -2131,7 +2059,7 @@ abstract class AppLocalizations {
   /// No description provided for @extraKeysBarAuto.
   ///
   /// In en, this message translates to:
-  /// **'Auto (with on-screen keyboard)'**
+  /// **'Auto'**
   String get extraKeysBarAuto;
 
   /// No description provided for @extraKeysBarAlways.
@@ -2193,12 +2121,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'user@host:~\$ ls -la'**
   String get terminalFontPreview;
-
-  /// No description provided for @appearanceSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Appearance'**
-  String get appearanceSection;
 
   /// No description provided for @displaySizeSetting.
   ///
@@ -2271,12 +2193,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scrollback'**
   String get terminalScrollbackSetting;
-
-  /// No description provided for @terminalScrollbackLines.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} lines'**
-  String terminalScrollbackLines(String count);
 
   /// No description provided for @terminalScrollbackSubtitle.
   ///
@@ -2523,12 +2439,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pool'**
   String get poolLabel;
-
-  /// No description provided for @filterPool.
-  ///
-  /// In en, this message translates to:
-  /// **'Pool: {pool}'**
-  String filterPool(Object pool);
 
   /// No description provided for @noMatches.
   ///
@@ -2961,12 +2871,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Letters, digits and hyphens only'**
   String get cloneNameInvalid;
-
-  /// No description provided for @cloneMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Mode'**
-  String get cloneMode;
 
   /// No description provided for @cloneModeLinked.
   ///

@@ -4,23 +4,22 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/data/models/node_terminal_session.dart';
-import 'package:pve_manager/data/models/pve_resource.dart';
-import 'package:pve_manager/data/services/proxmox_client.dart';
-import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/terminal/pinch_zoom.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/widgets/menu_row.dart';
+import 'package:pve_manager/data/models/node_terminal_session.dart';
+import 'package:pve_manager/data/models/pve_resource.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/view/terminal_surface/settled_keyboard_inset.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_io.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface_factory.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
-import 'package:pve_manager/core/widgets/menu_row.dart';
 
 /// Read-only starter commands for the terminal menu. Inserted without Enter.
 const List<String> kTerminalQuickCommands = [
@@ -717,7 +716,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       body: SettledKeyboardInset(
         builder: (context, raw, settled) {
           final navPad = MediaQuery.viewPaddingOf(context).bottom;
-          final barRows = 2 * terminalShortcutCellExtent;
+          const barRows = 2 * terminalShortcutCellExtent;
           // The terminal is sized from the settled inset (one resize); the
           // bar follows the live inset so it rides the keyboard animation.
           final terminalBottom =

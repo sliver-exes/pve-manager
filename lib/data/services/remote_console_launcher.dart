@@ -1,11 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
-import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/data/services/proxmox_console_proxy.dart';
-import 'package:pve_manager/data/services/proxmox_api_exception.dart';
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
 
 class RemoteConsoleLauncher {
   const RemoteConsoleLauncher._();

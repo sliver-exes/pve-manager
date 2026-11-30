@@ -54,7 +54,6 @@ class AppLockController extends ChangeNotifier {
     try {
       return await _auth.authenticate(
         localizedReason: reason,
-        biometricOnly: false,
         persistAcrossBackgrounding: true,
       );
     } on Object {

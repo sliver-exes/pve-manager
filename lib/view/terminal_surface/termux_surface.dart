@@ -4,13 +4,12 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:termux_terminal_view/termux_terminal_view.dart';
-import 'package:xterm/xterm.dart' show TerminalTheme;
-
 import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
+import 'package:termux_terminal_view/termux_terminal_view.dart';
+import 'package:xterm/xterm.dart' show TerminalTheme;
 
 /// Android renderer: Termux's own terminal emulator and TerminalView
 /// (`packages/termux_terminal_view`, Apache-2.0, see its NOTICE), fed with the

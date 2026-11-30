@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/node_power_action.dart';
+import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
@@ -87,7 +87,6 @@ void main() {
         origin: 'http://${server.address.address}:${server.port}',
         username: 'root',
         password: 'secret',
-        realm: 'pam',
       );
       addTearDown(client.close);
 
@@ -186,7 +185,6 @@ void main() {
       origin: 'http://${server.address.address}:${server.port}',
       username: 'root',
       password: '',
-      realm: 'pam',
       authMode: ProxmoxAuthMode.apiToken,
       apiTokenId: 'mobile',
       apiTokenSecret: 'token-secret',
@@ -272,7 +270,6 @@ void main() {
         origin: 'http://${server.address.address}:${server.port}',
         username: 'root',
         password: 'secret',
-        realm: 'pam',
       );
       addTearDown(client.close);
 
@@ -842,7 +839,7 @@ void main() {
     addTearDown(client.close);
 
     await client.login();
-    final result = await client.getNodeSyslog('pve', limit: 30);
+    final result = await client.getNodeSyslog('pve');
 
     expect(syslogRequestCount, 2);
     expect(result.items, hasLength(30));

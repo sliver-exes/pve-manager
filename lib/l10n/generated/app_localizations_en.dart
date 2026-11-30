@@ -347,9 +347,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enterUsername => 'Enter username';
 
   @override
-  String get enterRealm => 'Enter realm';
-
-  @override
   String get enterPassword => 'Enter password';
 
   @override
@@ -378,9 +375,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storage => 'Storage';
-
-  @override
-  String get storageDetails => 'Storage details';
 
   @override
   String get storageOverview => 'Overview';
@@ -422,13 +416,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageCapacity => 'Capacity';
 
   @override
-  String get storageUsed => 'Used';
-
-  @override
   String get storageAvailable => 'Available';
-
-  @override
-  String get storageActive => 'Active';
 
   @override
   String get storageEnabled => 'Enabled';
@@ -440,16 +428,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageContent => 'Content';
 
   @override
-  String get storageVolume => 'Volume';
-
-  @override
-  String get storageFormat => 'Format';
-
-  @override
   String get storageVmid => 'VM/CT ID';
-
-  @override
-  String get storageCreatedAt => 'Created';
 
   @override
   String get storageNoContent => 'No matching content in this storage.';
@@ -596,13 +575,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get powerActions => 'Power actions';
 
   @override
-  String get openVnc => 'Open VNC';
-
-  @override
   String get openTerminal => 'Terminal';
-
-  @override
-  String get openRemoteVnc => 'Open remote VNC';
 
   @override
   String get openRemoteTerminal => 'Open remote terminal';
@@ -715,11 +688,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Opens one read-only shell session per node visit (appears in the Proxmox task log)';
 
   @override
-  String guestActionSent(Object name, Object action) {
-    return '$name $action request sent';
-  }
-
-  @override
   String nodePowerConfirm(Object node, Object action) {
     return 'Run $action on node $node?';
   }
@@ -778,13 +746,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timeframeYear => '1 year';
 
   @override
-  String get onlineNodes => 'Online nodes';
-
-  @override
   String get runningGuests => 'Running guests';
-
-  @override
-  String get totalResources => 'Total resources';
 
   @override
   String get nativeConsoleMissing =>
@@ -1149,7 +1111,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Auto shows the Esc/Ctrl/arrow rows only while the on-screen keyboard is up.';
 
   @override
-  String get extraKeysBarAuto => 'Auto (with on-screen keyboard)';
+  String get extraKeysBarAuto => 'Auto';
 
   @override
   String get extraKeysBarAlways => 'Always';
@@ -1184,9 +1146,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get terminalFontPreview => 'user@host:~\$ ls -la';
-
-  @override
-  String get appearanceSection => 'Appearance';
 
   @override
   String get displaySizeSetting => 'Display size';
@@ -1227,11 +1186,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get terminalScrollbackSetting => 'Scrollback';
-
-  @override
-  String terminalScrollbackLines(String count) {
-    return '$count lines';
-  }
 
   @override
   String get terminalScrollbackSubtitle =>
@@ -1367,11 +1321,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get poolLabel => 'Pool';
-
-  @override
-  String filterPool(Object pool) {
-    return 'Pool: $pool';
-  }
 
   @override
   String get noMatches => 'Nothing matches the filter.';
@@ -1621,9 +1570,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloneNameInvalid => 'Letters, digits and hyphens only';
-
-  @override
-  String get cloneMode => 'Mode';
 
   @override
   String get cloneModeLinked => 'Linked clone';

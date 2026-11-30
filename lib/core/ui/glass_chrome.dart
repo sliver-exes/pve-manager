@@ -6,65 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 
-/// A real backdrop blur with a translucent tint. Used only on app bars,
-/// sheets and dialogs; with "Reduce transparency" it is a solid surface.
-class GlassSurface extends StatelessWidget {
-  const GlassSurface({
-    super.key,
-    required this.child,
-    this.borderRadius = BorderRadius.zero,
-    this.border,
-    this.blur = true,
-  });
-
-  final Widget child;
-  final BorderRadius borderRadius;
-  final BoxBorder? border;
-
-  /// False draws a near-opaque fill with no backdrop blur. A blur over
-  /// scrolling content re-runs every frame, so only modals use it.
-  final bool blur;
-
-  @override
-  Widget build(BuildContext context) {
-    final glass = context.glass;
-    final decorated = DecoratedBox(
-      decoration: BoxDecoration(
-        color: glass.chromeFill,
-        borderRadius: borderRadius,
-        border: border,
-      ),
-      child: child,
-    );
-    if (glass.reduceTransparency) {
-      return ClipRRect(borderRadius: borderRadius, child: decorated);
-    }
-    if (!blur) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: (glass.dark
-                  ? AppPalette.darkSolidChrome
-                  : AppPalette.lightSolidChrome)
-              .withValues(alpha: 0.94),
-          borderRadius: borderRadius,
-          border: border,
-        ),
-        child: child,
-      );
-    }
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: glass.blurSigma,
-          sigmaY: glass.blurSigma,
-        ),
-        child: decorated,
-      ),
-    );
-  }
-}
-
 /// Drop-in for [AppBar]: translucent, blurred, with a hairline at the bottom.
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GlassAppBar({
@@ -124,9 +65,18 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       scrolledUnderElevation: 0,
       flexibleSpace: backgroundColor != null
           ? null
-          : GlassSurface(
-              blur: false,
-              border: Border(bottom: BorderSide(color: glass.cardBorder)),
+          : DecoratedBox(
+              // Near-opaque and never blurred: a live blur over a scrolling
+              // list re-runs every frame. Blur is kept for modals only.
+              decoration: BoxDecoration(
+                color: glass.reduceTransparency
+                    ? glass.chromeFill
+                    : (glass.dark
+                              ? AppPalette.darkSolidChrome
+                              : AppPalette.lightSolidChrome)
+                          .withValues(alpha: 0.94),
+                border: Border(bottom: BorderSide(color: glass.cardBorder)),
+              ),
               child: const SizedBox.expand(),
             ),
     );
@@ -209,7 +159,6 @@ Future<T?> showGlassSheet<T>({
         return Material(
           key: const Key('glassSheetSurface'),
           color: scheme.surfaceContainerHigh,
-          elevation: 0,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: const BorderRadius.vertical(

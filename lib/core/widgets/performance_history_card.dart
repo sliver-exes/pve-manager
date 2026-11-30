@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/cpu_history_chart.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
 
 class PerformanceHistoryPoint {
   const PerformanceHistoryPoint({

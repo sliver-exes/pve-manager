@@ -83,7 +83,7 @@ void main() {
   group('marker extraction', () {
     test('strips ANSI and CR, ignores echoed command', () {
       const n = 'abc123';
-      final raw =
+      const raw =
           "\x1B[?2004hroot@pve:~# printf '\\n__PVEM_${n}_BEGIN__\\n'; x\r\n"
           '\x1B[0m\r\n__PVEM_${n}_BEGIN__\r\n'
           'T|coretemp|temp1|Package id 0|50000\r\n'

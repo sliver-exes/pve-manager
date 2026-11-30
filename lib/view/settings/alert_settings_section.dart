@@ -1,13 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/data/repositories/app_settings_repository.dart';
-import 'package:pve_manager/data/services/background_alerts.dart';
 import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/data/services/background_alerts.dart';
 
 const alertThresholdMin = 30;
 const alertThresholdMax = 120;

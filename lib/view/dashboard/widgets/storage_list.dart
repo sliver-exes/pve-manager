@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/data/models/pve_resource.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/usage_line.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/data/models/pve_resource.dart';
 
 class StorageList extends StatelessWidget {
   const StorageList({

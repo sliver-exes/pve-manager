@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:pve_manager/core/ui/motion.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 
 /// "3 min ago" style text for how old the data is.

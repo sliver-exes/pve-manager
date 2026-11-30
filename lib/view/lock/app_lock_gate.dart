@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
-import 'package:pve_manager/core/ui/glass_background.dart';
 import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/ui/glass_background.dart';
 
 /// Covers the app with a lock screen on cold start and when it returns from
 /// the background after the chosen timeout. The app below stays mounted, so

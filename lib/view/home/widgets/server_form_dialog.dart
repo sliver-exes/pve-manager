@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/utils/proxmox_url.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
-import 'package:pve_manager/core/utils/proxmox_url.dart';
-import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:flutter/services.dart';
 
 class ServerFormDialog extends StatefulWidget {
   const ServerFormDialog({this.server, this.initialOrigin, super.key});

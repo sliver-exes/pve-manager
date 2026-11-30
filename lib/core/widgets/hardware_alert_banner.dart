@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/data/services/background_alerts.dart'
     show describeAlert;
 

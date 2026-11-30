@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
 
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:pve_manager/data/models/pve_snapshot.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Offline copy of the last dashboard snapshot per server, in app-private
 /// shared preferences. Lets the dashboard paint instantly on open while the

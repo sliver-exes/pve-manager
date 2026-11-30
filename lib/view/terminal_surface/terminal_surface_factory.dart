@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
-
-import 'package:pve_manager/view/terminal_surface/termux_surface.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
+import 'package:pve_manager/view/terminal_surface/termux_surface.dart';
 import 'package:pve_manager/view/terminal_surface/xterm_surface.dart';
 
 /// Android uses the Termux terminal view when the package is linked in

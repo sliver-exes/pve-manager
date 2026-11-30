@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:workmanager/workmanager.dart';
-
 import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/data/models/node_hardware.dart';
@@ -12,6 +10,7 @@ import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/repositories/server_repository.dart';
 import 'package:pve_manager/data/services/node_hardware_probe.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:workmanager/workmanager.dart';
 
 const backgroundAlertTask = 'pve_manager_hardware_check';
 

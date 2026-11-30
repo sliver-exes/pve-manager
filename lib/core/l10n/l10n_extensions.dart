@@ -2,12 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-
-import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/node_power_action.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
-import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
 
 extension BuildContextLocalizations on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);

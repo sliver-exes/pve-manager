@@ -1,15 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
-import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
+import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 
 String terminalThemeLabel(AppLocalizations l10n, TerminalThemeChoice c) =>
     switch (c) {

@@ -1,9 +1,8 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/data/models/node_rrd_point.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
+import 'package:pve_manager/data/models/node_rrd_point.dart';
 
 class CpuHistoryChart extends StatelessWidget {
   const CpuHistoryChart({required this.points, super.key});

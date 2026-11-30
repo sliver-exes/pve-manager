@@ -2,23 +2,21 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-
 import 'package:pve_manager/app/app_links.dart';
-import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/widgets/inline_message.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
+import 'package:pve_manager/data/repositories/server_repository.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/view/dashboard/dashboard_screen.dart';
-import 'package:pve_manager/data/repositories/server_repository.dart';
-import 'package:pve_manager/core/widgets/inline_message.dart';
 import 'package:pve_manager/view/home/widgets/empty_servers.dart';
 import 'package:pve_manager/view/home/widgets/server_card.dart';
 import 'package:pve_manager/view/home/widgets/server_form_dialog.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
-import 'package:pve_manager/core/theme/app_tokens.dart';
 
 const double _settingsSidebarWidth = 400;
 const double _settingsSidebarBreakpoint = 840;
@@ -558,7 +556,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: GlassAppBar(
         title: Text(l10n.appTitle),
-        centerTitle: false,
         actions: [
           IconButton(
             tooltip: l10n.settings,
@@ -586,7 +583,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Flexible(
                       child: Center(
                         child: SingleChildScrollView(
-                          child: EmptyServers(onAdd: () => _openServerForm()),
+                          child: EmptyServers(onAdd: _openServerForm),
                         ),
                       ),
                     )
@@ -639,7 +636,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         tooltip: l10n.addServer,
-        onPressed: () => _openServerForm(),
+        onPressed: _openServerForm,
         child: const Icon(Icons.add_rounded),
       ),
     );

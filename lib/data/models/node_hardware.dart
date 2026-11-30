@@ -54,8 +54,6 @@ class HardwareNic {
   final String duplex;
   final String operstate;
 
-  bool get hasLink => speedMbps != null;
-
   /// A wired port that is down or linked below 1 Gb/s.
   bool get isSlow => speedMbps == null || speedMbps! < 1000;
 

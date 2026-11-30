@@ -2,8 +2,6 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:pve_manager/app/pve_manager_app.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
 import 'package:pve_manager/core/ui/glass_background.dart';
@@ -14,6 +12,7 @@ import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget host(
   Widget home, {

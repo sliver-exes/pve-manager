@@ -4,8 +4,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/core/widgets/cpu_history_chart.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
@@ -18,6 +16,7 @@ import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/dashboard/dashboard_screen.dart';
 import 'package:pve_manager/view/guest/guest_detail_screen.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(Widget home) => MaterialApp(
   theme: buildGlassTheme(

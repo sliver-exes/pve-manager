@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/data/models/guest_terminal_info.dart';
 import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/data/models/guest_terminal_info.dart';
 
 /// Console buttons for a QEMU VM: serial Terminal and/or Display (VNC).
 class GuestConsoleCard extends StatelessWidget {

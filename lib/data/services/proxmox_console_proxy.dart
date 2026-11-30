@@ -114,7 +114,6 @@ class ProxmoxConsoleProxy {
       final upstreamUri = _origin.replace(
         path: request.uri.path,
         query: request.uri.hasQuery ? request.uri.query : null,
-        fragment: null,
       );
       if (WebSocketTransformer.isUpgradeRequest(request)) {
         await _forwardWebSocket(request, upstreamUri);

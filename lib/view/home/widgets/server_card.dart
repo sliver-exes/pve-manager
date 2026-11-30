@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/data/models/pve_server_config.dart';
-import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
+import 'package:pve_manager/data/models/pve_server_config.dart';
 
 /// What the overflow menu (and the long-press sheet) of a server can do.
 enum ServerCardAction { edit, duplicate, delete }
@@ -36,7 +35,6 @@ class ServerCard extends StatelessWidget {
     final accentColor = colorScheme.primary.withValues(alpha: 0.88);
 
     return AppSection(
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: isConnecting ? null : onTap,

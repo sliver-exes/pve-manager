@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:xterm/xterm.dart';
-
 import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
+import 'package:xterm/xterm.dart';
 
 /// The xterm.dart renderer: exactly what the terminal screen used before the
 /// [TerminalSurface] split (same Terminal, TerminalView and parameters).

@@ -299,7 +299,7 @@ class _CloneSheetState extends State<CloneSheet> {
               label: l10n.cloneTargetStorage,
               value: _storage,
               items: [
-                DropdownMenuItem(value: null, child: Text(l10n.cloneSameStorage)),
+                DropdownMenuItem(child: Text(l10n.cloneSameStorage)),
                 for (final s in _storages)
                   DropdownMenuItem(value: s.storage, child: Text(s.storage)),
               ],

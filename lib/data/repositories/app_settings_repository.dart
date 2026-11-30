@@ -1,14 +1,13 @@
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
+import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart' show AccentChoice;
 import 'package:pve_manager/data/models/dashboard_prefs.dart';
 import 'package:pve_manager/view/terminal_visuals.dart'
     show TerminalThemeChoice;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AppSettingsRepository {
   AppSettingsRepository._();

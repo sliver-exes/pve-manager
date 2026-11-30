@@ -1,12 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_snapshot.dart';
 import 'package:pve_manager/data/repositories/snapshot_cache.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 PveSnapshot sample() => const PveSnapshot(
   nodes: [

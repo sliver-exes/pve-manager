@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
-import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/ui/glass_tokens.dart';
 
 /// Light haptic tick for taps on actions.
 void lightHaptic() {

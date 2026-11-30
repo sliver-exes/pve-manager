@@ -119,13 +119,13 @@ class NodeThermalState {
 
   List<NodeTemperatureSensor> get cpuCoreSensors {
     return cpuSensors
-        .where((sensor) => _isCpuCoreTemperatureSensor(sensor))
+        .where(_isCpuCoreTemperatureSensor)
         .toList();
   }
 
   NodeTemperatureSensor? get cpuPackageSensor {
     final packageSensors = cpuSensors
-        .where((sensor) => _isCpuPackageTemperatureSensor(sensor))
+        .where(_isCpuPackageTemperatureSensor)
         .toList();
     final packageSensor = _hottestTemperatureSensor(packageSensors);
     if (packageSensor != null) {
@@ -133,7 +133,7 @@ class NodeThermalState {
     }
 
     return _hottestTemperatureSensor(
-      cpuSensors.where((sensor) => _isCpuPrimaryTemperatureSensor(sensor)),
+      cpuSensors.where(_isCpuPrimaryTemperatureSensor),
     );
   }
 

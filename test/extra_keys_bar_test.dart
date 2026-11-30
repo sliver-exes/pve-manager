@@ -1,9 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(ExtraKeysBarMode mode, double inset) => Directionality(
   textDirection: TextDirection.ltr,

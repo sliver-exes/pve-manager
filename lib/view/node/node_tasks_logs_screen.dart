@@ -1,21 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
-import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/ui/scroll_padding.dart';
+import 'package:pve_manager/core/utils/formatters.dart';
+import 'package:pve_manager/core/widgets/copyable_text.dart';
+import 'package:pve_manager/core/widgets/error_state.dart';
+import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/data/models/node_log_entry.dart';
 import 'package:pve_manager/data/models/node_task.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
-import 'package:pve_manager/data/services/proxmox_client.dart';
-import 'package:pve_manager/core/utils/formatters.dart';
-import 'package:pve_manager/core/widgets/error_state.dart';
-import 'package:pve_manager/core/widgets/status_pill.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
-import 'package:pve_manager/view/node/task_log_screen.dart';
-import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/view/node/task_log_screen.dart';
 
 class NodeTasksLogsScreen extends StatefulWidget {
   const NodeTasksLogsScreen({
@@ -140,7 +139,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       client = widget.client.forkSession();
       _tasksClient = client;
       final result = await client
-          .getNodeTasks(widget.node.name, start: start, limit: _taskPageSize)
+          .getNodeTasks(widget.node.name, start: start)
           .timeout(_loadTimeout);
       if (!mounted || loadId != _tasksLoadId) {
         return;
@@ -194,7 +193,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       client = widget.client.forkSession();
       _logsClient = client;
       final result = await client
-          .getNodeSyslog(widget.node.name, start: start, limit: _logPageSize)
+          .getNodeSyslog(widget.node.name, start: start)
           .timeout(_logLoadTimeout);
       if (!mounted || loadId != _logsLoadId) {
         return;

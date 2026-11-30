@@ -117,7 +117,6 @@
   "invalidAddress": "Invalid address",
   "unsupportedScheme": "Only http or https is supported",
   "enterUsername": "Enter username",
-  "enterRealm": "Enter realm",
   "enterPassword": "Enter password",
   "enterApiTokenId": "Enter the token ID",
   "enterApiTokenSecret": "Enter the token secret",
@@ -132,7 +131,6 @@
   "nodes": "Nodes",
   "guests": "VMs and containers",
   "storage": "Storage",
-  "storageDetails": "Storage details",
   "storageOverview": "Overview",
   "storageBackups": "Backups",
   "storageVmDisks": "VM disks",
@@ -146,16 +144,11 @@
   "storagePath": "Path",
   "storageBackendType": "Type",
   "storageCapacity": "Capacity",
-  "storageUsed": "Used",
   "storageAvailable": "Available",
-  "storageActive": "Active",
   "storageEnabled": "Enabled",
   "storageShared": "Shared",
   "storageContent": "Content",
-  "storageVolume": "Volume",
-  "storageFormat": "Format",
   "storageVmid": "VM/CT ID",
-  "storageCreatedAt": "Created",
   "storageNoContent": "No matching content in this storage.",
   "storageSectionUnsupported": "This section is not supported yet.",
   "nodesCount": "{count} nodes",
@@ -278,9 +271,7 @@
   "rootPartition": "Root partition",
   "capacity": "Capacity",
   "powerActions": "Power actions",
-  "openVnc": "Open VNC",
   "openTerminal": "Terminal",
-  "openRemoteVnc": "Open remote VNC",
   "openRemoteTerminal": "Open remote terminal",
   "consoleTextSerial": "Text console (serial)",
   "consoleScreenVnc": "Screen (display/VNC)",
@@ -326,18 +317,23 @@
   "hwHalfDuplex": "half duplex",
   "hardwareUnavailable": "CPU temperatures, fans and link speed need shell access (root@pam). Disk temperatures are from SMART.",
   "hardwareFailed": "Sensor read failed: {reason}",
-  "@hardwareFailed": {"placeholders": {"reason": {"type": "String"}}},
-  "fanFault": "{name}: not spinning (fault)",
-  "@fanFault": {"placeholders": {"name": {"type": "String"}}},
-  "hardwareProbeSetting": "Read hardware sensors via node shell",
-  "hardwareProbeSettingSubtitle": "Opens one read-only shell session per node visit (appears in the Proxmox task log)",
-  "guestActionSent": "{name} {action} request sent",
-  "@guestActionSent": {
+  "@hardwareFailed": {
     "placeholders": {
-      "name": {},
-      "action": {}
+      "reason": {
+        "type": "String"
+      }
     }
   },
+  "fanFault": "{name}: not spinning (fault)",
+  "@fanFault": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hardwareProbeSetting": "Read hardware sensors via node shell",
+  "hardwareProbeSettingSubtitle": "Opens one read-only shell session per node visit (appears in the Proxmox task log)",
   "nodePowerConfirm": "Run {action} on node {node}?",
   "@nodePowerConfirm": {
     "placeholders": {
@@ -367,9 +363,7 @@
   "timeframeWeek": "1 week",
   "timeframeMonth": "1 month",
   "timeframeYear": "1 year",
-  "onlineNodes": "Online nodes",
   "runningGuests": "Running guests",
-  "totalResources": "Total resources",
   "nativeConsoleMissing": "The native remote console module is not loaded. Stop the app and run it again, or install the latest APK; hot restart cannot load new Android native code.",
   "consoleOpenFailed": "Failed to open remote console.",
   "consoleFallbackTitle": "Console",
@@ -632,7 +626,6 @@
   },
   "terminalFontSizeSubtitle": "8 to 28. You can also pinch the terminal to zoom.",
   "terminalFontPreview": "user@host:~$ ls -la",
-  "appearanceSection": "Appearance",
   "displaySizeSetting": "Display size",
   "displaySizeValue": "{percent}%",
   "@displaySizeValue": {
@@ -652,14 +645,6 @@
   "reduceTransparencySetting": "Reduce transparency",
   "reduceTransparencySettingSubtitle": "Solid surfaces instead of blur and glass. Faster on older devices and easier to read.",
   "terminalScrollbackSetting": "Scrollback",
-  "terminalScrollbackLines": "{count} lines",
-  "@terminalScrollbackLines": {
-    "placeholders": {
-      "count": {
-        "type": "String"
-      }
-    }
-  },
   "terminalScrollbackSubtitle": "Lines kept for scrolling back. Less uses less memory. Applies to the next terminal you open.",
   "backupNow": "Backup now",
   "backupStorage": "Backup storage",
@@ -722,12 +707,6 @@
   "sortVmid": "VMID",
   "statusLabel": "Status",
   "poolLabel": "Pool",
-  "filterPool": "Pool: {pool}",
-  "@filterPool": {
-    "placeholders": {
-      "pool": {}
-    }
-  },
   "noMatches": "Nothing matches the filter.",
   "snapshotEditDescription": "Edit description",
   "snapshotDescriptionSaved": "Description saved",
@@ -751,10 +730,18 @@
   },
   "undo": "Undo",
   "serverDeleted": "Deleted {name}",
-  "@serverDeleted": {"placeholders": {"name": {}}},
+  "@serverDeleted": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "duplicate": "Duplicate",
   "duplicateServerName": "{name} (copy)",
-  "@duplicateServerName": {"placeholders": {"name": {}}},
+  "@duplicateServerName": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "guestStarting": "Starting...",
   "guestShuttingDown": "Shutting down...",
   "guestRebooting": "Rebooting...",
@@ -763,23 +750,52 @@
   "guestResuming": "Resuming...",
   "guestResetting": "Resetting...",
   "guestStatusSettled": "{name} is now {status}",
-  "@guestStatusSettled": {"placeholders": {"name": {}, "status": {}}},
+  "@guestStatusSettled": {
+    "placeholders": {
+      "name": {},
+      "status": {}
+    }
+  },
   "guestActionTimedOut": "{name} is taking longer than expected. Pull to refresh later.",
-  "@guestActionTimedOut": {"placeholders": {"name": {}}},
+  "@guestActionTimedOut": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "staleDataBanner": "Last updated {ago} - offline. Tap to retry.",
-  "@staleDataBanner": {"placeholders": {"ago": {}}},
+  "@staleDataBanner": {
+    "placeholders": {
+      "ago": {}
+    }
+  },
   "staleDataBannerUnknown": "Offline - showing saved data. Tap to retry.",
   "agoJustNow": "just now",
   "agoMinutes": "{count} min ago",
-  "@agoMinutes": {"placeholders": {"count": {}}},
+  "@agoMinutes": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "agoHours": "{count} h ago",
-  "@agoHours": {"placeholders": {"count": {}}},
+  "@agoHours": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "agoDays": "{count} d ago",
-  "@agoDays": {"placeholders": {"count": {}}},
+  "@agoDays": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "alertActionOpen": "Open",
   "alertActionMute": "Mute 1 h",
   "holdToConfirm": "Hold to {action}",
-  "@holdToConfirm": {"placeholders": {"action": {}}},
+  "@holdToConfirm": {
+    "placeholders": {
+      "action": {}
+    }
+  },
   "holdToConfirmHint": "Press and hold the button to confirm.",
   "taskFollow": "Follow",
   "taskCopyLog": "Copy log",
@@ -799,7 +815,9 @@
   "duplicateServerBody": "\"{name}\" uses the same address and user. Edit it instead?",
   "@duplicateServerBody": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "addAnyway": "Add anyway",
@@ -809,10 +827,18 @@
   "chartSummary": "{title}: now {latest}, peak {peak}, average {average} over the period shown",
   "@chartSummary": {
     "placeholders": {
-      "title": {"type": "String"},
-      "latest": {"type": "String"},
-      "peak": {"type": "String"},
-      "average": {"type": "String"}
+      "title": {
+        "type": "String"
+      },
+      "latest": {
+        "type": "String"
+      },
+      "peak": {
+        "type": "String"
+      },
+      "average": {
+        "type": "String"
+      }
     }
   },
   "offlineCache": "Offline cache",
@@ -823,12 +849,17 @@
   "quickCommands": "Quick commands",
   "clone": "Clone",
   "cloneTitle": "Clone {name}",
-  "@cloneTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@cloneTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "cloneNewId": "New VMID",
   "cloneNewIdInvalid": "Enter a free VMID of 100 or more",
   "cloneName": "Name",
   "cloneNameInvalid": "Letters, digits and hyphens only",
-  "cloneMode": "Mode",
   "cloneModeLinked": "Linked clone",
   "cloneModeFull": "Full clone",
   "cloneTargetStorage": "Target storage",
@@ -839,6 +870,12 @@
   "convertToTemplate": "Convert to template",
   "convertTemplateTitle": "Convert to template?",
   "convertTemplateBody": "{name} will become a template and can no longer be started. This cannot be undone from this app.",
-  "@convertTemplateBody": {"placeholders": {"name": {"type": "String"}}},
+  "@convertTemplateBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "convertAction": "Convert"
 }

@@ -140,7 +140,7 @@ Widget _host(Widget home) => MaterialApp(
 void main() {
   group('filterGuests', () {
     final guests = [
-      _guest('web', vmid: 100, pool: 'prod'),
+      _guest('web', pool: 'prod'),
       _guest('db', vmid: 101, status: 'stopped', pool: 'prod'),
       _guest('test-box', vmid: 202, node: 'pve2'),
     ];
@@ -176,7 +176,7 @@ void main() {
 
   testWidgets('guest panel searches and filters by pool', (tester) async {
     final guests = [
-      _guest('web', vmid: 100, pool: 'prod'),
+      _guest('web', pool: 'prod'),
       _guest('db', vmid: 101, status: 'stopped', pool: 'prod'),
       _guest('lab', vmid: 202),
     ];

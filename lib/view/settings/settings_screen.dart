@@ -2,18 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/view/settings/alert_settings_section.dart';
 import 'package:pve_manager/view/settings/appearance_settings_section.dart';
-import 'package:pve_manager/view/settings/security_settings_section.dart';
-import 'package:pve_manager/view/settings/terminal_settings_section.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/view/settings/cache_settings_section.dart';
 import 'package:pve_manager/view/settings/diagnostics_settings_section.dart';
+import 'package:pve_manager/view/settings/security_settings_section.dart';
+import 'package:pve_manager/view/settings/terminal_settings_section.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({

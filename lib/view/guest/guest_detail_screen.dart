@@ -2,35 +2,33 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-
-import 'package:pve_manager/core/ui/scroll_padding.dart';
-import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
+import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/ui/motion.dart';
+import 'package:pve_manager/core/ui/scroll_padding.dart';
+import 'package:pve_manager/core/utils/formatters.dart';
+import 'package:pve_manager/core/widgets/copyable_text.dart';
+import 'package:pve_manager/core/widgets/menu_row.dart';
+import 'package:pve_manager/core/widgets/performance_history_card.dart';
+import 'package:pve_manager/core/widgets/status_pill.dart';
+import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
 import 'package:pve_manager/data/models/guest_terminal_info.dart';
-import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
-import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/data/services/remote_console_launcher.dart';
-import 'package:pve_manager/core/utils/formatters.dart';
-import 'package:pve_manager/core/widgets/status_pill.dart';
-import 'package:pve_manager/core/widgets/usage_line.dart';
-import 'package:pve_manager/core/widgets/performance_history_card.dart';
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 import 'package:pve_manager/view/guest/guest_clone.dart';
 import 'package:pve_manager/view/guest/guest_config_screen.dart';
 import 'package:pve_manager/view/guest/guest_console_card.dart';
 import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
-import 'package:pve_manager/view/local_terminal_screen.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
-import 'package:pve_manager/core/ui/motion.dart';
-import 'package:pve_manager/core/widgets/menu_row.dart';
-import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/view/guest/guest_tasks_screen.dart';
+import 'package:pve_manager/view/local_terminal_screen.dart';
 
 class GuestDetailScreen extends StatefulWidget {
   const GuestDetailScreen({
