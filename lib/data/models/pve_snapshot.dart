@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 
@@ -33,6 +35,10 @@ class PveSnapshot {
     'nodeDenied': nodePermissionDenied,
     'storageDenied': storagePermissionDenied,
   };
+
+  /// Equal fingerprints mean the dashboard would render identically, so a
+  /// refresh that returns the same numbers skips the rebuild.
+  String get fingerprint => jsonEncode(toCacheJson());
 
   final List<PveNode> nodes;
   final List<PveResource> resources;

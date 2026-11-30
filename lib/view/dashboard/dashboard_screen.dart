@@ -68,8 +68,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   _DashboardSelection? _selection;
   DashboardPrefs _prefs = const DashboardPrefs();
   bool _prefsLoaded = false;
-  String get _serverKey =>
-      '${widget.client.origin}|${widget.client.username}';
+  String get _serverKey => '${widget.client.origin}|${widget.client.username}';
 
   @override
   void initState() {
@@ -369,10 +368,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     final future = _loadSnapshotTracked();
-    setState(() {
-      _snapshotFuture = future;
-    });
-
+    final shown = _lastSnapshot;
+    if (shown == null) {
+      // First load or retry after an error: show the skeleton / spinner.
+      setState(() {
+        _snapshotFuture = future;
+      });
+      return _trackOutcome(future);
+    }
+    // A background refresh keeps the screen as is and rebuilds only when the
+    // numbers actually changed.
+    final before = shown.fingerprint;
+    PveSnapshot? fresh;
+    try {
+      fresh = await future;
+    } on Object {
+      fresh = null;
+    }
+    if (mounted && fresh != null && fresh.fingerprint != before) {
+      setState(() {
+        _snapshotFuture = future;
+      });
+    }
     return _trackOutcome(future);
   }
 
@@ -493,7 +510,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final data = snapshot.data ?? _lastSnapshot;
           if (snapshot.connectionState == ConnectionState.waiting &&
               data == null) {
-            return const SmoothSwitcher(child: SkeletonList(key: ValueKey('skeleton')));
+            return const SmoothSwitcher(
+              child: SkeletonList(key: ValueKey('skeleton')),
+            );
           }
 
           if (snapshot.hasError && data == null) {
@@ -782,17 +801,19 @@ class _DashboardList extends StatelessWidget {
             trailing: l10n.itemsCount(guests.length),
           ),
           const SizedBox(height: 8),
-          GuestPanel(
-            key: ValueKey('guestPanel-$prefsLoaded'),
-            initial: prefs,
-            onChanged: onPrefsChanged,
-            guests: guests,
-            onSelect: onGuestTap,
-            selectedGuestId:
-                selection?.type == _DashboardSelectionType.guest ||
-                    selection?.type == _DashboardSelectionType.guestConfig
-                ? selection?.id
-                : null,
+          _KeepAlive(
+            child: GuestPanel(
+              key: ValueKey('guestPanel-$prefsLoaded'),
+              initial: prefs,
+              onChanged: onPrefsChanged,
+              guests: guests,
+              onSelect: onGuestTap,
+              selectedGuestId:
+                  selection?.type == _DashboardSelectionType.guest ||
+                      selection?.type == _DashboardSelectionType.guestConfig
+                  ? selection?.id
+                  : null,
+            ),
           ),
           const SizedBox(height: 16),
           SectionHeader(
@@ -813,6 +834,29 @@ class _DashboardList extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Keeps its child alive while it scrolls out of the list, so a long guest
+/// list is not torn down and rebuilt every time the user scrolls past it.
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
 

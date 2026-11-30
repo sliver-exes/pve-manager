@@ -101,11 +101,12 @@ void main() {
           await tester.pump();
           expect(find.text('card'), findsOneWidget);
           expect(find.text('Running'), findsOneWidget);
-          // A real blur exists only when transparency is not reduced.
+          // App bars never blur live content (it re-runs every frame while a
+          // list scrolls); a real blur is only drawn behind modals.
           final blurs = tester.widgetList<BackdropFilter>(
             find.byType(BackdropFilter),
           );
-          expect(blurs.isEmpty, reduce);
+          expect(blurs, isEmpty);
           for (final f in blurs) {
             expect(f.filter, isA<ImageFilter>());
           }

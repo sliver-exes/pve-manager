@@ -1,9 +1,6 @@
 // Widget benchmark. Run: flutter test test/perf_bench_test.dart
 // Prints "BENCH <scenario> key=value ..." lines. Timings are debug-mode CPU
 // (build+layout+paint, no raster), so only compare before/after on one machine.
-import 'dart:async';
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -362,7 +359,7 @@ void main() {
         Scaffold(
           body: ValueListenableBuilder<List<NodeRrdPoint>>(
             valueListenable: data,
-            builder: (_, p, __) => ListView(
+            builder: (_, p, _) => ListView(
               children: [
                 for (var i = 0; i < 6; i++)
                   SizedBox(height: 180, child: CpuHistoryChart(points: p)),

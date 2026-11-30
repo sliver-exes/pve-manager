@@ -31,15 +31,17 @@ List<PveResource> sortGuests(List<PveResource> guests, GuestSort sort) {
   out.sort(switch (sort) {
     GuestSort.vmid => byVmid,
     GuestSort.name => byName,
-    GuestSort.cpu => (a, b) => b.cpu.compareTo(a.cpu) != 0
-        ? b.cpu.compareTo(a.cpu)
-        : byName(a, b),
-    GuestSort.memory => (a, b) => b.memoryUsed.compareTo(a.memoryUsed) != 0
-        ? b.memoryUsed.compareTo(a.memoryUsed)
-        : byName(a, b),
-    GuestSort.uptime => (a, b) => b.uptime.compareTo(a.uptime) != 0
-        ? b.uptime.compareTo(a.uptime)
-        : byName(a, b),
+    GuestSort.cpu =>
+      (a, b) =>
+          b.cpu.compareTo(a.cpu) != 0 ? b.cpu.compareTo(a.cpu) : byName(a, b),
+    GuestSort.memory =>
+      (a, b) => b.memoryUsed.compareTo(a.memoryUsed) != 0
+          ? b.memoryUsed.compareTo(a.memoryUsed)
+          : byName(a, b),
+    GuestSort.uptime =>
+      (a, b) => b.uptime.compareTo(a.uptime) != 0
+          ? b.uptime.compareTo(a.uptime)
+          : byName(a, b),
   });
   return out;
 }
@@ -183,7 +185,8 @@ class _GuestPanelState extends State<GuestPanel> {
             const SizedBox(width: 8),
             OutlinedButton.icon(
               key: const Key('guestFilterButton'),
-              onPressed: () => _openFilterSheet(pools, tags, sortLabel, statusLabel),
+              onPressed: () =>
+                  _openFilterSheet(pools, tags, sortLabel, statusLabel),
               icon: const Icon(Icons.filter_list_rounded),
               label: Text(l10n.filter),
             ),
@@ -322,6 +325,29 @@ class _GuestPanelState extends State<GuestPanel> {
     );
   }
 
+  /// A refresh that changes nothing about a row reuses the very same widget,
+  /// so Flutter skips rebuilding it (150 guests used to rebuild every tick).
+  final _rowCache = <String, (String, Widget)>{};
+
+  Widget _row(PveResource guest) {
+    final selected = guest.id == widget.selectedGuestId;
+    final sig =
+        '${guest.name}|${guest.type}|${guest.vmid}|${guest.node}|${guest.pool}'
+        '|${guest.template}|${guest.status}|$selected';
+    final hit = _rowCache[guest.id];
+    if (hit != null && hit.$1 == sig) {
+      return hit.$2;
+    }
+    final row = _GuestTile(
+      key: ValueKey('guest-${guest.id}'),
+      guest: guest,
+      selected: selected,
+      onTap: () => widget.onSelect(guest),
+    );
+    _rowCache[guest.id] = (sig, row);
+    return row;
+  }
+
   Widget _list(BuildContext context, List<PveResource> guests) {
     return AppSection(
       color: Theme.of(context).colorScheme.surface,
@@ -334,73 +360,79 @@ class _GuestPanelState extends State<GuestPanel> {
           // Same rows in the same order (a refresh) keep the same key: no
           // fade, no rebuild. A filter or sort change crossfades.
           child: ListView.separated(
-        key: ValueKey(guests.map((g) => g.id).join(',')),
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: guests.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (context, index) {
-          final guest = guests[index];
-          final selected = guest.id == widget.selectedGuestId;
-          return ListTile(
-            key: ValueKey('guest-${guest.id}'),
-            selected: selected,
-            selectedTileColor: Theme.of(
-              context,
-            ).colorScheme.primaryContainer.withValues(alpha: 0.42),
-            leading: CircleAvatar(
-              radius: 18,
-              backgroundColor: Theme.of(
-                context,
-              ).colorScheme.surfaceContainerHighest,
-              child: Icon(
-                guest.type == 'qemu'
-                    ? Icons.desktop_windows_rounded
-                    : Icons.inventory_2_rounded,
-                size: AppIconSize.list,
-              ),
-            ),
-            title: Text(guest.name, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              '${localizedResourceType(context.l10n, guest.type)} '
-              '${guest.vmid} · ${guest.node}'
-              '${guest.pool == null ? '' : ' · ${guest.pool}'}',
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (guest.template) ...[
-                  Container(
-                    key: Key('guestTemplateBadge-${guest.vmid}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      context.l10n.templateBadge,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                StatusPill(status: guest.status),
-              ],
-            ),
-            onTap: () => widget.onSelect(guest),
-            onLongPress: () => copyToClipboard(context, guest.name),
-          );
-        },
-      ),
+            key: ValueKey(guests.map((g) => g.id).join(',')),
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: guests.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) => _row(guests[index]),
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _GuestTile extends StatelessWidget {
+  const _GuestTile({
+    super.key,
+    required this.guest,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PveResource guest;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      selected: selected,
+      selectedTileColor: Theme.of(
+        context,
+      ).colorScheme.primaryContainer.withValues(alpha: 0.42),
+      leading: CircleAvatar(
+        radius: 18,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: Icon(
+          guest.type == 'qemu'
+              ? Icons.desktop_windows_rounded
+              : Icons.inventory_2_rounded,
+          size: AppIconSize.list,
+        ),
+      ),
+      title: Text(guest.name, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '${localizedResourceType(context.l10n, guest.type)} '
+        '${guest.vmid} · ${guest.node}'
+        '${guest.pool == null ? '' : ' · ${guest.pool}'}',
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (guest.template) ...[
+            Container(
+              key: Key('guestTemplateBadge-${guest.vmid}'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                context.l10n.templateBadge,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          StatusPill(status: guest.status),
+        ],
+      ),
+      onTap: onTap,
+      onLongPress: () => copyToClipboard(context, guest.name),
     );
   }
 }

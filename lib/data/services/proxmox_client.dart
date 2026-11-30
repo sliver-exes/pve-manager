@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/guest_config.dart';
@@ -23,6 +24,17 @@ import 'package:pve_manager/data/models/pve_storage.dart';
 import 'package:pve_manager/data/services/error_messages.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
+
+/// Responses above [kIsolateJsonThreshold] characters (big task logs, long
+/// guest lists) are parsed on a worker isolate so the UI thread keeps drawing.
+const kIsolateJsonThreshold = 64 * 1024;
+
+Future<Object?> decodeJsonOffThread(String content) {
+  if (content.length < kIsolateJsonThreshold) {
+    return Future.value(jsonDecode(content));
+  }
+  return Isolate.run(() => jsonDecode(content) as Object?);
+}
 
 class ProxmoxClient {
   ProxmoxClient({
@@ -1476,9 +1488,11 @@ class ProxmoxClient {
       );
     }
 
-    final Object decoded;
+    final Object? decoded;
     try {
-      decoded = content.isEmpty ? <String, dynamic>{} : jsonDecode(content);
+      decoded = content.isEmpty
+          ? <String, dynamic>{}
+          : await decodeJsonOffThread(content);
     } on FormatException {
       throw nonJsonResponseException(uri, response, content);
     }

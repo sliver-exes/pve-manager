@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 
 /// A real backdrop blur with a translucent tint. Used only on app bars,
@@ -13,11 +14,16 @@ class GlassSurface extends StatelessWidget {
     required this.child,
     this.borderRadius = BorderRadius.zero,
     this.border,
+    this.blur = true,
   });
 
   final Widget child;
   final BorderRadius borderRadius;
   final BoxBorder? border;
+
+  /// False draws a near-opaque fill with no backdrop blur. A blur over
+  /// scrolling content re-runs every frame, so only modals use it.
+  final bool blur;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +38,19 @@ class GlassSurface extends StatelessWidget {
     );
     if (glass.reduceTransparency) {
       return ClipRRect(borderRadius: borderRadius, child: decorated);
+    }
+    if (!blur) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: (glass.dark
+                  ? AppPalette.darkSolidChrome
+                  : AppPalette.lightSolidChrome)
+              .withValues(alpha: 0.94),
+          borderRadius: borderRadius,
+          border: border,
+        ),
+        child: child,
+      );
     }
     return ClipRRect(
       borderRadius: borderRadius,
@@ -106,6 +125,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       flexibleSpace: backgroundColor != null
           ? null
           : GlassSurface(
+              blur: false,
               border: Border(bottom: BorderSide(color: glass.cardBorder)),
               child: const SizedBox.expand(),
             ),

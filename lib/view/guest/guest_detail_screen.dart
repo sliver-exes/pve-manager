@@ -134,6 +134,14 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     scheduler.start();
   }
 
+  static String _historySignature(List<GuestRrdPoint> points) => points
+      .map(
+        (p) =>
+            '${p.time},${p.cpu},${p.memoryUsed},${p.netIn},${p.netOut},'
+            '${p.diskRead},${p.diskWrite}',
+      )
+      .join(';');
+
   Future<List<GuestRrdPoint>> _loadHistory() async {
     final history = await widget.client.getGuestRrdData(
       _guest,
@@ -150,10 +158,27 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     }
 
     _isRefreshing = true;
+    final shown = _lastHistory;
+    final timeframe = _timeframe;
     final historyFuture = _loadHistory();
-    setState(() {
-      _historyFuture = historyFuture;
-    });
+    if (shown == null) {
+      setState(() {
+        _historyFuture = historyFuture;
+      });
+    } else {
+      // Keep the charts as they are unless the refreshed history differs.
+      unawaited(
+        historyFuture.then<void>((fresh) {
+          if (mounted &&
+              timeframe == _timeframe &&
+              _historySignature(fresh) != _historySignature(shown)) {
+            setState(() {
+              _historyFuture = historyFuture;
+            });
+          }
+        }, onError: (Object _) {}),
+      );
+    }
 
     unawaited(_loadNotes());
     await _refreshGuestStatus();
@@ -305,28 +330,28 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         child: Material(
           type: MaterialType.transparency,
           child: SingleChildScrollView(
-          child: StatefulBuilder(
-            builder: (context, setSheet) => GuestConsoleCard(
-              key: const Key('guestConsoleSheet'),
-              inSheet: true,
-              vmid: guest.vmid!,
-              info: _terminalInfo,
-              isLoading: _isTerminalInfoLoading,
-              preferDisplay: _preferDisplay,
-              onPreferDisplayChanged: (v) {
-                unawaited(_setPreferDisplay(v));
-                setSheet(() {});
-              },
-              onOpenTerminal: () {
-                Navigator.of(sheetContext).pop();
-                unawaited(_openSerialTerminal());
-              },
-              onOpenDisplay: () {
-                Navigator.of(sheetContext).pop();
-                unawaited(_openDisplay());
-              },
+            child: StatefulBuilder(
+              builder: (context, setSheet) => GuestConsoleCard(
+                key: const Key('guestConsoleSheet'),
+                inSheet: true,
+                vmid: guest.vmid!,
+                info: _terminalInfo,
+                isLoading: _isTerminalInfoLoading,
+                preferDisplay: _preferDisplay,
+                onPreferDisplayChanged: (v) {
+                  unawaited(_setPreferDisplay(v));
+                  setSheet(() {});
+                },
+                onOpenTerminal: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(_openSerialTerminal());
+                },
+                onOpenDisplay: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(_openDisplay());
+                },
+              ),
             ),
-          ),
           ),
         ),
       ),
@@ -382,12 +407,13 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
           children: GuestAction.values
               .where((action) => action.isAvailableFor(widget.guest.type))
               .map((action) {
-            return ListTile(
-              leading: Icon(action.icon),
-              title: Text(action.localizedLabel(context.l10n)),
-              onTap: () => Navigator.of(context).pop(action),
-            );
-          }).toList(),
+                return ListTile(
+                  leading: Icon(action.icon),
+                  title: Text(action.localizedLabel(context.l10n)),
+                  onTap: () => Navigator.of(context).pop(action),
+                );
+              })
+              .toList(),
         ),
       ),
     );
@@ -635,11 +661,11 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
             icon: const Icon(Icons.tune_rounded),
           ),
           if (!guest.template)
-          IconButton(
-            tooltip: l10n.powerActions,
-            onPressed: _isActionRunning ? null : _showPowerActions,
-            icon: const Icon(Icons.power_settings_new_rounded),
-          ),
+            IconButton(
+              tooltip: l10n.powerActions,
+              onPressed: _isActionRunning ? null : _showPowerActions,
+              icon: const Icon(Icons.power_settings_new_rounded),
+            ),
           PopupMenuButton<String>(
             key: const Key('guestMoreMenu'),
             tooltip: l10n.moreActions,
@@ -648,10 +674,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               if (_canClone && !guest.template)
                 PopupMenuItem(
                   value: 'clone',
-                  child: MenuRow(
-                    icon: Icons.copy_rounded,
-                    label: l10n.clone,
-                  ),
+                  child: MenuRow(icon: Icons.copy_rounded, label: l10n.clone),
                 ),
               if (_canClone && !guest.template)
                 PopupMenuItem(
@@ -770,16 +793,16 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                     child: Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonalIcon(
-                        key: const Key('guestConsoleButton'),
-                        onPressed: guest.type == 'qemu' && guest.vmid != null
-                            ? _showVmConsoleSheet
-                            : _openConsole,
-                        icon: const Icon(Icons.terminal_rounded),
-                        label: Text(l10n.openRemoteTerminal),
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          key: const Key('guestConsoleButton'),
+                          onPressed: guest.type == 'qemu' && guest.vmid != null
+                              ? _showVmConsoleSheet
+                              : _openConsole,
+                          icon: const Icon(Icons.terminal_rounded),
+                          label: Text(l10n.openRemoteTerminal),
+                        ),
                       ),
-                    ),
                     ),
                   ),
                 ],
