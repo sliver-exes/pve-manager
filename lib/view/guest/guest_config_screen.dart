@@ -195,6 +195,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
         return _ConfigValueDialog(
           title: _configLabel(context.l10n, key),
           initialValue: value,
+          maxLines: key == 'description' ? 10 : 4,
         );
       },
     );
@@ -565,6 +566,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       'features' || 'scsihw' => Icons.tune_rounded,
       'memory' || 'swap' => Icons.sd_card_rounded,
       'name' || 'hostname' => Icons.badge_rounded,
+      'description' => Icons.sticky_note_2_rounded,
       'ostype' => Icons.computer_rounded,
       'onboot' => Icons.restart_alt_rounded,
       'serial0' || 'serial1' => Icons.terminal_rounded,
@@ -586,6 +588,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       'cores' => l10n.cpuCores,
       'cpu' => 'CPU',
       'cpuunits' => l10n.cpuUnits,
+      'description' => l10n.notes,
       'efidisk0' => 'EFI ${l10n.disk}',
       'features' => l10n.features,
       'machine' => l10n.machine,
@@ -606,6 +609,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
   List<MapEntry<String, String>> _orderedEntries(Map<String, String> config) {
     final preferredKeys = widget.guest.type == 'qemu'
         ? const <String>[
+            'description',
             'name',
             'tags',
             'cpu',
@@ -616,6 +620,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
             'scsihw',
           ]
         : const <String>[
+            'description',
             'hostname',
             'tags',
             'cores',
@@ -689,7 +694,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
     if (config.containsKey(key)) {
       return config[key]!;
     }
-    if (key == 'tags') {
+    if (key == 'tags' || key == 'description') {
       return '';
     }
     if (key == 'onboot') {
@@ -2195,10 +2200,15 @@ class _NumberField extends StatelessWidget {
 }
 
 class _ConfigValueDialog extends StatefulWidget {
-  const _ConfigValueDialog({required this.title, required this.initialValue});
+  const _ConfigValueDialog({
+    required this.title,
+    required this.initialValue,
+    this.maxLines = 4,
+  });
 
   final String title;
   final String initialValue;
+  final int maxLines;
 
   @override
   State<_ConfigValueDialog> createState() => _ConfigValueDialogState();
@@ -2227,7 +2237,7 @@ class _ConfigValueDialogState extends State<_ConfigValueDialog> {
       content: TextField(
         controller: _controller,
         minLines: 1,
-        maxLines: 4,
+        maxLines: widget.maxLines,
         decoration: InputDecoration(labelText: l10n.configValue),
       ),
       actions: [

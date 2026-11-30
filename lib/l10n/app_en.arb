@@ -777,5 +777,6 @@
   "sortName": "Name",
   "sortCpu": "CPU",
   "sortMemory": "Memory",
-  "sortUptime": "Uptime"
+  "sortUptime": "Uptime",
+  "notes": "Notes"
 }

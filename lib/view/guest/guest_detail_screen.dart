@@ -71,6 +71,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   bool _isTerminalInfoLoading = false;
   bool _preferDisplay = false;
   int _terminalInfoGeneration = 0;
+  String _notes = '';
 
   static const _timeframes = <String>['hour', 'day', 'week', 'month', 'year'];
 
@@ -80,6 +81,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     _guest = widget.client.applyCachedGuestDiskUsage(widget.guest);
     _historyFuture = _loadHistory();
     unawaited(_loadTerminalInfo());
+    unawaited(_loadNotes());
     unawaited(_refreshGuestStatus(notifyStart: false));
     widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
     _startRefreshTimer();
@@ -95,6 +97,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       _lastHistory = null;
       _historyFuture = _loadHistory();
       unawaited(_loadTerminalInfo());
+      unawaited(_loadNotes());
       unawaited(_refreshGuestStatus(notifyStart: false));
     }
     if (oldWidget.autoRefreshIntervalListenable !=
@@ -144,6 +147,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       _historyFuture = historyFuture;
     });
 
+    unawaited(_loadNotes());
     await _refreshGuestStatus();
 
     try {
@@ -154,6 +158,17 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       return false;
     } finally {
       _isRefreshing = false;
+    }
+  }
+
+  Future<void> _loadNotes() async {
+    try {
+      final notes = await widget.client.getGuestNotes(_guest);
+      if (mounted && notes != _notes) {
+        setState(() => _notes = notes);
+      }
+    } on Object {
+      // Notes are optional; keep what is shown.
     }
   }
 
@@ -667,6 +682,18 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               ),
             ),
           ),
+          if (_notes.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            GlassCard(
+              child: ListTile(
+                key: const Key('guestNotesCard'),
+                leading: const Icon(Icons.sticky_note_2_rounded),
+                title: Text(l10n.notes),
+                subtitle: SelectableText(_notes),
+                isThreeLine: true,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           if (guest.type == 'qemu' && guest.vmid != null)
             GuestConsoleCard(

@@ -716,6 +716,20 @@ class ProxmoxClient {
     return GuestConfig(values: config, editSchema: editSchema);
   }
 
+  /// The guest's Notes (`description`), or '' when none or unreadable.
+  Future<String> getGuestNotes(PveResource guest) async {
+    if (!guest.isGuest) {
+      return '';
+    }
+    final path =
+        '/nodes/${guest.node}/${_guestApiPath(guest)}/${guest.vmid}/config';
+    final data = (await _request('GET', path))['data'];
+    if (data is Map<String, dynamic>) {
+      return data['description']?.toString().trim() ?? '';
+    }
+    return '';
+  }
+
   Future<void> updateGuestConfig(
     PveResource guest,
     String key,

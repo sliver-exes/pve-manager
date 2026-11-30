@@ -1500,4 +1500,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sortUptime => 'Uptime';
+
+  @override
+  String get notes => 'Notes';
 }
