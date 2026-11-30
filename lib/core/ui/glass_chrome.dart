@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 
@@ -56,7 +57,14 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.centerTitle = false,
     this.bottom,
     this.backgroundColor,
+    this.compact = false,
   });
+
+  /// Slim bar for a detail pane that sits under another app bar (landscape
+  /// master-detail), so two toolbars do not eat the screen.
+  final bool compact;
+
+  static const double compactHeight = 44;
 
   final Widget? title;
   final List<Widget>? actions;
@@ -70,12 +78,14 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize =>
-      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
+      Size.fromHeight(
+    (compact ? compactHeight : kToolbarHeight) + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) {
     final glass = context.glass;
     return AppBar(
+      toolbarHeight: compact ? compactHeight : null,
       title: title,
       actions: actions,
       leading: leading,
@@ -83,6 +93,13 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: centerTitle,
       bottom: bottom,
       backgroundColor: backgroundColor ?? Colors.transparent,
+      // A transparent bar can't infer icon colour: follow the theme so the
+      // clock and icons stay readable on light pages. An opaque override
+      // (terminal) keeps the framework default.
+      systemOverlayStyle: backgroundColor != null
+          ? null
+          : (glass.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                .copyWith(statusBarColor: Colors.transparent),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,

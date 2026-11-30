@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
@@ -553,6 +554,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     final scaffold = Scaffold(
       appBar: GlassAppBar(
         automaticallyImplyLeading: !widget.embedded,
+        compact: widget.embedded,
         title: Text(guest.name),
         actions: [
           IconButton(
@@ -602,7 +604,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: pageScrollPadding(context),
         children: [
           AppSection(
             child: Padding(

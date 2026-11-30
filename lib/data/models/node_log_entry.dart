@@ -1,3 +1,4 @@
+import 'package:pve_manager/core/utils/fix_mojibake.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 
 class NodeLogEntry {
@@ -6,7 +7,7 @@ class NodeLogEntry {
   factory NodeLogEntry.fromJson(Map<String, dynamic> json) {
     return NodeLogEntry(
       lineNumber: asInt(json['n']),
-      text: json['t']?.toString() ?? '',
+      text: fixMojibake(json['t']?.toString() ?? ''),
     );
   }
 

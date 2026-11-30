@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
 import 'package:pve_manager/data/repositories/snapshot_cache.dart';
 
@@ -56,6 +57,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isSnapshotLoading = false;
   PveSnapshot? _lastSnapshot;
   DateTime? _lastUpdated;
+  int _failures = 0;
+  bool _loadedThisSession = false;
+
+  /// A refresh blip is ignored; a failure with nothing loaded yet this
+  /// session (cold start offline) or two in a row is real.
+  bool get _isStale =>
+      _failures >= staleAfterFailures || (_failures > 0 && !_loadedThisSession);
   _DashboardSelection? _selection;
   DashboardPrefs _prefs = const DashboardPrefs();
   bool _prefsLoaded = false;
@@ -67,6 +75,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     unawaited(_loadPrefs());
     _snapshotFuture = _loadSnapshotTracked();
+    unawaited(_trackOutcome(_snapshotFuture));
     unawaited(_openInitialNode(_snapshotFuture));
     unawaited(_seedFromCache());
     widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
@@ -363,13 +372,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _snapshotFuture = future;
     });
 
+    return _trackOutcome(future);
+  }
+
+  /// Counts consecutive failures so the offline banner only appears after a
+  /// real failure, not on a single blip.
+  Future<bool> _trackOutcome(Future<PveSnapshot> future) async {
+    var ok = true;
     try {
       await future;
-      return true;
     } on Object {
       // FutureBuilder renders the error state when there is no cached snapshot.
-      return false;
+      ok = false;
     }
+    if (!mounted) {
+      return ok;
+    }
+    final wasStale = _isStale;
+    _failures = ok ? 0 : _failures + 1;
+    _loadedThisSession = _loadedThisSession || ok;
+    if (wasStale != _isStale) {
+      setState(() {});
+    }
+    return ok;
   }
 
   void _selectGuest(PveResource guest) {
@@ -524,19 +549,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
           }
 
-          if (!snapshot.hasError) {
-            return content;
-          }
-          // The refresh failed: keep the last data visible but tinted, with a
-          // banner that retries on tap.
-          return Column(
-            children: [
-              StaleBanner(
-                lastUpdated: _lastUpdated,
-                onRetry: () => unawaited(_refreshSnapshot()),
-              ),
-              Expanded(child: Opacity(opacity: 0.6, child: content)),
-            ],
+          // Same tree shape whether or not the banner shows, so scroll and
+          // filters survive a refresh; the data is never dimmed.
+          return StaleBannerFrame(
+            stale: _isStale,
+            lastUpdated: _lastUpdated,
+            onRetry: () => unawaited(_refreshSnapshot()),
+            child: content,
           );
         },
       ),
@@ -732,7 +751,7 @@ class _DashboardList extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: pageScrollPadding(context),
         children: [
           SectionHeader(
             icon: Icons.dns_rounded,

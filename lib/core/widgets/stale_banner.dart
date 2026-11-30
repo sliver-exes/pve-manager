@@ -76,3 +76,37 @@ class StaleBanner extends StatelessWidget {
     );
   }
 }
+
+/// Consecutive refresh failures before the "offline" banner is shown. One
+/// failed tick is usually a blip; the next successful one clears it.
+const int staleAfterFailures = 2;
+
+/// Shows [child] with an optional [StaleBanner] above it. The child keeps the
+/// same position in the tree whether the banner is shown or not, so scroll
+/// offsets and filters inside it survive; it is never dimmed.
+class StaleBannerFrame extends StatelessWidget {
+  const StaleBannerFrame({
+    required this.stale,
+    required this.onRetry,
+    required this.child,
+    this.lastUpdated,
+    super.key,
+  });
+
+  final bool stale;
+  final DateTime? lastUpdated;
+  final VoidCallback onRetry;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        stale
+            ? StaleBanner(lastUpdated: lastUpdated, onRetry: onRetry)
+            : const SizedBox.shrink(),
+        Expanded(child: child),
+      ],
+    );
+  }
+}

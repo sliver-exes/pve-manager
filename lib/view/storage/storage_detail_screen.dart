@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
@@ -173,6 +174,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     return Scaffold(
       appBar: GlassAppBar(
         automaticallyImplyLeading: !widget.embedded,
+        compact: widget.embedded,
         title: Text(widget.storage.name),
         actions: [
           IconButton(
@@ -370,7 +372,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     final l10n = context.l10n;
     final status = detail.status;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: pageScrollPadding(context),
       children: [
         _StorageCard(
           child: Column(
@@ -456,7 +458,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   ) {
     final l10n = context.l10n;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: pageScrollPadding(context),
       children: [
         AppSectionHeader(
           title: _sectionLabel(context, _section),

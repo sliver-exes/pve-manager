@@ -12,13 +12,16 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final running = status == 'online' || status == 'running';
     final color = switch (status) {
-      'online' || 'running' => GlassStatusColors.running,
+      'online' || 'running' || 'OK' => GlassStatusColors.running,
+      final String w when w.startsWith('WARNINGS') => GlassStatusColors.warning,
       'stopped' => GlassStatusColors.stopped,
       'permissionDenied' => Theme.of(context).colorScheme.onSurfaceVariant,
       _ => GlassStatusColors.error,
     };
     final icon = switch (status) {
       'online' || 'running' => Icons.play_circle_rounded,
+      'OK' => Icons.check_circle_rounded,
+      final String w when w.startsWith('WARNINGS') => Icons.warning_rounded,
       'stopped' => Icons.stop_circle_rounded,
       'permissionDenied' => Icons.lock_rounded,
       _ => Icons.error_rounded,
@@ -28,7 +31,10 @@ class StatusPill extends StatelessWidget {
       color: color,
       icon: icon,
       // Only live/problem states glow; "stopped" stays calm.
-      glow: running || (status != 'stopped' && status != 'permissionDenied'),
+      glow: running ||
+          (status != 'stopped' &&
+              status != 'permissionDenied' &&
+              status != 'OK'),
     );
   }
 }

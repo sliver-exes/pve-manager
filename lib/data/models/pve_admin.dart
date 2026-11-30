@@ -1,3 +1,4 @@
+import 'package:pve_manager/core/utils/fix_mojibake.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 
 /// A storage as listed by `/nodes/{node}/storage` (optionally filtered by
@@ -30,7 +31,7 @@ class TaskLogLine {
 
   factory TaskLogLine.fromJson(Map<String, dynamic> json) => TaskLogLine(
     number: asInt(json['n']),
-    text: json['t']?.toString() ?? '',
+    text: fixMojibake(json['t']?.toString() ?? ''),
   );
 
   final int number;
