@@ -34,8 +34,6 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     with SingleTickerProviderStateMixin {
   static const Duration _loadTimeout = Duration(seconds: 8);
   static const Duration _logLoadTimeout = Duration(seconds: 25);
-  static const int _taskPageSize = 20;
-  static const int _logPageSize = 30;
 
   late final TabController _tabController;
   int _tasksLoadId = 0;
