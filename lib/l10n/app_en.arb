@@ -709,6 +709,12 @@
   "taskLogEmpty": "The log is empty.",
   "search": "Search",
   "filterAll": "All",
+  "filter": "Filter",
+  "filtered": "Filtered",
+  "clearFilters": "Clear",
+  "sortVmid": "VMID",
+  "statusLabel": "Status",
+  "poolLabel": "Pool",
   "filterPool": "Pool: {pool}",
   "@filterPool": {
     "placeholders": {

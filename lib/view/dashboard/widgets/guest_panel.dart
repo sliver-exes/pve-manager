@@ -6,21 +6,27 @@ import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/data/models/dashboard_prefs.dart';
 
 /// Status filter of the guest list.
 enum GuestStatusFilter { all, running, stopped }
 
 /// Sort order of the guest list.
-enum GuestSort { name, cpu, memory, uptime }
+enum GuestSort { vmid, name, cpu, memory, uptime }
 
-/// Guests ordered by [sort]; name is ascending, the rest busiest first.
+/// Guests ordered by [sort]; VMID and name ascending, the rest busiest first.
 List<PveResource> sortGuests(List<PveResource> guests, GuestSort sort) {
   final out = [...guests];
   int byName(PveResource a, PveResource b) =>
       a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  int byVmid(PveResource a, PveResource b) {
+    final x = a.vmid ?? 1 << 40;
+    final y = b.vmid ?? 1 << 40;
+    return x != y ? x.compareTo(y) : byName(a, b);
+  }
+
   out.sort(switch (sort) {
+    GuestSort.vmid => byVmid,
     GuestSort.name => byName,
     GuestSort.cpu => (a, b) => b.cpu.compareTo(a.cpu) != 0
         ? b.cpu.compareTo(a.cpu)
@@ -35,14 +41,15 @@ List<PveResource> sortGuests(List<PveResource> guests, GuestSort sort) {
   return out;
 }
 
-/// Guests matching [query] (name, VMID or node), [status], [pool] and [tag].
+/// Guests matching [query] (name, VMID or node), [status], [pool] and any of [tags].
 List<PveResource> filterGuests(
   List<PveResource> guests, {
   String query = '',
   GuestStatusFilter status = GuestStatusFilter.all,
   String? pool,
-  String? tag,
+  Iterable<String> tags = const [],
 }) {
+  final wanted = tags.toSet();
   final needle = query.trim().toLowerCase();
   return guests.where((g) {
     if (status == GuestStatusFilter.running && g.status != 'running') {
@@ -54,7 +61,7 @@ List<PveResource> filterGuests(
     if (pool != null && g.pool != pool) {
       return false;
     }
-    if (tag != null && !g.tags.contains(tag)) {
+    if (wanted.isNotEmpty && !g.tags.any(wanted.contains)) {
       return false;
     }
     if (needle.isEmpty) {
@@ -94,10 +101,10 @@ class _GuestPanelState extends State<GuestPanel> {
     orElse: () => GuestStatusFilter.all,
   );
   late String? _pool = widget.initial.pool;
-  late String? _tag = widget.initial.tag;
+  late List<String> _tags = [...widget.initial.tags];
   late var _sort = GuestSort.values.firstWhere(
     (s) => s.name == widget.initial.sort,
-    orElse: () => GuestSort.name,
+    orElse: () => GuestSort.vmid,
   );
 
   void _save() => widget.onChanged?.call(
@@ -105,8 +112,7 @@ class _GuestPanelState extends State<GuestPanel> {
       status: _status.name,
       pool: _pool,
       clearPool: _pool == null,
-      tag: _tag,
-      clearTag: _tag == null,
+      tags: _tags,
       sort: _sort.name,
     ),
   );
@@ -126,18 +132,23 @@ class _GuestPanelState extends State<GuestPanel> {
     final activePool = pools.contains(_pool) ? _pool : null;
     final tags = <String>{for (final g in allGuests) ...g.tags}.toList()
       ..sort();
-    final activeTag = tags.contains(_tag) ? _tag : null;
+    final activeTags = _tags.where(tags.contains).toList();
     final guests = sortGuests(
       filterGuests(
         allGuests,
         query: _query,
         status: _status,
         pool: activePool,
-        tag: activeTag,
+        tags: activeTags,
       ),
       _sort,
     );
+    final filtered =
+        _status != GuestStatusFilter.all ||
+        activePool != null ||
+        activeTags.isNotEmpty;
     String sortLabel(GuestSort s) => switch (s) {
+      GuestSort.vmid => l10n.sortVmid,
       GuestSort.name => l10n.sortName,
       GuestSort.cpu => l10n.sortCpu,
       GuestSort.memory => l10n.sortMemory,
@@ -153,96 +164,158 @@ class _GuestPanelState extends State<GuestPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextField(
-          key: const Key('guestSearchField'),
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search_rounded),
-            hintText: l10n.search,
-            isDense: true,
-            suffixIcon: PopupMenuButton<GuestSort>(
-              key: const Key('guestSortMenu'),
-              tooltip: l10n.sortBy,
-              icon: const Icon(Icons.sort_rounded),
-              initialValue: _sort,
-              onSelected: (s) {
-                setState(() => _sort = s);
-                _save();
-              },
-              itemBuilder: (_) => [
-                for (final s in GuestSort.values)
-                  PopupMenuItem(
-                    value: s,
-                    child: MenuRow(
-                      icon: s == _sort
-                          ? Icons.check_rounded
-                          : Icons.circle_outlined,
-                      label: sortLabel(s),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          onChanged: (value) => setState(() => _query = value),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
+        Row(
           children: [
-            for (final f in GuestStatusFilter.values)
-              ChoiceChip(
-                key: Key('guestStatusChip-${f.name}'),
-                avatar: Icon(
-                  switch (f) {
-                    GuestStatusFilter.all => Icons.apps_rounded,
-                    GuestStatusFilter.running => Icons.play_circle_rounded,
-                    GuestStatusFilter.stopped => Icons.stop_circle_rounded,
-                  },
-                  size: AppIconSize.chip + 2,
+            Expanded(
+              child: TextField(
+                key: const Key('guestSearchField'),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: l10n.search,
+                  isDense: true,
                 ),
-                label: Text(statusLabel(f)),
-                selected: _status == f,
-                onSelected: (_) {
-                  setState(() => _status = f);
-                  _save();
-                },
+                onChanged: (value) => setState(() => _query = value),
               ),
-            for (final pool in pools)
-              FilterChip(
-                key: Key('guestPoolChip-$pool'),
-                avatar: const Icon(
-                  Icons.folder_rounded,
-                  size: AppIconSize.chip + 2,
-                ),
-                label: Text(l10n.filterPool(pool)),
-                selected: activePool == pool,
-                onSelected: (on) {
-                  setState(() => _pool = on ? pool : null);
-                  _save();
-                },
-              ),
-            for (final t in tags)
-              FilterChip(
-                key: Key('guestTagChip-$t'),
-                avatar: const Icon(
-                  Icons.sell_rounded,
-                  size: AppIconSize.chip + 2,
-                ),
-                label: Text(t),
-                selected: activeTag == t,
-                onSelected: (on) {
-                  setState(() => _tag = on ? t : null);
-                  _save();
-                },
-              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              key: const Key('guestFilterButton'),
+              onPressed: () => _openFilterSheet(pools, tags, sortLabel, statusLabel),
+              icon: const Icon(Icons.filter_list_rounded),
+              label: Text(l10n.filter),
+            ),
           ],
         ),
+        if (filtered) ...[
+          const SizedBox(height: 4),
+          Row(
+            key: const Key('guestFilteredBar'),
+            children: [
+              Icon(
+                Icons.filter_alt_rounded,
+                size: AppIconSize.chip + 2,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 6),
+              Text(l10n.filtered),
+              const Spacer(),
+              TextButton(
+                key: const Key('guestClearFilters'),
+                onPressed: () {
+                  setState(() {
+                    _status = GuestStatusFilter.all;
+                    _pool = null;
+                    _tags = [];
+                  });
+                  _save();
+                },
+                child: Text(l10n.clearFilters),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 8),
         if (guests.isEmpty)
           EmptyState(text: l10n.noMatches, icon: Icons.search_off_rounded)
         else
           _list(context, guests),
       ],
+    );
+  }
+
+  void _openFilterSheet(
+    List<String> pools,
+    List<String> tags,
+    String Function(GuestSort) sortLabel,
+    String Function(GuestStatusFilter) statusLabel,
+  ) {
+    final l10n = context.l10n;
+    void update(VoidCallback change) {
+      setState(change);
+      _save();
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheet) {
+          void apply(VoidCallback change) {
+            update(change);
+            setSheet(() {});
+          }
+
+          Widget section(String title, List<Widget> chips) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              Wrap(spacing: 8, runSpacing: 4, children: chips),
+            ],
+          );
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                key: const Key('guestFilterSheet'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  section(l10n.statusLabel, [
+                    for (final f in GuestStatusFilter.values)
+                      ChoiceChip(
+                        key: Key('guestStatusChip-${f.name}'),
+                        label: Text(statusLabel(f)),
+                        selected: _status == f,
+                        onSelected: (_) => apply(() => _status = f),
+                      ),
+                  ]),
+                  if (pools.isNotEmpty)
+                    section(l10n.poolLabel, [
+                      for (final pool in pools)
+                        FilterChip(
+                          key: Key('guestPoolChip-$pool'),
+                          label: Text(pool),
+                          selected: _pool == pool,
+                          onSelected: (on) =>
+                              apply(() => _pool = on ? pool : null),
+                        ),
+                    ]),
+                  if (tags.isNotEmpty)
+                    section(l10n.tags, [
+                      for (final t in tags)
+                        FilterChip(
+                          key: Key('guestTagChip-$t'),
+                          label: Text(t),
+                          selected: _tags.contains(t),
+                          onSelected: (on) => apply(
+                            () => _tags = on
+                                ? [..._tags, t]
+                                : _tags.where((e) => e != t).toList(),
+                          ),
+                        ),
+                    ]),
+                  section(l10n.sortBy, [
+                    for (final s in GuestSort.values)
+                      ChoiceChip(
+                        key: Key('guestSortChip-${s.name}'),
+                        label: Text(sortLabel(s)),
+                        selected: _sort == s,
+                        onSelected: (_) => apply(() => _sort = s),
+                      ),
+                  ]),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 

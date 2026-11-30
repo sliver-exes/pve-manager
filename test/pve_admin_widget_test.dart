@@ -202,6 +202,8 @@ void main() {
     expect(find.text('Nothing matches the filter.'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('guestSearchField')), '');
+    await tester.tap(find.byKey(const Key('guestFilterButton')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guestPoolChip-prod')));
     await tester.pump();
     expect(find.text('web'), findsOneWidget);

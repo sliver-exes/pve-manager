@@ -550,6 +550,10 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       isGuestStatusRefreshing: _isGuestStatusRefreshing,
     );
     final powerControl = _buildPrimaryPowerControl(l10n);
+    final hasConsoleCard = guest.type == 'qemu' && guest.vmid != null;
+    // Containers: the terminal button sits under the power button, only
+    // while the guest runs. VMs keep their console card.
+    final showConsoleButton = !hasConsoleCard && guest.status == 'running';
 
     final scaffold = Scaffold(
       appBar: GlassAppBar(
@@ -681,6 +685,18 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                     const SizedBox(height: 16),
                     SizedBox(width: double.infinity, child: powerControl),
                   ],
+                  if (showConsoleButton) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        key: const Key('guestConsoleButton'),
+                        onPressed: _openConsole,
+                        icon: const Icon(Icons.terminal_rounded),
+                        label: Text(l10n.openRemoteTerminal),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -715,8 +731,8 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                   ),
             ),
           ),
-          const SizedBox(height: 16),
-          if (guest.type == 'qemu' && guest.vmid != null)
+          if (hasConsoleCard) ...[
+            const SizedBox(height: 16),
             GuestConsoleCard(
               vmid: guest.vmid!,
               info: _terminalInfo,
@@ -725,26 +741,8 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               onPreferDisplayChanged: _setPreferDisplay,
               onOpenTerminal: _openSerialTerminal,
               onOpenDisplay: _openDisplay,
-            )
-          else
-            AppSection(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: FilledButton.tonalIcon(
-                  onPressed: _openConsole,
-                  icon: Icon(
-                    guest.type == 'qemu'
-                        ? Icons.desktop_windows_rounded
-                        : Icons.terminal_rounded,
-                  ),
-                  label: Text(
-                    guest.type == 'qemu'
-                        ? l10n.openRemoteVnc
-                        : l10n.openRemoteTerminal,
-                  ),
-                ),
-              ),
             ),
+          ],
           const SizedBox(height: 16),
           _GuestTimeframeSelector(
             values: _timeframes,

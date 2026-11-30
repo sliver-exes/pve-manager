@@ -1795,14 +1795,25 @@ class _GuestDiskUsage {
 }
 
 class ProxmoxTerminalConnection {
-  ProxmoxTerminalConnection(this.socket, this._httpClient);
+  ProxmoxTerminalConnection(
+    this.socket,
+    this._httpClient, {
+    this.closeTimeout = const Duration(seconds: 3),
+  });
 
   final WebSocket socket;
   final HttpClient _httpClient;
 
+  /// How long to wait for the peer's close frame before dropping the socket.
+  final Duration closeTimeout;
+
   Future<void> close([int? code, String? reason]) async {
     try {
-      await socket.close(code, reason);
+      // WebSocket.close waits for the peer's close frame. On a dead or
+      // half-open link that never comes, so give up and force-close.
+      await socket.close(code, reason).timeout(closeTimeout);
+    } on Object {
+      // Timed out or already broken: the forced close below ends it.
     } finally {
       _httpClient.close(force: true);
     }

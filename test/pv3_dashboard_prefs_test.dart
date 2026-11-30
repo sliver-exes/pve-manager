@@ -18,9 +18,9 @@ PveResource g(int vmid, String status, String tags) => PveResource.fromJson({
 
 void main() {
   test('prefs encode and decode, bad data falls back', () {
-    const p = DashboardPrefs(status: 'running', tag: 'prod', node: 'pve1', tasksTab: 1);
+    const p = DashboardPrefs(status: 'running', tags: ['prod'], node: 'pve1', tasksTab: 1);
     final back = DashboardPrefs.decode(p.encode());
-    expect((back.status, back.tag, back.node, back.tasksTab), ('running', 'prod', 'pve1', 1));
+    expect((back.status, back.tags.join(), back.node, back.tasksTab), ('running', 'prod', 'pve1', 1));
     expect(DashboardPrefs.decode('not json').status, 'all');
     expect(DashboardPrefs.decode(null).tasksTab, 0);
   });
@@ -28,9 +28,9 @@ void main() {
   test('repository keeps state per server', () async {
     SharedPreferences.setMockInitialValues({});
     final repo = AppSettingsRepository.instance;
-    await repo.setDashboardPrefs('a|root', const DashboardPrefs(tag: 'x'));
-    expect((await repo.getDashboardPrefs('a|root')).tag, 'x');
-    expect((await repo.getDashboardPrefs('b|root')).tag, isNull);
+    await repo.setDashboardPrefs('a|root', const DashboardPrefs(tags: ['x']));
+    expect((await repo.getDashboardPrefs('a|root')).tags, ['x']);
+    expect((await repo.getDashboardPrefs('b|root')).tags, isEmpty);
   });
 
   testWidgets('guest panel restores and reports its filters', (tester) async {
@@ -44,7 +44,7 @@ void main() {
             child: GuestPanel(
               guests: [g(1, 'running', 'prod'), g(2, 'stopped', 'prod'), g(3, 'running', 'db')],
               onSelect: (_) {},
-              initial: const DashboardPrefs(tag: 'prod'),
+              initial: const DashboardPrefs(tags: ['prod']),
               onChanged: (p) => saved = p,
             ),
           ),
@@ -53,10 +53,12 @@ void main() {
     );
     expect(find.text('vm1'), findsOneWidget);
     expect(find.text('vm3'), findsNothing);
+    await tester.tap(find.byKey(const Key('guestFilterButton')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guestStatusChip-running')));
     await tester.pump();
     expect(saved?.status, 'running');
-    expect(saved?.tag, 'prod');
+    expect(saved?.tags, ['prod']);
     expect(find.text('vm2'), findsNothing);
   });
 }

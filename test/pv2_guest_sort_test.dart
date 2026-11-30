@@ -30,8 +30,8 @@ void main() {
   });
 
   test('filter by tag', () {
-    expect(filterGuests(all, tag: 'prod').map((e) => e.vmid), [1, 3]);
-    expect(filterGuests(all, tag: 'none'), isEmpty);
+    expect(filterGuests(all, tags: ['prod']).map((e) => e.vmid), [1, 3]);
+    expect(filterGuests(all, tags: ['none']), isEmpty);
   });
 
   test('sort by name, cpu, memory, uptime', () {

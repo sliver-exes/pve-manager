@@ -71,6 +71,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   String? _statusMessage;
   bool _disposed = false;
   bool _reconnectInFlight = false;
+  int _connectGeneration = 0;
+  Timer? _handshakeTimer;
   int _toastRequestId = 0;
   bool _ubuntuPrompt = true;
   double _fontSize = terminalFontSizeDefault;
@@ -117,6 +119,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _surface.inputEnabled = false; // also hides the keyboard
     _pingTimer?.cancel();
     unawaited(_fontSizeSub?.cancel());
+    _handshakeTimer?.cancel();
     unawaited(_socketSubscription?.cancel());
     unawaited(_connection?.close());
     _io.dispose();
@@ -154,14 +157,18 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   /// Starts watching the output for the first shell prompt (see [TerminalIo]).
   void _startPromptWatch() => _io.startPromptWatch(enabled: _ubuntuPrompt);
 
+  static const Duration _handshakeTimeout = Duration(seconds: 15);
+
   Future<void> _connect() async {
     final l10n = context.l10n;
+    final generation = ++_connectGeneration;
+    _handshakeTimer?.cancel();
     _setConnectionState(
       _TerminalConnectionState.connecting,
       l10n.terminalConnecting,
     );
     await _loadTerminalSettings();
-    if (_disposed) {
+    if (_disposed || generation != _connectGeneration) {
       return;
     }
     try {
@@ -172,8 +179,9 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
         session: session,
       );
 
-      if (_disposed) {
-        await connection.close();
+      if (_disposed || generation != _connectGeneration) {
+        // Superseded by a newer connect (or the screen is gone).
+        unawaited(connection.close());
         return;
       }
 
@@ -200,8 +208,22 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
 
       connection.socket.add('${session.user}:${session.ticket}\n');
       _startPing();
+      // The server must answer "OK" soon; otherwise the screen would stay in
+      // "connecting" forever with the controls locked.
+      _handshakeTimer = Timer(_handshakeTimeout, () {
+        if (_disposed ||
+            generation != _connectGeneration ||
+            _connectionState != _TerminalConnectionState.connecting) {
+          return;
+        }
+        unawaited(_connection?.close());
+        _setConnectionState(
+          _TerminalConnectionState.disconnected,
+          l10n.terminalDisconnected,
+        );
+      });
     } on Object catch (error) {
-      if (!_disposed) {
+      if (!_disposed && generation == _connectGeneration) {
         _setConnectionState(
           _TerminalConnectionState.disconnected,
           localizedError(l10n, error),
@@ -364,21 +386,42 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     }
 
     _reconnectInFlight = true;
+    final l10n = context.l10n;
+    _handshakeTimer?.cancel();
     _setConnectionState(
       _TerminalConnectionState.connecting,
-      context.l10n.terminalReconnecting,
+      l10n.terminalReconnecting,
     );
     _pingTimer?.cancel();
     try {
-      await _socketSubscription?.cancel();
+      // Close the old session first. Every step is bounded and failures are
+      // ignored, so a dead link can never leave the button locked.
+      final subscription = _socketSubscription;
       _socketSubscription = null;
       final connection = _connection;
       _connection = null;
-      if (connection != null) {
-        await connection.close();
+      try {
+        await subscription?.cancel().timeout(const Duration(seconds: 2));
+      } on Object {
+        // Ignore: the socket is being dropped anyway.
+      }
+      try {
+        await connection?.close().timeout(const Duration(seconds: 5));
+      } on Object {
+        // Ignore: close() force-closes the client on its own.
+      }
+      if (_disposed) {
+        return;
       }
       _io.writeLocal('\r\n');
       await _connect();
+    } on Object catch (error) {
+      if (!_disposed) {
+        _setConnectionState(
+          _TerminalConnectionState.disconnected,
+          localizedError(l10n, error),
+        );
+      }
     } finally {
       _reconnectInFlight = false;
       if (mounted) {
@@ -651,9 +694,9 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
             ),
           IconButton(
             tooltip: context.l10n.reconnect,
-            onPressed:
-                _connectionState == _TerminalConnectionState.connecting ||
-                    _reconnectInFlight
+            // Stays enabled while connecting so a stalled attempt can be
+            // retried; only an in-flight reconnect locks it.
+            onPressed: _reconnectInFlight
                 ? null
                 : () => unawaited(_reconnect()),
             icon: const Icon(Icons.refresh_rounded),

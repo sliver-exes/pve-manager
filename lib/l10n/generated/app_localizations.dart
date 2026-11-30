@@ -2446,6 +2446,42 @@ abstract class AppLocalizations {
   /// **'All'**
   String get filterAll;
 
+  /// No description provided for @filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get filter;
+
+  /// No description provided for @filtered.
+  ///
+  /// In en, this message translates to:
+  /// **'Filtered'**
+  String get filtered;
+
+  /// No description provided for @clearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearFilters;
+
+  /// No description provided for @sortVmid.
+  ///
+  /// In en, this message translates to:
+  /// **'VMID'**
+  String get sortVmid;
+
+  /// No description provided for @statusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get statusLabel;
+
+  /// No description provided for @poolLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pool'**
+  String get poolLabel;
+
   /// No description provided for @filterPool.
   ///
   /// In en, this message translates to:

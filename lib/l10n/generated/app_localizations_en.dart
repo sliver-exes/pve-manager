@@ -1329,6 +1329,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterAll => 'All';
 
   @override
+  String get filter => 'Filter';
+
+  @override
+  String get filtered => 'Filtered';
+
+  @override
+  String get clearFilters => 'Clear';
+
+  @override
+  String get sortVmid => 'VMID';
+
+  @override
+  String get statusLabel => 'Status';
+
+  @override
+  String get poolLabel => 'Pool';
+
+  @override
   String filterPool(Object pool) {
     return 'Pool: $pool';
   }

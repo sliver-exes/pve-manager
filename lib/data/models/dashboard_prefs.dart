@@ -6,8 +6,8 @@ class DashboardPrefs {
   const DashboardPrefs({
     this.status = 'all',
     this.pool,
-    this.tag,
-    this.sort = 'name',
+    this.tags = const [],
+    this.sort = 'vmid',
     this.node,
     this.tasksTab = 0,
   });
@@ -21,8 +21,11 @@ class DashboardPrefs {
       return DashboardPrefs(
         status: m['status'] as String? ?? 'all',
         pool: m['pool'] as String?,
-        tag: m['tag'] as String?,
-        sort: m['sort'] as String? ?? 'name',
+        tags: [
+          for (final t in (m['tags'] as List<dynamic>? ?? [m['tag']]))
+            if (t is String) t,
+        ],
+        sort: m['sort'] as String? ?? 'vmid',
         node: m['node'] as String?,
         tasksTab: (m['tasksTab'] as num?)?.toInt().clamp(0, 1) ?? 0,
       );
@@ -33,7 +36,7 @@ class DashboardPrefs {
 
   final String status;
   final String? pool;
-  final String? tag;
+  final List<String> tags;
   final String sort;
   final String? node;
   final int tasksTab;
@@ -41,26 +44,25 @@ class DashboardPrefs {
   String encode() => jsonEncode({
     'status': status,
     'pool': pool,
-    'tag': tag,
+    'tags': tags,
     'sort': sort,
     'node': node,
     'tasksTab': tasksTab,
   });
 
-  /// [pool], [tag] and [node] can be cleared with [clearPool] and friends.
+  /// [pool] and [node] can be cleared with [clearPool] and friends.
   DashboardPrefs copyWith({
     String? status,
     String? pool,
     bool clearPool = false,
-    String? tag,
-    bool clearTag = false,
+    List<String>? tags,
     String? sort,
     String? node,
     int? tasksTab,
   }) => DashboardPrefs(
     status: status ?? this.status,
     pool: clearPool ? null : (pool ?? this.pool),
-    tag: clearTag ? null : (tag ?? this.tag),
+    tags: tags ?? this.tags,
     sort: sort ?? this.sort,
     node: node ?? this.node,
     tasksTab: tasksTab ?? this.tasksTab,
