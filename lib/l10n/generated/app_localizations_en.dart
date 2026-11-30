@@ -1526,4 +1526,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editExisting => 'Edit existing';
+
+  @override
+  String get showSecret => 'Show';
+
+  @override
+  String get hideSecret => 'Hide';
 }

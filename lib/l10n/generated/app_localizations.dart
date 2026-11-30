@@ -2793,6 +2793,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit existing'**
   String get editExisting;
+
+  /// No description provided for @showSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get showSecret;
+
+  /// No description provided for @hideSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get hideSecret;
 }
 
 class _AppLocalizationsDelegate

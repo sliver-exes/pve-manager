@@ -790,5 +790,7 @@
     }
   },
   "addAnyway": "Add anyway",
-  "editExisting": "Edit existing"
+  "editExisting": "Edit existing",
+  "showSecret": "Show",
+  "hideSecret": "Hide"
 }

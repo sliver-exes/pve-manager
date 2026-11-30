@@ -5,6 +5,7 @@ import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/core/utils/proxmox_url.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:flutter/services.dart';
 
 class ServerFormDialog extends StatefulWidget {
   const ServerFormDialog({this.server, this.initialOrigin, super.key});
@@ -64,6 +65,21 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
     _apiTokenIdController.dispose();
     _apiTokenSecretController.dispose();
     super.dispose();
+  }
+
+  bool _showPassword = false;
+  bool _showSecret = false;
+
+  Widget _revealToggle(Key key, bool shown, VoidCallback onTap) {
+    final l10n = context.l10n;
+    return IconButton(
+      key: key,
+      tooltip: shown ? l10n.hideSecret : l10n.showSecret,
+      icon: Icon(
+        shown ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+      ),
+      onPressed: onTap,
+    );
   }
 
   void _submit() {
@@ -217,8 +233,13 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
                     decoration: InputDecoration(
                       labelText: l10n.password,
                       prefixIcon: const Icon(Icons.lock_rounded),
+                      suffixIcon: _revealToggle(
+                        const Key('passwordReveal'),
+                        _showPassword,
+                        () => setState(() => _showPassword = !_showPassword),
+                      ),
                     ),
-                    obscureText: true,
+                    obscureText: !_showPassword,
                     onFieldSubmitted: (_) => _submit(),
                     validator: (value) =>
                         requiredField(value, l10n.enterPassword),
@@ -231,6 +252,9 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
                       hintText: 'root@pam!pve-manager',
                       prefixIcon: const Icon(Icons.badge_rounded),
                     ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                    ],
                     textInputAction: TextInputAction.next,
                     validator: (_) =>
                         _parsedApiToken.userId.isEmpty ||
@@ -244,8 +268,17 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
                     decoration: InputDecoration(
                       labelText: l10n.apiTokenSecret,
                       prefixIcon: const Icon(Icons.key_rounded),
+                      suffixIcon: _revealToggle(
+                        const Key('secretReveal'),
+                        _showSecret,
+                        () => setState(() => _showSecret = !_showSecret),
+                      ),
                     ),
-                    obscureText: true,
+                    // Pasted tokens often carry a newline or spaces.
+                    inputFormatters: [
+                      FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                    ],
+                    obscureText: !_showSecret,
                     onFieldSubmitted: (_) => _submit(),
                     validator: (_) => _parsedApiToken.secret.isEmpty
                         ? l10n.enterApiTokenSecret
