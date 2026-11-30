@@ -24,7 +24,7 @@ class TerminalIo {
     this.onModifiersChanged,
     this.resizeDebounce = Duration.zero,
     this.outputFlushDelay = const Duration(milliseconds: 16),
-    this.suppressTimeout = const Duration(seconds: 2),
+    this.suppressTimeout = const Duration(milliseconds: 2500),
     this.promptCap = const Duration(seconds: 20),
     StickyModifier? ctrl,
     StickyModifier? alt,

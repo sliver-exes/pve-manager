@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 /// Typed into the session once, when the first shell prompt appears. Session
 /// only: it sets TERM, a green user@host prompt and colour aliases in this one
 /// bash process and writes nothing to the server. Other shells ignore it.
@@ -9,14 +7,22 @@ import 'dart:math' as math;
 const _ubuntuPromptBody =
     r'''[ -n "$BASH_VERSION" ] && { export TERM=xterm-256color; PS1='\[\e[01;32m\]\u@\h\[\e[00m\]:\[\e[01;34m\]\w\[\e[00m\]\$ '; alias ls='ls --color=auto'; alias grep='grep --color=auto'; eval "$(dircolors -b 2>/dev/null)"; history -d -1 2>/dev/null; }''';
 
-const ubuntuPromptLine = _ubuntuPromptBody;
+/// Invisible end marker: an OSC the emulator ignores. The setup line prints it
+/// last, after the prompt variables are set and before the new prompt is drawn.
+/// [PromptSetupSuppressor] hides everything up to and including it (the echo of
+/// the setup line), so it never has to guess where the echo ends.
+const promptReadyMarker = '\x1b]777;pvem-ready\x07';
+const _promptReadyPrintf = r"printf '\033]777;pvem-ready\007'";
+
+const ubuntuPromptLine = '$_ubuntuPromptBody; $_promptReadyPrintf';
 
 /// The bytes to type: [ubuntuPromptLine] and Enter. With [rows] and [cols]
 /// (serial consoles) an `stty` is merged into the same line, so there is one
 /// history entry.
 String ubuntuPromptCommand({int? rows, int? cols}) {
   if (rows != null && cols != null && rows > 0 && cols > 0) {
-    return '$_ubuntuPromptBody; stty rows $rows cols $cols 2>/dev/null\r';
+    return '$_ubuntuPromptBody; stty rows $rows cols $cols 2>/dev/null; '
+        '$_promptReadyPrintf\r';
   }
   return '$ubuntuPromptLine\r';
 }
@@ -104,10 +110,11 @@ class UbuntuPromptInjector {
 }
 
 /// Hides the echo of the setup line. While active, all server output is
-/// buffered. When the new prompt shows up (a prompt-shaped last line after a
-/// line break) only that line is released, with its colour bytes, and the echo
-/// and the blank line are dropped. [flush] (timeout) and the size cap release
-/// everything unchanged, so real output is never lost.
+/// buffered until the [promptReadyMarker] arrives (the setup line prints it
+/// itself); everything through the marker is dropped and only the output after
+/// it (the new prompt) is released. The marker may be split across chunks.
+/// [flush] (timeout) and the size cap release everything unchanged, so real
+/// output is never lost.
 class PromptSetupSuppressor {
   PromptSetupSuppressor({this.maxBytes = 65536});
 
@@ -129,25 +136,15 @@ class PromptSetupSuppressor {
       return chunk;
     }
     _buffer.write(chunk);
-    if (_buffer.length > maxBytes) {
-      return flush();
-    }
     final raw = _buffer.toString();
-    final lastBreak = math.max(raw.lastIndexOf('\n'), raw.lastIndexOf('\r'));
-    if (lastBreak < 0) {
-      return null;
-    }
-    final line = raw.substring(lastBreak + 1);
-    // The new prompt only counts after the echo's line feed. A redraw of the
-    // OLD prompt (the shell repaints it on a resize, e.g. when the soft
-    // keyboard opens) is also prompt-shaped and has no line feed before it;
-    // taking it for the new prompt ended the suppression too early and the
-    // echo that followed was drawn in full.
-    final sawEchoEnd = raw.substring(0, lastBreak + 1).contains('\n');
-    if (sawEchoEnd && line.isNotEmpty && endsWithShellPrompt(line)) {
+    final at = raw.indexOf(promptReadyMarker);
+    if (at >= 0) {
       _active = false;
       _buffer.clear();
-      return line;
+      return raw.substring(at + promptReadyMarker.length);
+    }
+    if (raw.length > maxBytes) {
+      return flush();
     }
     return null;
   }

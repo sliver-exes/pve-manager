@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -171,7 +172,7 @@ void main() {
       // Echo of the setup line and the new prompt arrive.
       io.writeOutput('echo-of-setup-line\r\n');
       await settle();
-      io.writeOutput('\r\n\x1b[01;32mroot@pve\x1b[00m:~# ');
+      io.writeOutput('\r\n$promptReadyMarker\x1b[01;32mroot@pve\x1b[00m:~# ');
       await settle();
       final drawn = surface.written.join();
       expect(drawn.contains('echo-of-setup-line'), isFalse);
@@ -189,7 +190,7 @@ void main() {
       await quick();
       io.writeOutput('SETUP-LINE-ECHO \r');
       await quick();
-      io.writeOutput('\r\n');
+      io.writeOutput('\r\n$promptReadyMarker');
       await quick();
       io.writeOutput('\x1b[01;32mroot@pve\x1b[00m:~# ');
       await quick();
@@ -204,6 +205,53 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(surface.written.join(), contains('real output without a prompt'));
       expect(io.suppressor.active, isFalse);
+    });
+
+    test('random chunkings: echo never drawn, marker never drawn, prompt kept', () async {
+      const green = '\x1b[01;32mroot@pve\x1b[00m:~# ';
+      const echo = 'ECHO-SETUP-LINE \\[\\e]0;\\u@\\h alias ls=x; history -d -1';
+      final rnd = math.Random(7);
+      for (var n = 0; n < 40; n++) {
+        surface.written.clear();
+        io.dispose();
+        io = make();
+        io.startPromptWatch(enabled: true);
+        final eol = n.isEven ? '\r\n' : '\n';
+        final stream = '$echo$eol$promptReadyMarker$green';
+        // Optional old-prompt redraw before the echo.
+        final full = (n % 3 == 0 ? '\r\x1b[Kroot@pve:~# ' : '') + stream;
+        io.writeOutput('Welcome\r\nroot@pve:~# ');
+        await settle();
+        surface.written.clear();
+        var i = 0;
+        while (i < full.length) {
+          final len = 1 + rnd.nextInt(12);
+          io.writeOutput(full.substring(i, math.min(full.length, i + len)));
+          i += len;
+          if (rnd.nextInt(3) == 0) {
+            await quick();
+          }
+        }
+        await settle();
+        final drawn = surface.written.join();
+        expect(drawn.contains('ECHO-SETUP'), isFalse, reason: 'n=$n');
+        expect(drawn.contains('pvem-ready'), isFalse, reason: 'n=$n');
+        expect(drawn.endsWith(green), isTrue, reason: 'n=$n');
+        expect(io.suppressor.active, isFalse);
+      }
+    });
+
+    test('late or missing marker: timeout releases, input never stuck', () async {
+      io.startPromptWatch(enabled: true);
+      io.writeOutput('root@pve:~# ');
+      await settle();
+      io.writeOutput('echo-line\r\n');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(io.suppressor.active, isFalse);
+      expect(surface.written.join(), contains('echo-line'));
+      io.writeOutput('later\r\n');
+      await settle();
+      expect(surface.written.join(), contains('later'));
     });
 
     test('disabled injector never types anything', () async {

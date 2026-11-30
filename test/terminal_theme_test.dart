@@ -97,7 +97,8 @@ void main() {
 
     test('serial merges one stty and no clear', () {
       final c = ubuntuPromptCommand(rows: 24, cols: 80);
-      expect(c, endsWith('; stty rows 24 cols 80 2>/dev/null\r'));
+      expect(c, contains('; stty rows 24 cols 80 2>/dev/null; printf '));
+      expect(c, endsWith("pvem-ready\\007'\r"));
       expect(c.contains('clear'), isFalse);
       expect('history -d -1'.allMatches(c).length, 1);
       expect(c.endsWith('\r'), isTrue);
@@ -112,7 +113,8 @@ void main() {
       expect(ubuntuPromptLine, contains(r"PS1='\[\e[01;32m\]\u@\h\[\e[00m\]:"));
       expect(ubuntuPromptLine, contains('history -d -1 2>/dev/null'));
       expect(ubuntuPromptLine.contains('HISTCMD'), isFalse);
-      expect(ubuntuPromptLine, endsWith('}'));
+      expect(ubuntuPromptLine, endsWith(r"}; printf '\033]777;pvem-ready\007'"));
+      expect(ubuntuPromptLine.contains(promptReadyMarker), isFalse);
       expect(ubuntuPromptLine.contains('clear'), isFalse);
       expect(ubuntuPromptLine.contains('\n'), isFalse);
     });
@@ -167,7 +169,7 @@ void main() {
       final i = UbuntuPromptInjector(enabled: true, serial: true);
       final out = i.onOutput('user@vm:~\$ ', rows: 30, cols: 100);
       expect(out, contains('stty rows 30 cols 100'));
-      expect(out, endsWith('2>/dev/null\r'));
+      expect(out, endsWith("pvem-ready\\007'\r"));
     });
 
     test('non-serial sessions send no stty', () {
@@ -188,36 +190,44 @@ void main() {
 
 void promptSuppressorTests() {
   const green = '\x1b[01;32mroot@pve\x1b[00m:\x1b[01;34m~\x1b[00m# ';
+  const m = promptReadyMarker;
 
   group('PromptSetupSuppressor', () {
-    test('echo and blank line dropped, new prompt kept with colours', () {
+    test('echo dropped through the marker, new prompt kept with colours', () {
       final s = PromptSetupSuppressor()..begin();
       expect(s.feed('[ -n "\$BASH_VERSION" ] && { export TERM=x; }'), isNull);
       expect(s.feed('\r\n'), isNull);
-      expect(s.feed('\r\n'), isNull);
-      expect(s.feed(green), green);
+      expect(s.feed(m), '');
       expect(s.active, isFalse);
-      // After release, output passes through untouched.
+      expect(s.feed(green), green);
       expect(s.feed('ls\r\n'), 'ls\r\n');
     });
 
-    test('prompt in the same chunk as the echo', () {
+    test('marker and prompt in the same chunk as the echo', () {
       final s = PromptSetupSuppressor()..begin();
-      expect(s.feed('setup text\r\n$green'), green);
+      expect(s.feed('setup text\r\n$m$green'), green);
     });
 
-    test('a redraw of the old prompt before the echo does not end it', () {
+    test('a prompt-shaped echo or old-prompt redraw never ends it', () {
       final s = PromptSetupSuppressor()..begin();
       expect(s.feed('\r\x1b[Kroot@pve:~# '), isNull);
+      expect(s.feed('setup text\r\nroot@pve:~# \r\n'), isNull);
       expect(s.active, isTrue);
-      expect(s.feed('setup text\r\n'), isNull);
-      expect(s.feed(green), green);
+      expect(s.feed('$m$green'), green);
+    });
+
+    test('marker split at every byte position', () {
+      for (var k = 1; k < m.length; k++) {
+        final s = PromptSetupSuppressor()..begin();
+        expect(s.feed('echo\r\n${m.substring(0, k)}'), isNull);
+        expect(s.feed('${m.substring(k)}$green'), green, reason: 'k=$k');
+      }
     });
 
     test('timeout flush returns everything unchanged', () {
       final s = PromptSetupSuppressor()..begin();
-      expect(s.feed('some output\r\nno prompt yet'), isNull);
-      expect(s.flush(), 'some output\r\nno prompt yet');
+      expect(s.feed('some output\r\nno marker yet'), isNull);
+      expect(s.flush(), 'some output\r\nno marker yet');
       expect(s.active, isFalse);
     });
 
