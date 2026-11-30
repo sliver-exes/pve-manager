@@ -11,6 +11,7 @@ import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
+import 'package:pve_manager/core/widgets/copyable_text.dart';
 
 class NodeTasksLogsScreen extends StatefulWidget {
   const NodeTasksLogsScreen({
@@ -459,6 +460,7 @@ class _TaskList extends StatelessWidget {
         return GlassCard(
           child: ListTile(
             onTap: () => onOpen(task),
+            onLongPress: () => copyToClipboard(context, task.upid),
             leading: Icon(
               task.isRunning
                   ? Icons.autorenew_rounded

@@ -16,6 +16,7 @@ import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/widgets/copyable_text.dart';
 
 class StorageDetailScreen extends StatefulWidget {
   const StorageDetailScreen({
@@ -621,7 +622,7 @@ class _StorageInfoRow extends StatelessWidget {
           ),
           const SizedBox(width: 16),
           Flexible(
-            child: Text(
+            child: CopyableText(
               value,
               textAlign: TextAlign.right,
               style: Theme.of(

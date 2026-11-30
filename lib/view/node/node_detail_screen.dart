@@ -28,6 +28,7 @@ import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/widgets/copyable_text.dart';
 
 class NodeDetailScreen extends StatefulWidget {
   const NodeDetailScreen({
@@ -871,7 +872,7 @@ class _InfoRow extends StatelessWidget {
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: Text(
+            child: CopyableText(
               value,
               textAlign: TextAlign.right,
               style: Theme.of(

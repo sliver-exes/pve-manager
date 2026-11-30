@@ -2709,6 +2709,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Log copied'**
   String get taskLogCopied;
+
+  /// No description provided for @valueCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get valueCopied;
 }
 
 class _AppLocalizationsDelegate

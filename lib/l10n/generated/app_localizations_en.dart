@@ -1282,7 +1282,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get guestActionConfirmBody => 'The guest is affected immediately and unsaved data may be lost.';
+  String get guestActionConfirmBody =>
+      'The guest is affected immediately and unsaved data may be lost.';
 
   @override
   String get moreActions => 'More actions';
@@ -1296,13 +1297,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deleteGuestWarning => 'The guest and all its disks are removed permanently. This cannot be undone.';
+  String get deleteGuestWarning =>
+      'The guest and all its disks are removed permanently. This cannot be undone.';
 
   @override
   String get deleteGuestPurge => 'Purge from job configurations';
 
   @override
-  String get deleteGuestDestroyUnreferenced => 'Destroy unreferenced disks owned by guest';
+  String get deleteGuestDestroyUnreferenced =>
+      'Destroy unreferenced disks owned by guest';
 
   @override
   String get taskLog => 'Task log';
@@ -1433,7 +1436,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get staleDataBannerUnknown => 'Offline - showing saved data. Tap to retry.';
+  String get staleDataBannerUnknown =>
+      'Offline - showing saved data. Tap to retry.';
 
   @override
   String get agoJustNow => 'just now';
@@ -1478,4 +1482,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskLogCopied => 'Log copied';
+
+  @override
+  String get valueCopied => 'Copied';
 }

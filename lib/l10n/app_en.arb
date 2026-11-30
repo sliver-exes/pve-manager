@@ -771,5 +771,6 @@
   "taskFollow": "Follow",
   "taskCopyLog": "Copy log",
   "taskShareLog": "Share log",
-  "taskLogCopied": "Log copied"
+  "taskLogCopied": "Log copied",
+  "valueCopied": "Copied"
 }

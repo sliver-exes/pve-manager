@@ -26,6 +26,7 @@ import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
+import 'package:pve_manager/core/widgets/copyable_text.dart';
 
 class GuestDetailScreen extends StatefulWidget {
   const GuestDetailScreen({
@@ -613,15 +614,16 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            CopyableText(
                               guest.name,
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 4),
-                            Text(
+                            CopyableText(
                               '${localizedResourceType(l10n, guest.type)} '
                               '${guest.vmid} · ${guest.node}',
+                              copyValue: '${guest.vmid}',
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
                                     color: Theme.of(
