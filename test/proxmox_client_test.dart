@@ -846,7 +846,64 @@ void main() {
     expect(result.items.first.lineNumber, 100);
     expect(result.items.last.lineNumber, 71);
     expect(result.hasMore, isTrue);
-    expect(result.nextStart, 40);
+    expect(result.nextStart, 70);
+  });
+
+  test('pages through the node syslog without repeating lines', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    const total = 100;
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+
+      switch (request.uri.path) {
+        case '/api2/json/access/permissions':
+          request.response.write(jsonEncode({'data': {}}));
+        case '/api2/json/nodes/pve/syslog':
+          final start = int.parse(request.uri.queryParameters['start']!);
+          final limit = int.parse(request.uri.queryParameters['limit']!);
+          final last = (start + limit) < total ? start + limit : total;
+          request.response.write(
+            jsonEncode({
+              'data': [
+                for (var line = start + 1; line <= last; line += 1)
+                  {'n': line, 't': 'line $line'},
+              ],
+              'total': total,
+            }),
+          );
+        default:
+          request.response.statusCode = HttpStatus.notFound;
+          request.response.write(jsonEncode({'message': 'not found'}));
+      }
+
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: '',
+      password: '',
+      authMode: ProxmoxAuthMode.apiToken,
+      apiTokenId: 'root@pam!mobile',
+      apiTokenSecret: 'token-secret',
+    );
+    addTearDown(client.close);
+
+    await client.login();
+    final lines = <int>[];
+    var page = await client.getNodeSyslog('pve');
+    lines.addAll(page.items.map((entry) => entry.lineNumber));
+    while (page.hasMore) {
+      page = await client.getNodeSyslog('pve', start: page.nextStart);
+      lines.addAll(page.items.map((entry) => entry.lineNumber));
+    }
+
+    expect(lines, hasLength(total));
+    expect(lines.toSet(), hasLength(total));
+    expect(lines.first, 100);
+    expect(lines.last, 1);
   });
 
   test('loads node storage status, configuration, and content', () async {

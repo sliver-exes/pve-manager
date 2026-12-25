@@ -805,7 +805,7 @@ class ProxmoxClient {
       return _getLatestNodeSyslog(node, limit: limit);
     }
 
-    return _getNodeSyslogPage(node, start: start, limit: limit);
+    return _getNodeSyslogPage(node, end: start, limit: limit);
   }
 
   Future<PagedResult<NodeLogEntry>> _getLatestNodeSyslog(
@@ -846,18 +846,27 @@ class ProxmoxClient {
       );
     }
 
-    final start = total > limit ? total - limit : 0;
-    return _getNodeSyslogPage(node, start: start, limit: limit);
+    return _getNodeSyslogPage(node, end: total, limit: limit);
   }
 
+  /// Reads the page of lines that ends just before [end] (exclusive), so the
+  /// next page never overlaps this one.
   Future<PagedResult<NodeLogEntry>> _getNodeSyslogPage(
     String node, {
-    required int start,
+    required int end,
     required int limit,
   }) async {
+    final pageSize = limit < end ? limit : end;
+    if (pageSize <= 0) {
+      return const PagedResult<NodeLogEntry>(
+        items: <NodeLogEntry>[],
+        hasMore: false,
+      );
+    }
+    final start = end - pageSize;
     final response = await _getWithParameterFallback(
       '/nodes/$node/syslog',
-      queryParameters: {'start': '$start', 'limit': '$limit'},
+      queryParameters: {'start': '$start', 'limit': '$pageSize'},
     );
     final data = response.body['data'];
 
@@ -880,9 +889,9 @@ class ProxmoxClient {
 
     return PagedResult<NodeLogEntry>(
       items: visibleItems,
-      hasMore: !response.usedFallback && start > 0,
-      nextStart: !response.usedFallback && start > 0
-          ? (start - limit).clamp(0, start)
+      hasMore: !response.usedFallback && items.isNotEmpty && start > 0,
+      nextStart: !response.usedFallback && items.isNotEmpty && start > 0
+          ? start
           : null,
     );
   }
