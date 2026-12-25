@@ -100,6 +100,7 @@ class ProxmoxClient {
   final Duration ticketRenewAfter;
   final HttpClient _httpClient;
   final DateTime Function() _now;
+  bool _closed = false;
   String? _ticket;
   String? _csrfToken;
   DateTime? _ticketIssuedAt;
@@ -1522,6 +1523,7 @@ class ProxmoxClient {
   }
 
   void close() {
+    _closed = true;
     _nodeThermalStateCache.clear();
     _guestDiskUsageCache.clear();
     _httpClient.close(force: true);
@@ -1603,6 +1605,11 @@ class ProxmoxClient {
     String? authTicket,
     String? csrfToken,
   }) async {
+    // Background work (task polls, preloads) can outlive close(); fail with a
+    // handled error instead of the raw StateError from the closed HttpClient.
+    if (_closed) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+    }
     final timeout = needsAuth && method != 'GET' && method != 'OPTIONS'
         ? _writeTimeout
         : _requestTimeout;
