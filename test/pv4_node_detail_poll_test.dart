@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/data/models/node_rrd_point.dart';
@@ -18,7 +20,7 @@ void main() {
   });
 
   testWidgets(
-    'unchanged status ticks fetch the history once and rebuild nothing',
+    'unchanged status ticks refetch the history and rebuild nothing',
     (tester) async {
       final client = _Fake();
       final interval = ValueNotifier<Duration>(const Duration(seconds: 5));
@@ -63,7 +65,7 @@ void main() {
       debugOnRebuildDirtyWidget = previous;
 
       expect(client.statusCalls, 6);
-      expect(client.rrdCalls, 1);
+      expect(client.rrdCalls, 6);
       expect(
         rebuilt.where(
           (name) =>
@@ -76,7 +78,7 @@ void main() {
     },
   );
 
-  testWidgets('a timeframe change fetches the history again, ticks do not', (
+  testWidgets('a timeframe change and every tick fetch the history', (
     tester,
   ) async {
     final client = _Fake();
@@ -116,7 +118,81 @@ void main() {
 
     await tester.pump(const Duration(seconds: 5));
     await tester.pump();
-    expect(client.rrdCalls, 2);
+    expect(client.rrdCalls, 3);
+  });
+
+  Widget app(_Fake client, ValueNotifier<Duration> interval) => MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: NodeDetailScreen(
+      client: client,
+      node: const PveNode(
+        name: 'pve',
+        status: 'online',
+        cpu: 0.1,
+        memoryUsed: 1,
+        memoryTotal: 2,
+      ),
+      autoRefreshIntervalListenable: interval,
+    ),
+  );
+
+  testWidgets('a failed timeframe change puts the previous tab back', (
+    tester,
+  ) async {
+    final client = _Fake();
+    final interval = ValueNotifier<Duration>(Duration.zero);
+    addTearDown(interval.dispose);
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(app(client, interval));
+    await tester.pump();
+    await tester.pump();
+    final hour = tester.widget<BTabBar>(find.byType(BTabBar)).index;
+
+    client.failRrd = true;
+    await tester.tap(find.text(AppLocalizationsEn().timeframeDay));
+    await tester.pump();
+    await tester.pump();
+    expect(tester.widget<BTabBar>(find.byType(BTabBar)).index, hour);
+  });
+
+  testWidgets('a pull during a running load waits and then reloads', (
+    tester,
+  ) async {
+    final client = _Fake();
+    final interval = ValueNotifier<Duration>(const Duration(seconds: 5));
+    addTearDown(interval.dispose);
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(app(client, interval));
+    await tester.pump();
+    await tester.pump();
+    expect(client.statusCalls, 1);
+    expect(client.rrdCalls, 1);
+
+    // A tick starts a load that stays open ...
+    client.statusGate = Completer<void>();
+    final gate = client.statusGate!;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(client.statusCalls, 2);
+
+    // ... and the pull must not be dropped.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 800));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    gate.complete();
+    client.statusGate = null;
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(client.statusCalls, 3);
+    expect(client.rrdCalls, 3);
   });
 }
 
@@ -133,6 +209,8 @@ class _Fake extends ProxmoxClient {
 
   int statusCalls = 0;
   int rrdCalls = 0;
+  bool failRrd = false;
+  Completer<void>? statusGate;
   String? lastTimeframe;
 
   @override
@@ -147,6 +225,7 @@ class _Fake extends ProxmoxClient {
   @override
   Future<NodeStatus> getNodeStatus(String node) async {
     statusCalls++;
+    await statusGate?.future;
     return NodeStatus.fromJson(<String, dynamic>{
       'cpu': 0.25,
       'uptime': 1000,
@@ -166,6 +245,9 @@ class _Fake extends ProxmoxClient {
   }) async {
     rrdCalls++;
     lastTimeframe = timeframe;
+    if (failRrd) {
+      throw StateError('rrd down');
+    }
     return [
       for (var i = 0; i < 4; i++)
         NodeRrdPoint(
