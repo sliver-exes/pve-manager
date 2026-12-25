@@ -2071,7 +2071,7 @@ abstract class AppLocalizations {
   /// No description provided for @extraKeysBarSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Auto shows the Esc/Ctrl/arrow rows only while the on-screen keyboard is up.'**
+  /// **'Always shows the Esc/Ctrl/arrow rows like Termux. Auto shows them only while the on-screen keyboard is up.'**
   String get extraKeysBarSubtitle;
 
   /// No description provided for @extraKeysBarAuto.

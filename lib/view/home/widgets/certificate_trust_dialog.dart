@@ -39,7 +39,7 @@ class CertificateTrustDialog extends StatelessWidget {
                   ? l10n.certificateChangedBody(host)
                   : l10n.trustCertificateBody(host),
             ),
-            if (changed && previous != null) ...[
+            if (changed) ...[
               const SizedBox(height: 12),
               Text(l10n.certificatePinned, style: theme.textTheme.labelLarge),
               SelectableText(previous, style: mono),

@@ -1118,7 +1118,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get extraKeysBarSubtitle =>
-      'Auto shows the Esc/Ctrl/arrow rows only while the on-screen keyboard is up.';
+      'Always shows the Esc/Ctrl/arrow rows like Termux. Auto shows them only while the on-screen keyboard is up.';
 
   @override
   String get extraKeysBarAuto => 'Auto';
@@ -1555,7 +1555,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trustCertificate => 'Trust';
 
   @override
-  String get plainHttpPasswordWarning => 'This server uses http://, so its password is sent unencrypted. Use https:// if you can.';
+  String get plainHttpPasswordWarning =>
+      'This server uses http://, so its password is sent unencrypted. Use https:// if you can.';
 
   @override
   String get showSecret => 'Show';
