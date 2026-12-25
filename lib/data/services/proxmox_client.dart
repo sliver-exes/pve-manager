@@ -1229,7 +1229,7 @@ class ProxmoxClient {
       }
       failedPolls = 0;
       onStatus?.call(status);
-      if (!status.isRunning || elapsed >= timeout) {
+      if (!status.isRunning || elapsed.elapsed >= timeout) {
         return status;
       }
       await Future<void>.delayed(interval);
