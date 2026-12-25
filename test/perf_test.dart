@@ -147,6 +147,7 @@ void main() {
       await t.pump(const Duration(seconds: 30));
       expect(calls, 1);
       pending.complete(true);
+      await t.pump();
       await t.pump(const Duration(seconds: 10));
       expect(calls, 2);
       s.stop();

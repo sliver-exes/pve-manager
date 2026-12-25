@@ -6,6 +6,7 @@ import 'package:pve_manager/core/widgets/hold_to_confirm_button.dart';
 void main() {
   testWidgets('semantic long press confirms once', (tester) async {
     final handle = tester.ensureSemantics();
+    addTearDown(handle.dispose);
     var confirmed = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -17,17 +18,11 @@ void main() {
         ),
       ),
     );
-    final node = tester.getSemantics(find.bySemanticsLabel('Hold to stop'));
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.longPress,
-    );
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.longPress,
-    );
+    final node = tester.getSemantics(find.byType(HoldToConfirmButton));
+    final owner = node.owner!;
+    owner.performAction(node.id, SemanticsAction.longPress);
+    owner.performAction(node.id, SemanticsAction.longPress);
     expect(confirmed, 1);
-    handle.dispose();
   });
 
   testWidgets('a short tap does not confirm', (tester) async {
