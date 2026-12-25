@@ -53,6 +53,48 @@ class NodeDetailScreen extends StatefulWidget {
   State<NodeDetailScreen> createState() => _NodeDetailScreenState();
 }
 
+/// Clock of the history refetch gate; tests replace it.
+@visibleForTesting
+DateTime Function() nodeHistoryNow = DateTime.now;
+
+/// Spacing of the RRD samples per timeframe, the same table as the guest
+/// detail screen (`_sampleStep` there): PVE 9 keeps 1 min, 30 min, 6 h and
+/// 1 week archives (pve-cluster src/pmxcfs/status.c:1216-1219) and serves
+/// hour/day at 1 min, week/month at 30 min, year at 6 h (src/PVE/RRD.pm:64-71).
+/// Older servers answer at coarser steps, so these only ever refetch a little
+/// early.
+const Map<String, Duration> _sampleStep = <String, Duration>{
+  'hour': Duration(minutes: 1),
+  'day': Duration(minutes: 1),
+  'week': Duration(minutes: 30),
+  'month': Duration(minutes: 30),
+  'year': Duration(hours: 6),
+};
+
+/// What the status cards show; a new instance per visible change.
+@immutable
+class _StatusView {
+  const _StatusView(this.status, this.thermal, this.diskLoading);
+
+  final NodeStatus status;
+  final NodeThermalState thermal;
+  final bool diskLoading;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _StatusView &&
+      identical(other.status, status) &&
+      identical(other.thermal, thermal) &&
+      other.diskLoading == diskLoading;
+
+  @override
+  int get hashCode => Object.hash(
+    identityHashCode(status),
+    identityHashCode(thermal),
+    diskLoading,
+  );
+}
+
 /// What the hardware probe knows right now. A new instance per change, so the
 /// notifier below only fires when something the cards show has changed.
 @immutable
@@ -84,6 +126,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   NodeThermalState _thermalState = const NodeThermalState.empty();
   int _statusFingerprint = 0;
   PerformanceHistoryData? _history;
+  DateTime? _historyFetchedAt;
   Object? _error;
 
   bool _isExtendedThermalLoading = false;
@@ -98,6 +141,14 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   final ValueNotifier<_ProbeView> _probeView = ValueNotifier<_ProbeView>(
     const _ProbeView(),
   );
+
+  // Ticks only touch these: the status cards and the history card listen to
+  // them, so the rest of the screen is not rebuilt.
+  final ValueNotifier<_StatusView?> _statusView = ValueNotifier<_StatusView?>(
+    null,
+  );
+  final ValueNotifier<PerformanceHistoryData?> _historyView =
+      ValueNotifier<PerformanceHistoryData?>(null);
 
   static const _timeframes = <String>['hour', 'day', 'week', 'month', 'year'];
 
@@ -201,6 +252,9 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       _extendedThermalState = null;
       _status = null;
       _history = null;
+      _historyFetchedAt = null;
+      _statusView.value = null;
+      _historyView.value = null;
       _historyGeneration++;
       _error = null;
       _statusFingerprint = 0;
@@ -223,6 +277,8 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     _scheduler?.stop();
     _probe?.dispose();
     _probeView.dispose();
+    _statusView.dispose();
+    _historyView.dispose();
     super.dispose();
   }
 
@@ -230,11 +286,24 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     final scheduler = _scheduler ??= RefreshScheduler(
       interval: () => widget.autoRefreshIntervalListenable.value,
       isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
-      // A tick only asks for /status; the history is fetched on mount, on a
-      // timeframe change and on a pull to refresh.
-      onTick: () => _refresh(history: false),
+      // A tick asks for /status, and for the history once a new RRD sample
+      // can exist (see [_historyDue]); mount, a timeframe change and a pull
+      // to refresh always fetch it.
+      onTick: () => _refresh(history: _historyDue),
     );
     scheduler.start();
+  }
+
+  /// A new RRD sample can only exist one step after the last successful fetch
+  /// for the shown timeframe. Stays true after a failed fetch, so the next
+  /// tick retries it.
+  bool get _historyDue {
+    final at = _historyFetchedAt;
+    if (at == null) {
+      return true;
+    }
+    final step = _sampleStep[_timeframe] ?? const Duration(minutes: 1);
+    return nodeHistoryNow().difference(at) >= step;
   }
 
   /// First load: status and history together. A failure only matters while
@@ -299,12 +368,38 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     if (!changed && _error == null) {
       return;
     }
-    setState(() {
-      _status = status;
-      _thermalState = thermal;
-      _statusFingerprint = fingerprint;
-      _error = null;
-    });
+    final first = _status == null;
+    _status = status;
+    _thermalState = thermal;
+    _statusFingerprint = fingerprint;
+    if (first || _error != null) {
+      // Leaves the spinner or the error state: the body itself changes.
+      setState(() {
+        _error = null;
+        _syncStatusView();
+      });
+    } else {
+      _syncStatusView();
+    }
+  }
+
+  /// Hands the current status to the cards that show it; does nothing when
+  /// what they show is the same.
+  void _syncStatusView() {
+    final status = _status;
+    if (status == null) {
+      _statusView.value = null;
+      return;
+    }
+    final next = _StatusView(
+      status,
+      _thermalState,
+      _isExtendedThermalLoading &&
+          _shouldLoadExtendedThermalState(_thermalState),
+    );
+    if (_statusView.value != next) {
+      _statusView.value = next;
+    }
   }
 
   /// Fetches the RRD history for [timeframe] and swaps it in when it differs
@@ -321,6 +416,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
         timeframe != _timeframe) {
       return;
     }
+    _historyFetchedAt = nodeHistoryNow();
     final next = PerformanceHistoryData.reuse(
       _history,
       PerformanceHistoryData.fromPoints(_historyPoints(points)),
@@ -328,12 +424,8 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     if (identical(next, _history) || _sameHistory(_history, next)) {
       return;
     }
-    if (_status == null) {
-      // Nothing is on screen yet; the status publish that follows rebuilds.
-      _history = next;
-      return;
-    }
-    setState(() => _history = next);
+    _history = next;
+    _historyView.value = next;
   }
 
   /// Returns false when the refresh failed (drives the retry backoff) and
@@ -387,9 +479,9 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       // Extended SMART temperatures are best-effort and should not block details.
     } finally {
       if (mounted && generation == _extendedThermalGeneration) {
-        setState(() {
-          _isExtendedThermalLoading = false;
-        });
+        // Only the system card shows this, and only when it actually changed.
+        _isExtendedThermalLoading = false;
+        _syncStatusView();
       }
     }
   }
@@ -400,6 +492,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     }
 
     final previous = _timeframe;
+    _historyFetchedAt = null;
     setState(() => _timeframe = value);
     unawaited(_reloadHistory(value, previous));
   }
@@ -537,11 +630,11 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
           },
         );
       }
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: CircularProgressIndicator(semanticsLabel: l10n.progressLoading),
+      );
     }
 
-    final thermalState = _thermalState;
-    final history = _history ?? _emptyHistory;
     final labels = <String>[
       for (final value in _timeframes) _timeframeLabel(l10n, value),
     ];
@@ -553,29 +646,48 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
         builder: (_, view, _) =>
             HardwareAlertBanner(alerts: view.alerts, thresholds: _thresholds),
       ),
-      (_) => ValueListenableBuilder<_ProbeView>(
-        valueListenable: _probeView,
-        builder: (_, view, _) => _SystemInfoCard(
-          status: status,
-          thermalState: thermalState,
-          probeHardware: view.hardware,
-          isDiskDetailsLoading:
-              _isExtendedThermalLoading &&
-              _shouldLoadExtendedThermalState(thermalState),
-        ),
+      (_) => ValueListenableBuilder<_StatusView?>(
+        valueListenable: _statusView,
+        builder: (_, data, _) => data == null
+            ? const SizedBox.shrink()
+            : ValueListenableBuilder<_ProbeView>(
+                valueListenable: _probeView,
+                builder: (_, view, _) => _SystemInfoCard(
+                  status: data.status,
+                  thermalState: data.thermal,
+                  probeHardware: view.hardware,
+                  isDiskDetailsLoading: data.diskLoading,
+                ),
+              ),
       ),
-      (_) => ValueListenableBuilder<_ProbeView>(
-        valueListenable: _probeView,
-        builder: (_, view, _) =>
-            _HardwareSection(view: view, thermalState: thermalState),
+      (_) => ValueListenableBuilder<_StatusView?>(
+        valueListenable: _statusView,
+        builder: (_, data, _) => data == null
+            ? const SizedBox.shrink()
+            : ValueListenableBuilder<_ProbeView>(
+                valueListenable: _probeView,
+                builder: (_, view, _) =>
+                    _HardwareSection(view: view, thermalState: data.thermal),
+              ),
       ),
-      (_) => _ResourceUsageCard(status: status),
+      (_) => ValueListenableBuilder<_StatusView?>(
+        valueListenable: _statusView,
+        builder: (_, data, _) => data == null
+            ? const SizedBox.shrink()
+            : _ResourceUsageCard(status: data.status),
+      ),
       (_) => BTabBar(
         labels: labels,
         index: _timeframes.indexOf(_timeframe),
         onChanged: (i) => _setTimeframe(_timeframes[i]),
       ),
-      (_) => PerformanceHistoryCard.fromData(data: history, showDiskIo: false),
+      (_) => ValueListenableBuilder<PerformanceHistoryData?>(
+        valueListenable: _historyView,
+        builder: (_, history, _) => PerformanceHistoryCard.fromData(
+          data: history ?? _emptyHistory,
+          showDiskIo: false,
+        ),
+      ),
     ];
 
     return RefreshIndicator(
