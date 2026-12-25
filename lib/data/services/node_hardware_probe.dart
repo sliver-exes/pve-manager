@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show HandshakeException, TlsException, SocketException;
+import 'dart:io' show HandshakeException, SocketException, TlsException, WebSocket;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
