@@ -774,87 +774,78 @@ class _DashboardList extends StatelessWidget {
 
     return RefreshIndicator(
       onRefresh: onRefresh,
-      child: ListView(
-        padding: pageScrollPadding(context),
-        children: [
-          SectionHeader(
-            icon: Icons.dns_rounded,
-            title: l10n.nodes,
-            trailing: l10n.nodesCount(snapshot.nodes.length),
-          ),
-          const SizedBox(height: 8),
-          NodeGrid(
-            serverOrigin: serverOrigin,
-            nodes: snapshot.nodes,
-            permissionDenied: snapshot.nodePermissionDenied,
-            onNodeTap: onNodeTap,
-            selectedNodeName: selection?.type == _DashboardSelectionType.node
-                ? selection?.id
-                : null,
-          ),
-          const SizedBox(height: 16),
-          SectionHeader(
-            icon: Icons.layers_rounded,
-            title: l10n.guests,
-            trailing: l10n.itemsCount(guests.length),
-          ),
-          const SizedBox(height: 8),
-          _KeepAlive(
-            child: GuestPanel(
-              key: ValueKey('guestPanel-$prefsLoaded'),
-              initial: prefs,
-              onChanged: onPrefsChanged,
-              guests: guests,
-              onSelect: onGuestTap,
-              selectedGuestId:
-                  selection?.type == _DashboardSelectionType.guest ||
-                      selection?.type == _DashboardSelectionType.guestConfig
-                  ? selection?.id
-                  : null,
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: pageScrollPadding(context),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverList(
+                  delegate: SliverChildListDelegate([
+                    SectionHeader(
+                      icon: Icons.dns_rounded,
+                      title: l10n.nodes,
+                      trailing: l10n.nodesCount(snapshot.nodes.length),
+                    ),
+                    const SizedBox(height: 8),
+                    NodeGrid(
+                      serverOrigin: serverOrigin,
+                      nodes: snapshot.nodes,
+                      permissionDenied: snapshot.nodePermissionDenied,
+                      onNodeTap: onNodeTap,
+                      selectedNodeName:
+                          selection?.type == _DashboardSelectionType.node
+                          ? selection?.id
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                    SectionHeader(
+                      icon: Icons.layers_rounded,
+                      title: l10n.guests,
+                      trailing: l10n.itemsCount(guests.length),
+                    ),
+                    const SizedBox(height: 8),
+                  ]),
+                ),
+                GuestPanel(
+                  key: ValueKey('guestPanel-$prefsLoaded'),
+                  initial: prefs,
+                  onChanged: onPrefsChanged,
+                  guests: guests,
+                  onSelect: onGuestTap,
+                  selectedGuestId:
+                      selection?.type == _DashboardSelectionType.guest ||
+                          selection?.type ==
+                              _DashboardSelectionType.guestConfig
+                      ? selection?.id
+                      : null,
+                ),
+                SliverList(
+                  delegate: SliverChildListDelegate([
+                    const SizedBox(height: 16),
+                    SectionHeader(
+                      icon: Icons.storage_rounded,
+                      title: l10n.storage,
+                      trailing: l10n.itemsCount(storages.length),
+                    ),
+                    const SizedBox(height: 8),
+                    StorageList(
+                      storages: storages,
+                      permissionDenied: snapshot.storagePermissionDenied,
+                      onStorageTap: onStorageTap,
+                      selectedStorageId:
+                          selection?.type == _DashboardSelectionType.storage
+                          ? selection?.id
+                          : null,
+                    ),
+                  ]),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 16),
-          SectionHeader(
-            icon: Icons.storage_rounded,
-            title: l10n.storage,
-            trailing: l10n.itemsCount(storages.length),
-          ),
-          const SizedBox(height: 8),
-          StorageList(
-            storages: storages,
-            permissionDenied: snapshot.storagePermissionDenied,
-            onStorageTap: onStorageTap,
-            selectedStorageId:
-                selection?.type == _DashboardSelectionType.storage
-                ? selection?.id
-                : null,
           ),
         ],
       ),
     );
-  }
-}
-
-/// Keeps its child alive while it scrolls out of the list, so a long guest
-/// list is not torn down and rebuilt every time the user scrolls past it.
-class _KeepAlive extends StatefulWidget {
-  const _KeepAlive({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_KeepAlive> createState() => _KeepAliveState();
-}
-
-class _KeepAliveState extends State<_KeepAlive>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return widget.child;
   }
 }
 

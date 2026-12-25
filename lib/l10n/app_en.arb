@@ -108,7 +108,7 @@
   "apiTokenId": "Token ID",
   "apiTokenSecret": "Token secret",
   "allowSelfSignedCertificate": "Ignore TLS certificate errors",
-  "selfSignedCertificateWarning": "This disables certificate verification and may expose credentials to man-in-the-middle attacks. Enable it only for a trusted PVE host.",
+  "selfSignedCertificateWarning": "The first certificate you accept is pinned and any other one is refused until you confirm it. Enable it only for a PVE host you control.",
   "twoFactorTitle": "Two-factor authentication required",
   "twoFactorCode": "Verification code",
   "twoFactorCodeHint": "TOTP; use recovery:xxxx for a recovery code",
@@ -822,6 +822,29 @@
   },
   "addAnyway": "Add anyway",
   "editExisting": "Edit existing",
+  "trustCertificateTitle": "Trust this certificate?",
+  "trustCertificateBody": "{host} presented a certificate that is not signed by a trusted authority. Compare the fingerprint with your server before you continue.",
+  "@trustCertificateBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "certificateChangedTitle": "Certificate changed",
+  "certificateChangedBody": "The certificate of {host} is not the one you trusted before. The server may have renewed it, or someone may be intercepting the connection.",
+  "@certificateChangedBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "certificateFingerprint": "SHA-256 fingerprint",
+  "certificatePinned": "Trusted before",
+  "certificatePresented": "Presented now",
+  "trustCertificate": "Trust",
+  "plainHttpPasswordWarning": "This server uses http://, so its password is sent unencrypted. Use https:// if you can.",
   "showSecret": "Show",
   "hideSecret": "Hide",
   "chartSummary": "{title}: now {latest}, peak {peak}, average {average} over the period shown",

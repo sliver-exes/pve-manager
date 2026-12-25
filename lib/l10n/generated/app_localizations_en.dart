@@ -320,7 +320,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selfSignedCertificateWarning =>
-      'This disables certificate verification and may expose credentials to man-in-the-middle attacks. Enable it only for a trusted PVE host.';
+      'The first certificate you accept is pinned and any other one is refused until you confirm it. Enable it only for a PVE host you control.';
 
   @override
   String get twoFactorTitle => 'Two-factor authentication required';
@@ -1515,6 +1515,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editExisting => 'Edit existing';
+
+  @override
+  String get trustCertificateTitle => 'Trust this certificate?';
+
+  @override
+  String trustCertificateBody(String host) {
+    return '$host presented a certificate that is not signed by a trusted authority. Compare the fingerprint with your server before you continue.';
+  }
+
+  @override
+  String get certificateChangedTitle => 'Certificate changed';
+
+  @override
+  String certificateChangedBody(String host) {
+    return 'The certificate of $host is not the one you trusted before. The server may have renewed it, or someone may be intercepting the connection.';
+  }
+
+  @override
+  String get certificateFingerprint => 'SHA-256 fingerprint';
+
+  @override
+  String get certificatePinned => 'Trusted before';
+
+  @override
+  String get certificatePresented => 'Presented now';
+
+  @override
+  String get trustCertificate => 'Trust';
+
+  @override
+  String get plainHttpPasswordWarning => 'This server uses http://, so its password is sent unencrypted. Use https:// if you can.';
 
   @override
   String get showSecret => 'Show';

@@ -12,6 +12,7 @@ import 'package:pve_manager/data/repositories/server_repository.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/view/dashboard/dashboard_screen.dart';
+import 'package:pve_manager/view/home/widgets/certificate_trust_dialog.dart';
 import 'package:pve_manager/view/home/widgets/empty_servers.dart';
 import 'package:pve_manager/view/home/widgets/server_card.dart';
 import 'package:pve_manager/view/home/widgets/server_form_dialog.dart';
@@ -198,6 +199,16 @@ class _HomeScreenState extends State<HomeScreen> {
           _servers[index] = saved;
         }
       });
+      if (saved.sendsPasswordOverHttp) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 8),
+              content: Text(context.l10n.plainHttpPasswordWarning),
+            ),
+          );
+      }
     } on Object catch (error) {
       if (!mounted) {
         return;
@@ -276,6 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
           authMode: server.authMode,
           apiTokenId: server.apiTokenId,
           apiTokenSecret: server.apiTokenSecret,
+          certSha256: server.certSha256,
         );
         await _openServerForm(server: copy);
       case ServerCardAction.delete:
@@ -416,14 +428,14 @@ class _HomeScreenState extends State<HomeScreen> {
       _error = null;
     });
 
-    final client = server.createClient();
-
+    ProxmoxClient? opened;
     try {
-      final loggedIn = await _loginWithOptionalTfa(client);
-      if (!loggedIn) {
-        client.close();
+      final session = await _loginTrusting(server);
+      if (session == null) {
         return;
       }
+      final client = opened = session.client;
+      server = session.server;
       client.preloadClusterNodeThermalStates();
       unawaited(client.preloadClusterGuestDiskUsage());
       if (!mounted) {
@@ -454,7 +466,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     } on Object catch (error) {
-      client.close();
+      opened?.close();
       if (!mounted) {
         return;
       }
@@ -469,6 +481,56 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
     }
+  }
+
+  /// Logs in, asking the user first when the server shows a self-signed
+  /// certificate that is new or differs from the pinned one. Null when the
+  /// user declined or cancelled.
+  Future<({ProxmoxClient client, PveServerConfig server})?> _loginTrusting(
+    PveServerConfig server,
+  ) async {
+    var current = server;
+    while (true) {
+      final client = current.createClient();
+      try {
+        if (!await _loginWithOptionalTfa(client)) {
+          client.close();
+          return null;
+        }
+      } on Object {
+        final seen = client.rejectedFingerprint;
+        client.close();
+        if (seen == null || !mounted) {
+          rethrow;
+        }
+        final trusted = await showGlassDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => CertificateTrustDialog(
+            host: current.host,
+            fingerprint: seen,
+            previousFingerprint: current.certSha256,
+          ),
+        );
+        if (trusted != true) {
+          return null;
+        }
+        current = await _savePin(current, seen);
+        continue;
+      }
+      final adopted = client.adoptedFingerprint;
+      if (adopted != null) {
+        current = await _savePin(current, adopted);
+      }
+      return (client: client, server: current);
+    }
+  }
+
+  Future<PveServerConfig> _savePin(PveServerConfig server, String pin) {
+    final pinned = server.copyWith(certSha256: pin);
+    return server.id == null
+        ? Future.value(pinned)
+        : _repository.saveServer(pinned);
   }
 
   Future<bool> _loginWithOptionalTfa(ProxmoxClient client) async {

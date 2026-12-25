@@ -14,6 +14,7 @@ class PveServerConfig {
     this.apiTokenId = '',
     this.apiTokenSecret = '',
     this.lastConnectedAt,
+    this.certSha256,
   });
 
   final int? id;
@@ -28,6 +29,10 @@ class PveServerConfig {
   final String apiTokenSecret;
   final int? lastConnectedAt;
 
+  /// Pinned fingerprint of the self-signed certificate, null until the user
+  /// accepts one, empty for servers saved before pinning existed.
+  final String? certSha256;
+
   String get host => Uri.parse(origin).host;
   String get userId => username.contains('@') ? username : '$username@$realm';
   ProxmoxApiTokenCredentials get apiTokenCredentials =>
@@ -37,6 +42,9 @@ class PveServerConfig {
         tokenId: apiTokenId,
         tokenSecret: apiTokenSecret,
       );
+  bool get sendsPasswordOverHttp =>
+      authMode == ProxmoxAuthMode.password &&
+      Uri.parse(origin).scheme == 'http';
   String get accountLabel => authMode == ProxmoxAuthMode.apiToken
       ? apiTokenCredentials.accountLabel
       : userId;
@@ -53,6 +61,7 @@ class PveServerConfig {
     String? apiTokenId,
     String? apiTokenSecret,
     int? lastConnectedAt,
+    String? certSha256,
   }) {
     return PveServerConfig(
       id: id ?? this.id,
@@ -67,6 +76,7 @@ class PveServerConfig {
       apiTokenId: apiTokenId ?? this.apiTokenId,
       apiTokenSecret: apiTokenSecret ?? this.apiTokenSecret,
       lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
+      certSha256: certSha256 ?? this.certSha256,
     );
   }
 
@@ -84,6 +94,7 @@ class PveServerConfig {
       apiTokenId: map['api_token_id']?.toString() ?? '',
       apiTokenSecret: map['api_token_secret']?.toString() ?? '',
       lastConnectedAt: map['last_connected_at'] as int?,
+      certSha256: map['cert_sha256'] as String?,
     );
   }
 
@@ -100,6 +111,7 @@ class PveServerConfig {
       'api_token_id': apiTokenId,
       'api_token_secret': apiTokenSecret,
       'last_connected_at': lastConnectedAt,
+      'cert_sha256': certSha256,
     };
   }
 
@@ -130,6 +142,7 @@ class PveServerConfig {
           ? tokenCredentials.secret
           : apiTokenSecret,
       ignoreCertificateErrors: ignoreCertificateErrors,
+      certificatePin: certSha256,
     );
   }
 }

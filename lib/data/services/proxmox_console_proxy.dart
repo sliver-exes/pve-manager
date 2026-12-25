@@ -16,7 +16,7 @@ class ProxmoxConsoleProxy {
       ..connectionTimeout = _timeout
       ..autoUncompress = false
       ..badCertificateCallback = (certificate, host, port) =>
-          _client.ignoreCertificateErrors && host == _origin.host;
+          host == _origin.host && _client.acceptCertificate(certificate);
     _server.listen((request) {
       unawaited(_handleRequest(request));
     });

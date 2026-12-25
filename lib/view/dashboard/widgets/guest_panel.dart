@@ -1,9 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
-import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
@@ -77,6 +78,11 @@ List<PveResource> filterGuests(
   }).toList();
 }
 
+/// How long typing must pause before the guest list is filtered.
+const Duration kGuestSearchDebounce = Duration(milliseconds: 150);
+
+/// The guest search and list as slivers: place it directly in a
+/// [CustomScrollView]. Rows are built lazily.
 class GuestPanel extends StatefulWidget {
   const GuestPanel({
     required this.guests,
@@ -99,6 +105,7 @@ class GuestPanel extends StatefulWidget {
 }
 
 class _GuestPanelState extends State<GuestPanel> {
+  Timer? _searchDebounce;
   var _query = '';
   late var _status = GuestStatusFilter.values.firstWhere(
     (s) => s.name == widget.initial.status,
@@ -110,6 +117,21 @@ class _GuestPanelState extends State<GuestPanel> {
     (s) => s.name == widget.initial.sort,
     orElse: () => GuestSort.vmid,
   );
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(kGuestSearchDebounce, () {
+      if (mounted) {
+        setState(() => _query = value);
+      }
+    });
+  }
 
   void _save() => widget.onChanged?.call(
     widget.initial.copyWith(
@@ -126,7 +148,9 @@ class _GuestPanelState extends State<GuestPanel> {
     final l10n = context.l10n;
     final allGuests = widget.guests;
     if (allGuests.isEmpty) {
-      return EmptyState(text: l10n.noGuests, icon: Icons.dns_rounded);
+      return SliverToBoxAdapter(
+        child: EmptyState(text: l10n.noGuests, icon: Icons.dns_rounded),
+      );
     }
 
     final pools = <String>{
@@ -165,7 +189,7 @@ class _GuestPanelState extends State<GuestPanel> {
       GuestStatusFilter.stopped => l10n.stopped,
     };
 
-    return Column(
+    final toolbar = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
@@ -178,7 +202,7 @@ class _GuestPanelState extends State<GuestPanel> {
                   hintText: l10n.search,
                   isDense: true,
                 ),
-                onChanged: (value) => setState(() => _query = value),
+                onChanged: _onSearchChanged,
               ),
             ),
             const SizedBox(width: 8),
@@ -221,9 +245,14 @@ class _GuestPanelState extends State<GuestPanel> {
         ],
         const SizedBox(height: 8),
         if (guests.isEmpty)
-          EmptyState(text: l10n.noMatches, icon: Icons.search_off_rounded)
-        else
-          _list(context, guests),
+          EmptyState(text: l10n.noMatches, icon: Icons.search_off_rounded),
+      ],
+    );
+
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: toolbar),
+        if (guests.isNotEmpty) _list(context, guests),
       ],
     );
   }
@@ -328,11 +357,11 @@ class _GuestPanelState extends State<GuestPanel> {
   /// so Flutter skips rebuilding it (150 guests used to rebuild every tick).
   final _rowCache = <String, (String, Widget)>{};
 
-  Widget _row(PveResource guest) {
+  Widget _row(PveResource guest, BorderRadius corners) {
     final selected = guest.id == widget.selectedGuestId;
     final sig =
         '${guest.name}|${guest.type}|${guest.vmid}|${guest.node}|${guest.pool}'
-        '|${guest.template}|${guest.status}|$selected';
+        '|${guest.template}|${guest.status}|$selected|$corners';
     final hit = _rowCache[guest.id];
     if (hit != null && hit.$1 == sig) {
       return hit.$2;
@@ -341,6 +370,7 @@ class _GuestPanelState extends State<GuestPanel> {
       key: ValueKey('guest-${guest.id}'),
       guest: guest,
       selected: selected,
+      corners: corners,
       onTap: () => widget.onSelect(guest),
     );
     _rowCache[guest.id] = (sig, row);
@@ -348,23 +378,19 @@ class _GuestPanelState extends State<GuestPanel> {
   }
 
   Widget _list(BuildContext context, List<PveResource> guests) {
-    return AppSection(
+    // Row corners must follow the card: the sliver card cannot clip them.
+    const inner = Radius.circular(AppRadius.card - 1);
+    final last = guests.length - 1;
+    return SliverGlassCard(
       color: Theme.of(context).colorScheme.surface,
-      child: AnimatedSize(
-        duration: motionDuration(context),
-        curve: kEmphasized,
-        alignment: Alignment.topCenter,
-        child: SmoothSwitcher(
-          alignment: Alignment.topCenter,
-          // Same rows in the same order (a refresh) keep the same key: no
-          // fade, no rebuild. A filter or sort change crossfades.
-          child: ListView.separated(
-            key: ValueKey(guests.map((g) => g.id).join(',')),
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: guests.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) => _row(guests[index]),
+      sliver: SliverList.separated(
+        itemCount: guests.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (context, index) => _row(
+          guests[index],
+          BorderRadius.vertical(
+            top: index == 0 ? inner : Radius.zero,
+            bottom: index == last ? inner : Radius.zero,
           ),
         ),
       ),
@@ -377,16 +403,19 @@ class _GuestTile extends StatelessWidget {
     super.key,
     required this.guest,
     required this.selected,
+    required this.corners,
     required this.onTap,
   });
 
   final PveResource guest;
   final bool selected;
+  final BorderRadius corners;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      shape: RoundedRectangleBorder(borderRadius: corners),
       selected: selected,
       selectedTileColor: Theme.of(
         context,

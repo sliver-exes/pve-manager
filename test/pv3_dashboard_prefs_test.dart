@@ -40,13 +40,15 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: GuestPanel(
-              guests: [g(1, 'running', 'prod'), g(2, 'stopped', 'prod'), g(3, 'running', 'db')],
-              onSelect: (_) {},
-              initial: const DashboardPrefs(tags: ['prod']),
-              onChanged: (p) => saved = p,
-            ),
+          body: CustomScrollView(
+            slivers: [
+              GuestPanel(
+                guests: [g(1, 'running', 'prod'), g(2, 'stopped', 'prod'), g(3, 'running', 'db')],
+                onSelect: (_) {},
+                initial: const DashboardPrefs(tags: ['prod']),
+                onChanged: (p) => saved = p,
+              ),
+            ],
           ),
         ),
       ),

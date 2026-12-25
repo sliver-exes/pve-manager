@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/security/certificate_pin.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/utils/proxmox_url.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
@@ -103,6 +104,7 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
         ? Uri.parse(origin).host
         : _nameController.text.trim();
     final tokenCredentials = _parsedApiToken;
+    final previous = widget.server;
 
     Navigator.of(context).pop(
       PveServerConfig(
@@ -125,6 +127,13 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
             ? tokenCredentials.secret
             : '',
         ignoreCertificateErrors: _ignoreCertificateErrors,
+        certSha256: pinAfterEdit(
+          pin: previous?.certSha256,
+          wasIgnoring: previous?.ignoreCertificateErrors ?? false,
+          ignoring: _ignoreCertificateErrors,
+          oldOrigin: previous?.origin ?? '',
+          newOrigin: origin,
+        ),
       ),
     );
   }

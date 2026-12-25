@@ -23,12 +23,14 @@ Widget host(List<PveResource> guests, {ValueChanged<DashboardPrefs>? onChanged})
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),
       home: Scaffold(
-        body: SingleChildScrollView(
-          child: GuestPanel(
-            guests: guests,
-            onSelect: (_) {},
-            onChanged: onChanged,
-          ),
+        body: CustomScrollView(
+          slivers: [
+            GuestPanel(
+              guests: guests,
+              onSelect: (_) {},
+              onChanged: onChanged,
+            ),
+          ],
         ),
       ),
     );

@@ -95,11 +95,13 @@ void main() {
       autoRefreshIntervalListenable: ValueNotifier(const Duration(hours: 1)),
     ),
     'guestList': (c) => Scaffold(
-      body: SingleChildScrollView(
-        child: GuestPanel(
-          guests: [_guest(100, 'qemu'), _guest(101, 'lxc')],
-          onSelect: (_) {},
-        ),
+      body: CustomScrollView(
+        slivers: [
+          GuestPanel(
+            guests: [_guest(100, 'qemu'), _guest(101, 'lxc')],
+            onSelect: (_) {},
+          ),
+        ],
       ),
     ),
     'guestDetail': (c) => GuestDetailScreen(
@@ -141,8 +143,8 @@ void main() {
   // Sheets opened through the shared helper.
   final sheets = <String, Widget Function(ProxmoxClient)>{
     'filterSheet': (c) => Scaffold(
-      body: SingleChildScrollView(
-        child: GuestPanel(guests: [_guest(100, 'qemu')], onSelect: (_) {}),
+      body: CustomScrollView(
+        slivers: [GuestPanel(guests: [_guest(100, 'qemu')], onSelect: (_) {})],
       ),
     ),
   };

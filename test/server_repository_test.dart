@@ -123,6 +123,7 @@ void main() {
 
       expect(rows.single['password'], '');
       expect(rows.single['api_token_secret'], '');
+      expect(rows.single['cert_sha256'], '');
     },
   );
 

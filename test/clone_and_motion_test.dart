@@ -201,11 +201,13 @@ void main() {
     await t.pumpWidget(
       host(
         Scaffold(
-          body: SingleChildScrollView(
-            child: GuestPanel(
-              guests: [res(9000, template: true), res(1)],
-              onSelect: (_) {},
-            ),
+          body: CustomScrollView(
+            slivers: [
+              GuestPanel(
+                guests: [res(9000, template: true), res(1)],
+                onSelect: (_) {},
+              ),
+            ],
           ),
         ),
       ),
@@ -222,8 +224,8 @@ void main() {
       await t.pumpWidget(
         host(
           Scaffold(
-            body: SingleChildScrollView(
-              child: GuestPanel(guests: [res(1)], onSelect: (_) {}),
+            body: CustomScrollView(
+              slivers: [GuestPanel(guests: [res(1)], onSelect: (_) {})],
             ),
           ),
           b: b,
@@ -325,8 +327,8 @@ void main() {
     final a = [res(1), res(2)];
     Widget w(List<PveResource> g) => host(
       Scaffold(
-        body: SingleChildScrollView(
-          child: GuestPanel(guests: g, onSelect: (_) {}),
+        body: CustomScrollView(
+          slivers: [GuestPanel(guests: g, onSelect: (_) {})],
         ),
       ),
     );

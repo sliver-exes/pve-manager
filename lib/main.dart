@@ -5,11 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/app/licenses.dart';
 import 'package:pve_manager/app/pve_manager_app.dart';
+import 'package:pve_manager/core/settings/app_preferences.dart';
 import 'package:pve_manager/data/services/background_alerts.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerBundledLicenses();
+  // The saved theme and scale are read before the first frame so the app
+  // does not paint the defaults and then rebuild. A slow read must not hold
+  // the launch: after the timeout the app starts and picks them up later.
+  await AppPreferences.instance.load().timeout(
+    const Duration(milliseconds: 800),
+    onTimeout: () {},
+  );
   runApp(const PveManagerApp());
   // Addresses shared to the app or opened as links add a server.
   unawaited(AppLinkBridge.start());
