@@ -1442,7 +1442,7 @@ void main() {
     setUp(() async {
       hits = <String, int>{};
       hasSensors = false;
-      clock = DateTime(2026, 1, 1);
+      clock = DateTime(2026);
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
         hits.update(request.uri.path, (n) => n + 1, ifAbsent: () => 1);

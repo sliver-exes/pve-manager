@@ -133,7 +133,7 @@ void main() {
     );
     expect(certificateSwitch.value, isFalse);
     expect(find.text('Ignore TLS certificate errors'), findsOneWidget);
-    expect(find.textContaining('man-in-the-middle'), findsOneWidget);
+    expect(find.textContaining('is pinned and any other one is refused'), findsOneWidget);
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
   });
 

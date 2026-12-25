@@ -90,7 +90,7 @@ void main() {
           continue;
         }
         final text = f.readAsStringSync();
-        if (text.contains('GlassCard(')) {
+        if (RegExp(r'\bGlassCard\(').hasMatch(text)) {
           offenders.add(f.path);
         }
       }
