@@ -10,6 +10,7 @@ import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/widgets/b_button.dart';
 import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
 
 class _RealHttp extends HttpOverrides {}
@@ -425,7 +426,7 @@ void main() {
       await tester.tap(find.text('Roll back'));
       await tester.pumpAndSettle();
 
-      FilledButton button() => tester.widget<FilledButton>(
+      BButton button() => tester.widget<BButton>(
         find.byKey(const Key('rollbackConfirmButton')),
       );
       expect(find.textContaining('will be lost'), findsOneWidget);
