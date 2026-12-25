@@ -23,8 +23,20 @@ class ServerRepository {
   final String? _databasePath;
   sqflite.Database? _database;
   Future<sqflite.Database>? _openingDatabase;
+  Future<void> _pendingOperation = Future<void>.value();
 
-  Future<List<PveServerConfig>> getServers() async {
+  /// Runs [action] after every earlier operation finished, so credential
+  /// read-modify-write sequences and their rollbacks never interleave.
+  Future<T> _runExclusive<T>(Future<T> Function() action) {
+    final result = _pendingOperation.then((_) => action());
+    _pendingOperation = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<List<PveServerConfig>> getServers() =>
+      _runExclusive(() => _getServers());
+
+  Future<List<PveServerConfig>> _getServers() async {
     final db = await _openDatabase();
     final rows = await db.query('servers', orderBy: 'updated_at DESC, id DESC');
     final servers = <PveServerConfig>[];
@@ -47,7 +59,10 @@ class ServerRepository {
     return servers;
   }
 
-  Future<PveServerConfig> saveServer(PveServerConfig server) async {
+  Future<PveServerConfig> saveServer(PveServerConfig server) =>
+      _runExclusive(() => _saveServer(server));
+
+  Future<PveServerConfig> _saveServer(PveServerConfig server) async {
     final db = await _openDatabase();
     final now = DateTime.now().millisecondsSinceEpoch;
     final values = <String, Object?>{
@@ -94,7 +109,10 @@ class ServerRepository {
     return server;
   }
 
-  Future<PveServerConfig> markConnected(PveServerConfig server) async {
+  Future<PveServerConfig> markConnected(PveServerConfig server) =>
+      _runExclusive(() => _markConnected(server));
+
+  Future<PveServerConfig> _markConnected(PveServerConfig server) async {
     final db = await _openDatabase();
     final now = DateTime.now().millisecondsSinceEpoch;
 
@@ -110,7 +128,9 @@ class ServerRepository {
     return server.copyWith(lastConnectedAt: now);
   }
 
-  Future<void> deleteServer(int id) async {
+  Future<void> deleteServer(int id) => _runExclusive(() => _deleteServer(id));
+
+  Future<void> _deleteServer(int id) async {
     final db = await _openDatabase();
     final previousCredentials = await _readCredentials(id);
     try {
@@ -130,7 +150,9 @@ class ServerRepository {
   }
 
   @visibleForTesting
-  Future<void> close() async {
+  Future<void> close() => _runExclusive(() => _close());
+
+  Future<void> _close() async {
     final database = _database;
     _database = null;
     _openingDatabase = null;
