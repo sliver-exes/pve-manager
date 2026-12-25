@@ -4,10 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/core/ui/glass_card.dart' show lightHaptic;
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/motion.dart';
-import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
@@ -22,6 +21,12 @@ import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/data/services/remote_console_launcher.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_button.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
+import 'package:pve_manager/ui/widgets/b_tab_bar.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 import 'package:pve_manager/view/guest/guest_clone.dart';
 import 'package:pve_manager/view/guest/guest_config_screen.dart';
@@ -29,6 +34,41 @@ import 'package:pve_manager/view/guest/guest_console_card.dart';
 import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
 import 'package:pve_manager/view/guest/guest_tasks_screen.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
+
+/// What the status dot, usage lines and action buttons read. Replaced only
+/// when one of those values changed, so an unchanged poll repaints nothing.
+@immutable
+class _GuestView {
+  const _GuestView(this.guest, {this.refreshing = false});
+
+  final PveResource guest;
+  final bool refreshing;
+
+  bool sameAs(_GuestView other) {
+    final a = guest;
+    final b = other.guest;
+    return refreshing == other.refreshing &&
+        a.id == b.id &&
+        a.name == b.name &&
+        a.status == b.status &&
+        a.template == b.template &&
+        a.cpu == b.cpu &&
+        a.memoryUsed == b.memoryUsed &&
+        a.memoryTotal == b.memoryTotal &&
+        a.diskUsed == b.diskUsed &&
+        a.diskTotal == b.diskTotal;
+  }
+}
+
+/// The chart area: the series are built once per RRD change.
+@immutable
+class _HistoryState {
+  const _HistoryState({this.data, this.error, this.loading = false});
+
+  final PerformanceHistoryData? data;
+  final Object? error;
+  final bool loading;
+}
 
 class GuestDetailScreen extends StatefulWidget {
   const GuestDetailScreen({
@@ -57,35 +97,52 @@ class GuestDetailScreen extends StatefulWidget {
 }
 
 class _GuestDetailScreenState extends State<GuestDetailScreen> {
-  late PveResource _guest;
-  late Future<List<GuestRrdPoint>> _historyFuture;
+  late final ValueNotifier<_GuestView> _view;
+  final _history = ValueNotifier<_HistoryState>(
+    const _HistoryState(loading: true),
+  );
+  final _notes = ValueNotifier<String>('');
+  final _timeframe = ValueNotifier<String>('hour');
+  final _pending = ValueNotifier<GuestAction?>(null);
+  final _canClone = ValueNotifier<bool>(true);
   RefreshScheduler? _scheduler;
   bool _isRefreshing = false;
   bool _isGuestStatusRefreshing = false;
-  bool _isActionRunning = false;
-  bool _canClone = true;
-  GuestAction? _pendingAction;
   // True once a power action was sent: the dashboard refreshes on the way back.
   bool _changed = false;
   int _guestStatusGeneration = 0;
-  List<GuestRrdPoint>? _lastHistory;
-  String _timeframe = 'hour';
+  int _historyGeneration = 0;
+  String? _historySignatureShown;
+  DateTime? _historyFetchedAt;
   GuestTerminalInfo? _terminalInfo;
   bool _isTerminalInfoLoading = false;
   bool _preferDisplay = false;
   int _terminalInfoGeneration = 0;
-  String _notes = '';
 
   static const _timeframes = <String>['hour', 'day', 'week', 'month', 'year'];
+
+  /// Spacing of the RRD samples per timeframe (Proxmox keeps 1 min, 30 min,
+  /// 3 h, 12 h and 1 week). A tick refetches the history only after one step.
+  static const _sampleStep = <String, Duration>{
+    'hour': Duration(minutes: 1),
+    'day': Duration(minutes: 30),
+    'week': Duration(hours: 3),
+    'month': Duration(hours: 12),
+    'year': Duration(days: 7),
+  };
+
+  PveResource get _guest => _view.value.guest;
 
   @override
   void initState() {
     super.initState();
     widget.client.canCloneGuest(widget.guest).then((ok) {
-      if (mounted && ok != _canClone) setState(() => _canClone = ok);
+      if (mounted) _canClone.value = ok;
     });
-    _guest = widget.client.applyCachedGuestDiskUsage(widget.guest);
-    _historyFuture = _loadHistory();
+    _view = ValueNotifier(
+      _GuestView(widget.client.applyCachedGuestDiskUsage(widget.guest)),
+    );
+    unawaited(_fetchHistory());
     unawaited(_loadTerminalInfo());
     unawaited(_loadNotes());
     unawaited(_refreshGuestStatus(notifyStart: false));
@@ -99,9 +156,15 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     if (oldWidget.guest.id != widget.guest.id) {
       _guestStatusGeneration++;
       _isGuestStatusRefreshing = false;
-      _guest = widget.client.applyCachedGuestDiskUsage(widget.guest);
-      _lastHistory = null;
-      _historyFuture = _loadHistory();
+      _view.value = _GuestView(
+        widget.client.applyCachedGuestDiskUsage(widget.guest),
+      );
+      _historySignatureShown = null;
+      _historyFetchedAt = null;
+      _history.value = const _HistoryState(loading: true);
+      // Do not show the previous guest's notes while the new ones load.
+      _notes.value = '';
+      unawaited(_fetchHistory());
       unawaited(_loadTerminalInfo());
       unawaited(_loadNotes());
       unawaited(_refreshGuestStatus(notifyStart: false));
@@ -120,6 +183,12 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
     _scheduler?.stop();
+    _view.dispose();
+    _history.dispose();
+    _notes.dispose();
+    _timeframe.dispose();
+    _pending.dispose();
+    _canClone.dispose();
     super.dispose();
   }
 
@@ -140,59 +209,86 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       )
       .join(';');
 
-  Future<List<GuestRrdPoint>> _loadHistory() async {
-    final requested = _guest.id;
-    final history = await widget.client.getGuestRrdData(
-      _guest,
-      timeframe: _timeframe,
-    );
-    if (requested == _guest.id) {
-      _lastHistory = history;
+  /// A new RRD sample can only exist one step after the last fetch.
+  bool get _historyDue {
+    final at = _historyFetchedAt;
+    if (at == null) {
+      return true;
     }
-    return history;
+    final step = _sampleStep[_timeframe.value] ?? const Duration(minutes: 1);
+    return DateTime.now().difference(at) >= step;
   }
 
-  /// Returns false when the refresh failed (drives the retry backoff) and
-  /// null when it was skipped because a load is already running.
-  Future<bool?> _refreshData() async {
+  /// Loads the history; the charts only change when the signature differs
+  /// from what is shown. Returns false on failure (drives the retry backoff).
+  Future<bool> _fetchHistory() async {
+    final generation = ++_historyGeneration;
+    final requested = _guest.id;
+    if (_history.value.data == null && !_history.value.loading) {
+      _history.value = const _HistoryState(loading: true);
+    }
+    try {
+      final points = await widget.client.getGuestRrdData(
+        _guest,
+        timeframe: _timeframe.value,
+      );
+      if (!mounted ||
+          generation != _historyGeneration ||
+          requested != _guest.id) {
+        return true;
+      }
+      _historyFetchedAt = DateTime.now();
+      final signature = _historySignature(points);
+      if (signature != _historySignatureShown ||
+          _history.value.data == null) {
+        _historySignatureShown = signature;
+        _history.value = _HistoryState(
+          data: PerformanceHistoryData.reuse(
+            _history.value.data,
+            PerformanceHistoryData.fromPoints([
+              for (final p in points)
+                PerformanceHistoryPoint(
+                  time: p.time,
+                  cpu: p.cpu,
+                  memoryUsed: p.memoryUsed,
+                  memoryTotal: p.memoryTotal,
+                  netIn: p.netIn,
+                  netOut: p.netOut,
+                  diskRead: p.diskRead,
+                  diskWrite: p.diskWrite,
+                ),
+            ]),
+          ),
+        );
+      }
+      return true;
+    } on Object catch (error) {
+      if (mounted &&
+          generation == _historyGeneration &&
+          _history.value.data == null) {
+        _history.value = _HistoryState(error: error);
+      }
+      return false;
+    }
+  }
+
+  /// One refresh. A timer tick only polls the status (and the history once a
+  /// new sample can exist); [force] (mount, coming back from another screen,
+  /// after an action) also reloads the notes and the history. Returns false
+  /// when it failed (retry backoff) and null when it was skipped.
+  Future<bool?> _refreshData({bool force = false}) async {
     if (_isRefreshing) {
       return null;
     }
 
     _isRefreshing = true;
-    final shown = _lastHistory;
-    final timeframe = _timeframe;
-    final guestId = _guest.id;
-    final historyFuture = _loadHistory();
-    if (shown == null) {
-      setState(() {
-        _historyFuture = historyFuture;
-      });
-    } else {
-      // Keep the charts as they are unless the refreshed history differs.
-      unawaited(
-        historyFuture.then<void>((fresh) {
-          if (mounted &&
-              guestId == _guest.id &&
-              timeframe == _timeframe &&
-              _historySignature(fresh) != _historySignature(shown)) {
-            setState(() {
-              _historyFuture = historyFuture;
-            });
-          }
-        }, onError: (Object _) {}),
-      );
-    }
-
-    unawaited(_loadNotes());
-    await _refreshGuestStatus();
-
     try {
-      await historyFuture;
-      return true;
-    } on Object {
-      // FutureBuilder renders the error when there is no cached history.
-      return false;
+      if (force) {
+        unawaited(_loadNotes());
+      }
+      final history = force || _historyDue ? _fetchHistory() : null;
+      await _refreshGuestStatus();
+      return history == null ? true : await history;
     } finally {
       _isRefreshing = false;
     }
@@ -202,11 +298,21 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     try {
       final requested = _guest.id;
       final notes = await widget.client.getGuestNotes(_guest);
-      if (mounted && requested == _guest.id && notes != _notes) {
-        setState(() => _notes = notes);
+      if (mounted && requested == _guest.id) {
+        _notes.value = notes;
       }
     } on Object {
       // Notes are optional; keep what is shown.
+    }
+  }
+
+  void _setView(PveResource guest, {bool? refreshing}) {
+    final next = _GuestView(
+      guest,
+      refreshing: refreshing ?? _view.value.refreshing,
+    );
+    if (!next.sameAs(_view.value)) {
+      _view.value = next;
     }
   }
 
@@ -218,36 +324,33 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     final generation = ++_guestStatusGeneration;
     _isGuestStatusRefreshing = true;
     if (notifyStart && mounted) {
-      setState(() {});
+      _setView(_guest, refreshing: true);
     }
 
     try {
       final guest = await widget.client.getGuestCurrentStatus(_guest);
       if (mounted && generation == _guestStatusGeneration) {
-        setState(() {
-          _guest = guest;
-        });
+        _setView(guest);
       }
     } on Object {
       // Keep the last visible resource usage if a refresh fails.
     } finally {
-      if (mounted && generation == _guestStatusGeneration) {
-        setState(() {
-          _isGuestStatusRefreshing = false;
-        });
+      if (generation == _guestStatusGeneration) {
+        _isGuestStatusRefreshing = false;
+        if (mounted) {
+          _setView(_guest, refreshing: false);
+        }
       }
     }
   }
 
   void _setTimeframe(String value) {
-    if (_timeframe == value) {
+    if (_timeframe.value == value) {
       return;
     }
 
-    setState(() {
-      _timeframe = value;
-      _historyFuture = _loadHistory();
-    });
+    _timeframe.value = value;
+    unawaited(_fetchHistory());
   }
 
   /// Loads the VM's serial/vga settings and the per-VM display preference.
@@ -281,16 +384,14 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     if (!mounted || generation != _terminalInfoGeneration) {
       return;
     }
-    setState(() {
-      _terminalInfo = info;
-      _preferDisplay = prefer;
-      _isTerminalInfoLoading = false;
-    });
+    _terminalInfo = info;
+    _preferDisplay = prefer;
+    _isTerminalInfoLoading = false;
   }
 
   Future<void> _setPreferDisplay(bool value) async {
     final vmid = widget.guest.vmid;
-    setState(() => _preferDisplay = value);
+    _preferDisplay = value;
     if (vmid == null) {
       return;
     }
@@ -447,7 +548,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       case 'restore':
         final restored = await startRestoreFlow(context, widget.client, guest);
         if (restored && mounted) {
-          await _refreshData();
+          await _refreshData(force: true);
         }
       case 'clone':
         if (await startCloneFlow(context, widget.client, guest) && mounted) {
@@ -457,7 +558,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       case 'template':
         if (await startConvertFlow(context, widget.client, guest) && mounted) {
           _changed = true;
-          await _refreshData();
+          await _refreshData(force: true);
           widget.onActionCompleted?.call();
         }
       case 'delete':
@@ -481,7 +582,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       ),
     );
     if (mounted) {
-      await _refreshData();
+      await _refreshData(force: true);
     }
   }
 
@@ -499,7 +600,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       ),
     );
     if (mounted) {
-      await _refreshData();
+      await _refreshData(force: true);
     }
   }
 
@@ -538,7 +639,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         if (!mounted) {
           return false;
         }
-        setState(() => _guest = guest);
+        _setView(guest);
         if (target == null || guest.status == target) {
           return true;
         }
@@ -551,10 +652,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
 
   Future<void> _runAction(GuestAction action) async {
     lightHaptic();
-    setState(() {
-      _isActionRunning = true;
-      _pendingAction = action;
-    });
+    _pending.value = action;
 
     try {
       await widget.client.executeGuestAction(widget.guest, action);
@@ -577,7 +675,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         ),
       );
       widget.onActionCompleted?.call();
-      await _refreshData();
+      await _refreshData(force: true);
     } on Object catch (error) {
       if (!mounted) {
         return;
@@ -587,17 +685,17 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isActionRunning = false;
-          _pendingAction = null;
-        });
+        _pending.value = null;
       }
     }
   }
 
   /// Start when stopped, Shutdown when running; the sheet keeps the rest.
-  Widget? _buildPrimaryPowerControl(AppLocalizations l10n) {
-    final pending = _pendingAction;
+  Widget? _buildPrimaryPowerControl(
+    AppLocalizations l10n,
+    PveResource guest,
+    GuestAction? pending,
+  ) {
     if (pending != null) {
       return Row(
         key: const Key('guestPendingAction'),
@@ -612,16 +710,16 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         ],
       );
     }
-    if (_guest.template) {
-      return FilledButton.icon(
+    if (guest.template) {
+      return BButton(
         key: const Key('guestCloneButton'),
         onPressed: () => _onMoreSelected('clone'),
-        icon: const Icon(Icons.copy_rounded),
-        label: Text(l10n.clone),
+        icon: Icons.copy_rounded,
+        label: l10n.clone,
       );
     }
     final GuestAction action;
-    switch (_guest.status) {
+    switch (guest.status) {
       case 'running':
         action = GuestAction.shutdown;
       case 'stopped':
@@ -629,269 +727,214 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       default:
         return null;
     }
-    return FilledButton.icon(
+    return BButton(
       key: const Key('guestPrimaryPowerButton'),
-      onPressed: _isActionRunning ? null : () => _runAction(action),
-      icon: Icon(action.icon),
-      label: Text(action.localizedLabel(l10n)),
+      onPressed: () => _runAction(action),
+      icon: action.icon,
+      label: action.localizedLabel(l10n),
+    );
+  }
+
+  Widget _buildActionBar(BuildContext context) {
+    final l10n = context.l10n;
+    return ListenableBuilder(
+      listenable: Listenable.merge([_view, _pending]),
+      builder: (context, _) {
+        final guest = _view.value.guest;
+        final power = _buildPrimaryPowerControl(l10n, guest, _pending.value);
+        // The console button sits under the power button, only while running.
+        final showConsoleButton = guest.status == 'running' && !guest.template;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?power,
+            SmoothReveal(
+              show: showConsoleButton,
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpace.sm),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: BButton(
+                    key: const Key('guestConsoleButton'),
+                    primary: false,
+                    onPressed: guest.type == 'qemu' && guest.vmid != null
+                        ? _showVmConsoleSheet
+                        : _openConsole,
+                    icon: Icons.terminal_rounded,
+                    label: l10n.openRemoteTerminal,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildAppBarActions(BuildContext context) {
+    final l10n = context.l10n;
+    return ListenableBuilder(
+      listenable: Listenable.merge([_view, _pending, _canClone]),
+      builder: (context, _) {
+        final guest = _view.value.guest;
+        final canClone = _canClone.value;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: l10n.snapshots,
+              onPressed: _openSnapshots,
+              icon: const Icon(Icons.photo_camera_back_rounded),
+            ),
+            IconButton(
+              tooltip: l10n.hardwareConfig,
+              onPressed: _openConfig,
+              icon: const Icon(Icons.tune_rounded),
+            ),
+            if (!guest.template)
+              IconButton(
+                tooltip: l10n.powerActions,
+                onPressed: _pending.value != null ? null : _showPowerActions,
+                icon: const Icon(Icons.power_settings_new_rounded),
+              ),
+            PopupMenuButton<String>(
+              key: const Key('guestMoreMenu'),
+              tooltip: l10n.moreActions,
+              onSelected: _onMoreSelected,
+              itemBuilder: (_) => [
+                if (canClone && !guest.template)
+                  PopupMenuItem(
+                    value: 'clone',
+                    child: MenuRow(icon: Icons.copy_rounded, label: l10n.clone),
+                  ),
+                if (canClone && !guest.template)
+                  PopupMenuItem(
+                    value: 'template',
+                    child: MenuRow(
+                      icon: Icons.inventory_rounded,
+                      label: l10n.convertToTemplate,
+                    ),
+                  ),
+                PopupMenuItem(
+                  value: 'backup',
+                  child: MenuRow(
+                    icon: Icons.backup_rounded,
+                    label: l10n.backupNow,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'restore',
+                  child: MenuRow(
+                    icon: Icons.settings_backup_restore_rounded,
+                    label: l10n.restoreBackup,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: MenuRow(
+                    icon: Icons.delete_outline_rounded,
+                    label: l10n.deleteGuest,
+                    destructive: true,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final guest = _guest;
     final l10n = context.l10n;
-    final isDiskUsageLoading = _isDiskUsageLoading(
-      guest,
-      isGuestStatusRefreshing: _isGuestStatusRefreshing,
+    final tasksRow = BRow(
+      key: const Key('guestTasksRow'),
+      leading: const Icon(Icons.history_rounded),
+      title: Text(l10n.tasks),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => Navigator.of(context, rootNavigator: widget.embedded)
+          .push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => GuestTasksScreen(
+                client: widget.client,
+                guest: widget.guest,
+              ),
+            ),
+          ),
     );
-    final powerControl = _buildPrimaryPowerControl(l10n);
-    // The console button sits under the power button, only while running.
-    final showConsoleButton = guest.status == 'running' && !guest.template;
-
     final scaffold = Scaffold(
       appBar: GlassAppBar(
         automaticallyImplyLeading: !widget.embedded,
         compact: widget.embedded,
-        title: Text(guest.name),
-        actions: [
-          IconButton(
-            tooltip: l10n.snapshots,
-            onPressed: _openSnapshots,
-            icon: const Icon(Icons.photo_camera_back_rounded),
-          ),
-          IconButton(
-            tooltip: l10n.hardwareConfig,
-            onPressed: _openConfig,
-            icon: const Icon(Icons.tune_rounded),
-          ),
-          if (!guest.template)
-            IconButton(
-              tooltip: l10n.powerActions,
-              onPressed: _isActionRunning ? null : _showPowerActions,
-              icon: const Icon(Icons.power_settings_new_rounded),
-            ),
-          PopupMenuButton<String>(
-            key: const Key('guestMoreMenu'),
-            tooltip: l10n.moreActions,
-            onSelected: _onMoreSelected,
-            itemBuilder: (_) => [
-              if (_canClone && !guest.template)
-                PopupMenuItem(
-                  value: 'clone',
-                  child: MenuRow(icon: Icons.copy_rounded, label: l10n.clone),
-                ),
-              if (_canClone && !guest.template)
-                PopupMenuItem(
-                  value: 'template',
-                  child: MenuRow(
-                    icon: Icons.inventory_rounded,
-                    label: l10n.convertToTemplate,
-                  ),
-                ),
-              PopupMenuItem(
-                value: 'backup',
-                child: MenuRow(
-                  icon: Icons.backup_rounded,
-                  label: l10n.backupNow,
-                ),
-              ),
-              PopupMenuItem(
-                value: 'restore',
-                child: MenuRow(
-                  icon: Icons.settings_backup_restore_rounded,
-                  label: l10n.restoreBackup,
-                ),
-              ),
-              PopupMenuItem(
-                value: 'delete',
-                child: MenuRow(
-                  icon: Icons.delete_outline_rounded,
-                  label: l10n.deleteGuest,
-                  destructive: true,
-                ),
-              ),
-            ],
-          ),
-        ],
+        title: ValueListenableBuilder<_GuestView>(
+          valueListenable: _view,
+          builder: (context, view, _) => Text(view.guest.name),
+        ),
+        actions: [_buildAppBarActions(context)],
       ),
-      body: ListView(
-        padding: pageScrollPadding(context),
-        children: [
-          AppSection(
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: _GuestHeader(view: _view, actionBar: _buildActionBar(context)),
+          ),
+          SliverToBoxAdapter(
+            child: ValueListenableBuilder<String>(
+              valueListenable: _notes,
+              builder: (context, notes, _) => notes.isEmpty
+                  ? const SizedBox.shrink()
+                  : BRow(
+                      key: const Key('guestNotesCard'),
+                      leading: const Icon(Icons.sticky_note_2_rounded),
+                      title: Text(l10n.notes),
+                      subtitle: SelectableText(notes),
+                    ),
+            ),
+          ),
+          SliverToBoxAdapter(child: tasksRow),
+          SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: Theme.of(
-                          context,
-                        ).colorScheme.primaryContainer,
-                        child: Icon(
-                          guest.type == 'qemu'
-                              ? Icons.desktop_windows_rounded
-                              : Icons.inventory_2_rounded,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onPrimaryContainer,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CopyableText(
-                              guest.name,
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 4),
-                            CopyableText(
-                              '${localizedResourceType(l10n, guest.type)} '
-                              '${guest.vmid} · ${guest.node}',
-                              copyValue: '${guest.vmid}',
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      StatusPill(status: guest.status),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  UsageLine(
-                    label: 'CPU',
-                    value: guest.cpu,
-                    text: percent(guest.cpu),
-                  ),
-                  const SizedBox(height: 12),
-                  UsageLine(
-                    label: l10n.memory,
-                    value: guest.memoryRatio,
-                    text:
-                        '${bytes(guest.memoryUsed)} / ${bytes(guest.memoryTotal)}',
-                  ),
-                  const SizedBox(height: 12),
-                  UsageLine(
-                    label: l10n.disk,
-                    value: guest.diskRatio,
-                    text: isDiskUsageLoading
-                        ? ''
-                        : '${bytes(guest.diskUsed)} / ${bytes(guest.diskTotal)}',
-                    isLoading: isDiskUsageLoading,
-                  ),
-                  if (powerControl != null) ...[
-                    const SizedBox(height: 16),
-                    SizedBox(width: double.infinity, child: powerControl),
+              padding: const EdgeInsets.only(top: AppSpace.lg),
+              child: ValueListenableBuilder<String>(
+                valueListenable: _timeframe,
+                builder: (context, selected, _) => BTabBar(
+                  labels: [
+                    for (final value in _timeframes)
+                      _timeframeLabel(l10n, value),
                   ],
-                  SmoothReveal(
-                    show: showConsoleButton,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.tonalIcon(
-                          key: const Key('guestConsoleButton'),
-                          onPressed: guest.type == 'qemu' && guest.vmid != null
-                              ? _showVmConsoleSheet
-                              : _openConsole,
-                          icon: const Icon(Icons.terminal_rounded),
-                          label: Text(l10n.openRemoteTerminal),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                  index: _timeframes.indexOf(selected),
+                  onChanged: (i) => _setTimeframe(_timeframes[i]),
+                ),
               ),
             ),
           ),
-          if (_notes.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            AppSection(
-              child: ListTile(
-                key: const Key('guestNotesCard'),
-                leading: const Icon(Icons.sticky_note_2_rounded),
-                title: Text(l10n.notes),
-                subtitle: SelectableText(_notes),
-                isThreeLine: true,
-              ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              AppSpace.lg,
+              AppSpace.lg,
+              AppSpace.lg + MediaQuery.viewPaddingOf(context).bottom,
             ),
-          ],
-          const SizedBox(height: 16),
-          AppSection(
-            child: ListTile(
-              key: const Key('guestTasksRow'),
-              leading: const Icon(Icons.history_rounded),
-              title: Text(l10n.tasks),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context, rootNavigator: widget.embedded)
-                  .push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => GuestTasksScreen(
-                        client: widget.client,
-                        guest: widget.guest,
-                      ),
-                    ),
-                  ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          _GuestTimeframeSelector(
-            values: _timeframes,
-            selected: _timeframe,
-            onSelected: _setTimeframe,
-          ),
-          const SizedBox(height: 16),
-          FutureBuilder<List<GuestRrdPoint>>(
-            future: _historyFuture,
-            builder: (context, snapshot) {
-              final points = snapshot.data ?? _lastHistory;
-              if (snapshot.connectionState == ConnectionState.waiting &&
-                  points == null) {
-                return const AppSection(
-                  child: SizedBox(
+            sliver: SliverToBoxAdapter(
+              child: ValueListenableBuilder<_HistoryState>(
+                valueListenable: _history,
+                builder: (context, state, _) {
+                  final data = state.data;
+                  if (data != null) {
+                    return PerformanceHistoryCard.fromData(data: data);
+                  }
+                  final error = state.error;
+                  if (error != null) {
+                    return BPanel(child: Text(localizedError(l10n, error)));
+                  }
+                  return const SizedBox(
                     height: 212,
                     child: Center(child: CircularProgressIndicator()),
-                  ),
-                );
-              }
-
-              if (snapshot.hasError && points == null) {
-                return AppSection(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(localizedError(l10n, snapshot.error!)),
-                  ),
-                );
-              }
-
-              final historyPoints = points!;
-              return PerformanceHistoryCard(
-                points: historyPoints
-                    .map(
-                      (point) => PerformanceHistoryPoint(
-                        time: point.time,
-                        cpu: point.cpu,
-                        memoryUsed: point.memoryUsed,
-                        memoryTotal: point.memoryTotal,
-                        netIn: point.netIn,
-                        netOut: point.netOut,
-                        diskRead: point.diskRead,
-                        diskWrite: point.diskWrite,
-                      ),
-                    )
-                    .toList(),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ],
       ),
@@ -912,6 +955,16 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       child: scaffold,
     );
   }
+
+  static String _timeframeLabel(AppLocalizations l10n, String value) =>
+      switch (value) {
+        'hour' => l10n.timeframeHour,
+        'day' => l10n.timeframeDay,
+        'week' => l10n.timeframeWeek,
+        'month' => l10n.timeframeMonth,
+        'year' => l10n.timeframeYear,
+        _ => value,
+      };
 }
 
 bool _isDiskUsageLoading(
@@ -924,55 +977,99 @@ bool _isDiskUsageLoading(
       isGuestStatusRefreshing;
 }
 
-class _GuestTimeframeSelector extends StatelessWidget {
-  const _GuestTimeframeSelector({
-    required this.values,
-    required this.selected,
-    required this.onSelected,
-  });
+/// Name, type, status and usage on the page background (no card), then the
+/// action bar. Only this block listens to the status poll.
+class _GuestHeader extends StatelessWidget {
+  const _GuestHeader({required this.view, required this.actionBar});
 
-  final List<String> values;
-  final String selected;
-  final ValueChanged<String> onSelected;
+  final ValueListenable<_GuestView> view;
+  final Widget actionBar;
 
   @override
   Widget build(BuildContext context) {
-    return AppSection(
+    final l10n = context.l10n;
+    final b = context.b;
+    final type = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: b.line)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: values.map((value) {
-            final active = value == selected;
-            final label = _timeframeLabel(context, value);
-            return ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 92),
-              child: active
-                  ? FilledButton.tonal(
-                      onPressed: () => onSelected(value),
-                      child: Text(label),
-                    )
-                  : OutlinedButton(
-                      onPressed: () => onSelected(value),
-                      child: Text(label),
-                    ),
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: ValueListenableBuilder<_GuestView>(
+          valueListenable: view,
+          child: actionBar,
+          builder: (context, state, actions) {
+            final guest = state.guest;
+            final isDiskUsageLoading = _isDiskUsageLoading(
+              guest,
+              isGuestStatusRefreshing: state.refreshing,
             );
-          }).toList(),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      guest.type == 'qemu'
+                          ? Icons.desktop_windows_rounded
+                          : Icons.inventory_2_rounded,
+                      color: b.fg2,
+                    ),
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CopyableText(
+                            guest.name,
+                            style: type.headlineMedium?.copyWith(color: b.fg),
+                          ),
+                          const SizedBox(height: AppSpace.xs),
+                          CopyableText(
+                            '${localizedResourceType(l10n, guest.type)} '
+                            '${guest.vmid} · ${guest.node}',
+                            copyValue: '${guest.vmid}',
+                            style: type.bodyMedium?.copyWith(
+                              color: b.fg3Text,
+                              fontFamily: kMonoFamily,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    StatusPill(status: guest.status),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.lg),
+                UsageLine(
+                  label: 'CPU',
+                  value: guest.cpu,
+                  text: percent(guest.cpu),
+                ),
+                const SizedBox(height: AppSpace.md),
+                UsageLine(
+                  label: l10n.memory,
+                  value: guest.memoryRatio,
+                  text:
+                      '${bytes(guest.memoryUsed)} / ${bytes(guest.memoryTotal)}',
+                ),
+                const SizedBox(height: AppSpace.md),
+                UsageLine(
+                  label: l10n.disk,
+                  value: guest.diskRatio,
+                  text: isDiskUsageLoading
+                      ? ''
+                      : '${bytes(guest.diskUsed)} / ${bytes(guest.diskTotal)}',
+                  isLoading: isDiskUsageLoading,
+                ),
+                const SizedBox(height: AppSpace.lg),
+                actions!,
+              ],
+            );
+          },
         ),
       ),
     );
-  }
-
-  String _timeframeLabel(BuildContext context, String value) {
-    final l10n = context.l10n;
-    return switch (value) {
-      'hour' => l10n.timeframeHour,
-      'day' => l10n.timeframeDay,
-      'week' => l10n.timeframeWeek,
-      'month' => l10n.timeframeMonth,
-      'year' => l10n.timeframeYear,
-      _ => value,
-    };
   }
 }

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/data/models/guest_terminal_info.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_button.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
 
 /// Console buttons for a QEMU VM: serial Terminal and/or Display (VNC).
 class GuestConsoleCard extends StatelessWidget {
@@ -64,7 +67,7 @@ class GuestConsoleCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < order.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
+            if (i > 0) const SizedBox(height: AppSpace.sm),
             _ConsoleButton(
               key: ValueKey(order[i] ? 'console-terminal' : 'console-display'),
               primary: i == 0,
@@ -89,7 +92,7 @@ class GuestConsoleCard extends StatelessWidget {
               onChanged: onPreferDisplayChanged,
             ),
           if (info != null && !hasSerial) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             _NoSerialInfo(vmid: vmid),
           ],
         ],
@@ -102,9 +105,7 @@ class GuestConsoleCard extends StatelessWidget {
         child: content,
       );
     }
-    return AppSection(
-      child: Padding(padding: const EdgeInsets.all(12), child: content),
-    );
+    return BPanel(padding: const EdgeInsets.all(AppSpace.md), child: content);
   }
 }
 
@@ -123,19 +124,8 @@ class _ConsoleButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    return primary
-        ? FilledButton.tonalIcon(
-            onPressed: onPressed,
-            icon: Icon(icon),
-            label: Text(label),
-          )
-        : OutlinedButton.icon(
-            onPressed: onPressed,
-            icon: Icon(icon),
-            label: Text(label),
-          );
-  }
+  Widget build(BuildContext context) =>
+      BButton(primary: primary, icon: icon, label: label, onPressed: onPressed);
 }
 
 class _NoSerialInfo extends StatelessWidget {
@@ -146,20 +136,21 @@ class _NoSerialInfo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
+    final b = context.b;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.secondaryContainer.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(16),
+        color: b.surf2,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: b.line),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(Icons.info_outline_rounded, color: scheme.primary),
+                Icon(Icons.info_outline_rounded, color: b.fg2),
                 const SizedBox(width: 8),
                 Expanded(child: Text(l10n.noSerialConsoleIntro)),
               ],
@@ -192,7 +183,7 @@ class _CommandRow extends StatelessWidget {
         Expanded(
           child: SelectableText(
             command,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            style: const TextStyle(fontFamily: kMonoFamily, fontSize: 13),
           ),
         ),
         IconButton(
