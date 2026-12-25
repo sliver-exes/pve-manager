@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/security/certificate_pin.dart';
-import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/utils/proxmox_url.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
 
 class ServerFormDialog extends StatefulWidget {
   const ServerFormDialog({this.server, this.initialOrigin, super.key});
@@ -149,7 +151,8 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
     final l10n = context.l10n;
     final editing = widget.server != null;
 
-    return AlertDialog(
+    return BDialog(
+      scrollable: false,
       title: Text(editing ? l10n.editServer : l10n.addServer),
       content: SizedBox(
         width: 460,
@@ -313,15 +316,15 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
                     l10n.selfSignedCertificateWarning,
                     style: TextStyle(
                       color: _ignoreCertificateErrors
-                          ? Theme.of(context).colorScheme.error
+                          ? context.statusColors.bad
                           : null,
                     ),
                   ),
                   secondary: Icon(
                     Icons.warning_amber_rounded,
                     color: _ignoreCertificateErrors
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ? context.statusColors.bad
+                        : context.b.fg2,
                   ),
                   value: _ignoreCertificateErrors,
                   onChanged: (value) {
@@ -365,14 +368,17 @@ class _RealmSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final b = context.b;
 
     return PopupMenuButton<String>(
       tooltip: label,
       initialValue: value,
       position: PopupMenuPosition.under,
       offset: const Offset(0, 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: b.line),
+      ),
       onSelected: onChanged,
       itemBuilder: (context) {
         return options.map((option) {
@@ -383,17 +389,15 @@ class _RealmSelector extends StatelessWidget {
               children: [
                 Icon(
                   selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                  size: AppIconSize.menu,
-                  color: selected
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
+                  size: 18,
+                  color: selected ? b.accent : b.fg2,
                 ),
                 const SizedBox(width: 12),
                 Text(
                   option,
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    color: selected ? colorScheme.primary : null,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? b.accent : null,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
               ],
@@ -418,17 +422,14 @@ class _RealmSelector extends StatelessWidget {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: theme.textTheme.titleMedium?.copyWith(color: b.fg),
                 ),
               ),
               const SizedBox(width: 4),
               Icon(
                 Icons.keyboard_arrow_down_rounded,
                 size: 20,
-                color: colorScheme.onSurfaceVariant,
+                color: b.fg2,
               ),
             ],
           ),
