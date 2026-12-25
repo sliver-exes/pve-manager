@@ -22,6 +22,50 @@ bool constantTimeEquals(String a, String b) {
   return diff == 0;
 }
 
+final _consoleGuestWebsocket = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+(?:/(?:qemu|lxc)/[0-9]+)?/vncwebsocket$',
+);
+final _consoleTicketCall = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+/'
+  r'(?:(?:qemu|lxc)/[0-9]+/(?:vncproxy|termproxy)|vncshell|termproxy)$',
+);
+final _consoleAssetPrefixes = ['/novnc/', '/xtermjs/', '/pve2/', '/pwt/'];
+
+/// Whether the console proxy may forward a request with the user's
+/// credentials. Only what the noVNC / xterm.js page needs passes: the console
+/// document, its static assets, the ticket calls (`vncproxy`, `termproxy`,
+/// `vncshell`) and the console websocket. Any other API path or method, such
+/// as a power action, is refused.
+@visibleForTesting
+bool isAllowedConsoleRequest(
+  String method,
+  Uri uri, {
+  required bool websocket,
+}) {
+  final path = uri.path;
+  // No encoded or relative segments: they could hide a path from the checks.
+  if (path.contains('%') ||
+      path.contains('\\') ||
+      path.split('/').any((segment) => segment == '.' || segment == '..')) {
+    return false;
+  }
+  if (websocket) {
+    return method == 'GET' && _consoleGuestWebsocket.hasMatch(path);
+  }
+  if (method == 'GET' || method == 'HEAD') {
+    if (path == '/') {
+      return uri.queryParameters.containsKey('console');
+    }
+    return _consoleAssetPrefixes.any(
+      (prefix) => path.startsWith(prefix) && path.length > prefix.length,
+    );
+  }
+  if (method == 'POST') {
+    return _consoleTicketCall.hasMatch(path);
+  }
+  return false;
+}
+
 /// Keeps PVE credentials and certificate handling out of the embedded browser.
 class ProxmoxConsoleProxy {
   ProxmoxConsoleProxy._(this._server, this._client)
@@ -128,6 +172,16 @@ class ProxmoxConsoleProxy {
         return;
       }
 
+      if (!isAllowedConsoleRequest(
+        request.method,
+        request.uri,
+        websocket: WebSocketTransformer.isUpgradeRequest(request),
+      )) {
+        request.response.statusCode = HttpStatus.forbidden;
+        await request.response.close();
+        return;
+      }
+
       // Resolve paths only, never an absolute URL supplied by the browser.
       final upstreamUri = _origin.replace(
         path: request.uri.path,
@@ -196,7 +250,9 @@ class ProxmoxConsoleProxy {
         );
       }
     }
-    _client.consoleAuthenticationHeaders.forEach(upstream.headers.set);
+    (await _client.consoleAuthenticationHeadersRenewed()).forEach(
+      upstream.headers.set,
+    );
     if (consoleDocument) {
       upstream.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
     }
@@ -267,11 +323,12 @@ class ProxmoxConsoleProxy {
         .map((value) => value.trim())
         .where((value) => value.isNotEmpty)
         .toList();
+    final authHeaders = await _client.consoleAuthenticationHeadersRenewed();
     final upstream = await WebSocket.connect(
       uri.replace(scheme: uri.scheme == 'https' ? 'wss' : 'ws').toString(),
       protocols: protocols,
       headers: {
-        ..._client.consoleAuthenticationHeaders,
+        ...authHeaders,
         'origin': _origin.origin,
       },
       customClient: _httpClient,
