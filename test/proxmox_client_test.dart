@@ -728,6 +728,68 @@ void main() {
     expect(guest.diskTotal, 24 * 1024 * 1024 * 1024);
   });
 
+  test('refetches qemu guest disk usage once the cache has expired', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    var fsInfoRequestCount = 0;
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+
+      switch (request.uri.path) {
+        case '/api2/json/access/ticket':
+          request.response.write(
+            jsonEncode({
+              'data': {
+                'ticket': 'PVE:root@pam:test',
+                'CSRFPreventionToken': 'token',
+              },
+            }),
+          );
+        case '/api2/json/nodes/pve/qemu/100/agent/get-fsinfo':
+          fsInfoRequestCount += 1;
+          request.response.write(
+            jsonEncode({
+              'data': {
+                'result': [
+                  {
+                    'name': '/dev/sda1',
+                    'mountpoint': '/',
+                    'type': 'ext4',
+                    'used-bytes': 8 * 1024 * 1024 * 1024,
+                    'total-bytes': 24 * 1024 * 1024 * 1024,
+                  },
+                ],
+              },
+            }),
+          );
+        default:
+          request.response.statusCode = HttpStatus.notFound;
+          request.response.write(jsonEncode({'message': 'not found'}));
+      }
+
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+      telemetryCacheDuration: Duration.zero,
+    );
+    addTearDown(client.close);
+
+    await client.login();
+    await client.preloadGuestDiskUsage([_qemuGuest()]);
+    await client.preloadGuestDiskUsage([_qemuGuest()]);
+
+    final guest = client.applyCachedGuestDiskUsage(_qemuGuest());
+
+    expect(fsInfoRequestCount, 2);
+    expect(guest.diskUsed, 8 * 1024 * 1024 * 1024);
+    expect(guest.diskTotal, 24 * 1024 * 1024 * 1024);
+  });
+
   test(
     'qemu current status keeps api disk usage when guest agent fails',
     () async {
