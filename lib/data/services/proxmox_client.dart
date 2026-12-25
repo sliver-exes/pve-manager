@@ -736,6 +736,11 @@ class ProxmoxClient {
         _guestDiskUsageFailedAt[key] = _now();
       }
       return usage;
+    } on ProxmoxApiException catch (error) {
+      if (error.code != ProxmoxErrorCode.sessionExpired) {
+        _guestDiskUsageFailedAt[key] = _now();
+      }
+      return _guestDiskUsageCache[key];
     } on Object {
       _guestDiskUsageFailedAt[key] = _now();
       return _guestDiskUsageCache[key];
@@ -1634,7 +1639,7 @@ class ProxmoxClient {
   /// PVE puts the per-field reasons of a 400 in `errors`, next to a generic
   /// `message`. The message stays first so callers can still match on it.
   static String? _errorMessage(Map<String, dynamic> body) {
-    final message = body['message']?.toString() ?? '';
+    final message = body['message']?.toString().trim() ?? '';
     final errors = body['errors'];
     final details = errors is Map
         ? errors.entries.map((entry) => '${entry.key}: ${entry.value}')
