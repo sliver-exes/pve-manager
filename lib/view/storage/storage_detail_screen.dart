@@ -4,11 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
-import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
@@ -17,6 +13,12 @@ import 'package:pve_manager/core/widgets/usage_line.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_storage.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_chip.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
 
 class StorageDetailScreen extends StatefulWidget {
   const StorageDetailScreen({
@@ -46,10 +48,17 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   _StorageSection _section = _StorageSection.overview;
   bool _isRefreshing = false;
 
+  /// What the overview last painted. The periodic tick rebuilds only when
+  /// the fresh detail differs from it.
+  String? _shownFingerprint;
+
   @override
   void initState() {
     super.initState();
-    _detailFuture = _loadDetail();
+    _detailFuture = _loadDetail().then((d) {
+      _shownFingerprint = _fingerprint(d);
+      return d;
+    });
     widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
     _startRefreshTimer();
   }
@@ -64,8 +73,12 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
       _lastContent.clear();
       _section = _StorageSection.overview;
       _lastDetail = null;
+      _shownFingerprint = null;
       _isRefreshing = false;
-      _detailFuture = _loadDetail();
+      _detailFuture = _loadDetail().then((d) {
+        _shownFingerprint = _fingerprint(d);
+        return d;
+      });
     }
     if (oldWidget.autoRefreshIntervalListenable !=
         widget.autoRefreshIntervalListenable) {
@@ -145,13 +158,17 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     }
 
     _isRefreshing = true;
+    final storage = widget.storage;
+    final client = widget.client;
     final detailFuture = _loadDetail();
     final section = _section;
     final reloadContent = content && section.contentType != null;
     if (reloadContent) {
       _contentFutures.remove(section);
     }
-    if (mounted) {
+    // A manual refresh shows its progress at once; the periodic tick stays
+    // silent until the answer differs from what is on screen.
+    if (content && mounted) {
       setState(() {
         _detailFuture = detailFuture;
         if (reloadContent) {
@@ -161,9 +178,21 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     }
 
     try {
-      await detailFuture;
+      final detail = await detailFuture;
       if (reloadContent) {
         await _loadContent(section);
+      }
+      final fingerprint = _fingerprint(detail);
+      final current =
+          mounted &&
+          widget.storage.node == storage.node &&
+          widget.storage.name == storage.name &&
+          widget.client == client;
+      if (current && (content || fingerprint != _shownFingerprint)) {
+        setState(() {
+          _detailFuture = detailFuture;
+          _shownFingerprint = fingerprint;
+        });
       }
       return true;
     } on Object {
@@ -172,6 +201,22 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     } finally {
       _isRefreshing = false;
     }
+  }
+
+  static String _fingerprint(PveStorageDetail d) {
+    final s = d.status;
+    return [
+      s.used,
+      s.total,
+      s.available,
+      s.active,
+      s.enabled,
+      s.shared,
+      d.type,
+      d.config?.path,
+      d.config?.nodes.join(','),
+      d.contentTypes.join(','),
+    ].join('|');
   }
 
   void _selectSection(_StorageSection section) {
@@ -236,7 +281,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
                       width: 196,
                       child: _buildSectionNavigation(context),
                     ),
-                    const VerticalDivider(width: 1),
+                    VerticalDivider(width: 1, color: context.b.line),
                     Expanded(child: _buildSectionContent(context, detail)),
                   ],
                 );
@@ -256,45 +301,51 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   }
 
   Widget _buildSectionNavigation(BuildContext context) {
-    return Material(
-      color: context.glass.cardFill,
+    final b = context.b;
+    return ColoredBox(
+      color: b.surf,
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 12, 12),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              AppSpace.xs,
+              AppSpace.md,
+              AppSpace.md,
+            ),
             child: Text(
               widget.storage.name,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontFamily: kMonoFamily,
+              ),
             ),
           ),
           for (final section in _StorageSection.values)
-            _buildSectionTile(context, section),
+            BRow(
+              selected: section == _section,
+              divider: false,
+              leading: Icon(section.icon),
+              title: Text(_sectionLabel(context, section)),
+              onTap: () => _selectSection(section),
+            ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSectionTile(BuildContext context, _StorageSection section) {
-    final selected = section == _section;
-    final colorScheme = Theme.of(context).colorScheme;
-    return ListTile(
-      selected: selected,
-      selectedTileColor: colorScheme.primaryContainer.withValues(alpha: 0.55),
-      leading: Icon(section.icon),
-      title: Text(_sectionLabel(context, section)),
-      dense: true,
-      onTap: () => _selectSection(section),
     );
   }
 
   Widget _buildMobileSectionPicker(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.md,
+        AppSpace.lg,
+        AppSpace.xs,
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         onTap: () => unawaited(_showMobileSectionPicker(context)),
         child: InputDecorator(
           decoration: InputDecoration(
@@ -310,11 +361,10 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   }
 
   Future<void> _showMobileSectionPicker(BuildContext context) async {
-    final selected = await showGlassDialog<_StorageSection>(
+    final selected = await showBDialog<_StorageSection>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          scrollable: true,
+        return BDialog(
           title: Text(context.l10n.storageContent),
           content: RadioGroup<_StorageSection>(
             groupValue: _section,
@@ -399,24 +449,24 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   Widget _buildOverview(BuildContext context, PveStorageDetail detail) {
     final l10n = context.l10n;
     final status = detail.status;
-    return ListView(
-      padding: pageScrollPadding(context),
-      children: [
-        _StorageCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: BSectionHeader(l10n.storageOverview)),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.md,
+            AppSpace.lg,
+            AppSpace.md,
+          ),
+          sliver: SliverList.list(
             children: [
-              AppSectionHeader(
-                title: l10n.storageOverview,
-                icon: Icons.storage_rounded,
-              ),
-              const SizedBox(height: 16),
               UsageLine(
                 label: l10n.storageCapacity,
                 value: status.usedFraction,
                 text: '${bytes(status.used)} / ${bytes(status.total)}',
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.md),
               _StorageInfoRow(
                 label: l10n.storageAvailable,
                 value: bytes(status.available),
@@ -441,6 +491,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
                 _StorageInfoRow(
                   label: l10n.storagePath,
                   value: detail.config!.path!,
+                  mono: true,
                 ),
               if (detail.config?.nodes.isNotEmpty == true)
                 _StorageInfoRow(
@@ -450,30 +501,25 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        _StorageCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppSectionHeader(
-                title: l10n.storageContent,
-                icon: Icons.folder_open_rounded,
-              ),
-              const SizedBox(height: 12),
-              if (detail.contentTypes.isEmpty)
-                Text(l10n.noData)
-              else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final type in detail.contentTypes)
-                      _StorageContentTag(
-                        label: _contentTypeLabel(context, type),
-                      ),
-                  ],
-                ),
-            ],
+        SliverToBoxAdapter(child: BSectionHeader(l10n.storageContent)),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.md,
+            AppSpace.lg,
+            AppSpace.lg + MediaQuery.viewPaddingOf(context).bottom,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: detail.contentTypes.isEmpty
+                ? Text(l10n.noData)
+                : Wrap(
+                    spacing: AppSpace.sm,
+                    runSpacing: AppSpace.sm,
+                    children: [
+                      for (final type in detail.contentTypes)
+                        BChip(label: _contentTypeLabel(context, type)),
+                    ],
+                  ),
           ),
         ),
       ],
@@ -486,48 +532,47 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     Object? error,
   }) {
     final l10n = context.l10n;
-    return ListView(
-      padding: pageScrollPadding(context),
-      children: [
-        AppSectionHeader(
-          title: _sectionLabel(context, _section),
-          icon: Icons.folder_open_rounded,
+    final b = context.b;
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: BSectionHeader(_sectionLabel(context, _section)),
         ),
-        const SizedBox(height: 12),
-        if (error != null) ...[
-          Text(
-            localizedError(l10n, error),
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+        if (error != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: Text(
+                localizedError(l10n, error),
+                style: TextStyle(color: b.p.bad),
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
-        ],
-        AppSection(
-          color: Theme.of(context).colorScheme.surface,
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: content.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final item = content[index];
-              final details = <String>[
-                if (item.format != '-') item.format,
-                bytes(item.size),
-                if (item.vmid != null) '${l10n.storageVmid}: ${item.vmid}',
-                if (item.createdAt != null) timestamp(item.createdAt!),
-              ];
-              return ListTile(
-                leading: Icon(_contentTypeIcon(item.contentType)),
-                title: Text(
-                  item.volumeId,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: details.isEmpty ? null : Text(details.join(' · ')),
-                trailing: item.used > 0 ? Text(bytes(item.used)) : null,
-              );
-            },
-          ),
+        SliverList.builder(
+          itemCount: content.length,
+          itemBuilder: (context, index) {
+            final item = content[index];
+            final details = <String>[
+              if (item.format != '-') item.format,
+              bytes(item.size),
+              if (item.vmid != null) '${l10n.storageVmid}: ${item.vmid}',
+              if (item.createdAt != null) timestamp(item.createdAt!),
+            ];
+            return BRow(
+              mono: true,
+              leading: Icon(_contentTypeIcon(item.contentType)),
+              title: Text(
+                item.volumeId,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: details.isEmpty ? null : Text(details.join(' · ')),
+              trailing: item.used > 0 ? Text(bytes(item.used)) : null,
+            );
+          },
+        ),
+        SliverToBoxAdapter(
+          child: SizedBox(height: MediaQuery.viewPaddingOf(context).bottom),
         ),
       ],
     );
@@ -591,74 +636,39 @@ enum _StorageSection {
   final IconData icon;
 }
 
-class _StorageContentTag extends StatelessWidget {
-  const _StorageContentTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: colorScheme.onSecondaryContainer,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StorageCard extends StatelessWidget {
-  const _StorageCard({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppSection(padding: const EdgeInsets.all(AppSpace.lg), child: child);
-  }
-}
-
 class _StorageInfoRow extends StatelessWidget {
-  const _StorageInfoRow({required this.label, required this.value});
+  const _StorageInfoRow({
+    required this.label,
+    required this.value,
+    this.mono = false,
+  });
 
   final String label;
   final String value;
+  final bool mono;
 
   @override
   Widget build(BuildContext context) {
+    final b = context.b;
+    final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            child: Text(label, style: text.bodyMedium?.copyWith(color: b.fg2)),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpace.lg),
           Flexible(
             child: CopyableText(
               value,
               textAlign: TextAlign.right,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+              style: text.bodyMedium?.copyWith(
+                color: b.fg,
+                fontWeight: FontWeight.w600,
+                fontFamily: mono ? kMonoFamily : null,
+              ),
             ),
           ),
         ],

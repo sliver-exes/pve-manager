@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/data/repositories/snapshot_cache.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
 
 /// Shows how much offline data is kept and clears it.
 class CacheSettingsSection extends StatefulWidget {
@@ -47,18 +47,16 @@ class _CacheSettingsSectionState extends State<CacheSettingsSection> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final size = _size;
-    return AppSection(
-      child: ListTile(
-        key: const Key('cacheRow'),
-        leading: const Icon(Icons.cloud_download_rounded),
-        title: Text(l10n.offlineCache),
-        subtitle: Text(size == null ? '-' : bytes(size)),
-        trailing: TextButton.icon(
-          key: const Key('clearCache'),
-          onPressed: size == null || size == 0 ? null : _clear,
-          icon: const Icon(Icons.delete_sweep_rounded),
-          label: Text(l10n.clearCache),
-        ),
+    return BRow(
+      key: const Key('cacheRow'),
+      leading: const Icon(Icons.cloud_download_rounded),
+      title: Text(l10n.offlineCache),
+      subtitle: Text(size == null ? '-' : bytes(size)),
+      trailing: TextButton.icon(
+        key: const Key('clearCache'),
+        onPressed: size == null || size == 0 ? null : _clear,
+        icon: const Icon(Icons.delete_sweep_rounded),
+        label: Text(l10n.clearCache),
       ),
     );
   }

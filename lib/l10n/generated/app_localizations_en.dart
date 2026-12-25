@@ -1189,7 +1189,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accentSetting => 'Accent colour';
 
   @override
-  String get accentCrimson => 'Crimson red';
+  String get accentCrimson => 'Orange';
 
   @override
   String get accentCyan => 'Cyan';

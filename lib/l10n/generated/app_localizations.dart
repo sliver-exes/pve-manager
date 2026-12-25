@@ -2191,7 +2191,7 @@ abstract class AppLocalizations {
   /// No description provided for @accentCrimson.
   ///
   /// In en, this message translates to:
-  /// **'Crimson red'**
+  /// **'Orange'**
   String get accentCrimson;
 
   /// No description provided for @accentCyan.
