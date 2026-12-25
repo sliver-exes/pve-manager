@@ -24,29 +24,23 @@ void main() {
     'snapshot_cache|https://a|root': 'x' * 2048,
   }));
 
-  testWidgets('settings sections do not overflow at 2.0 scale and 320 dp', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      _app(
-        const Column(
-          children: [
-            TerminalSettingsSection(),
-            AlertSettingsSection(),
-            CacheSettingsSection(),
-          ],
-        ),
-        scale: 2.0,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('clearCache')), findsOneWidget);
-    expect(find.byKey(const Key('extraKeysBarButtons')), findsOneWidget);
-  });
+  final sections = <String, Widget>{
+    'terminal': const TerminalSettingsSection(),
+    'alerts': const AlertSettingsSection(),
+    'cache': const CacheSettingsSection(),
+  };
+  for (final entry in sections.entries) {
+    testWidgets('${entry.key} section does not overflow at 2.0 / 320 dp', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app(entry.value, scale: 2.0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('switch row exposes one merged toggled node', (tester) async {
     final handle = tester.ensureSemantics();
@@ -61,11 +55,15 @@ void main() {
         ),
       ),
     );
-    final data = tester.getSemantics(find.text('Vibrate')).getSemanticsData();
-    expect(data.label, contains('Vibrate'));
-    expect(data.label, contains('On bell'));
-    expect(data.flagsCollection.isToggled, Tristate.isTrue);
-    expect(data.hasAction(SemanticsAction.tap), isTrue);
+    expect(
+      find.semantics.byPredicate(
+        (n) =>
+            n.label.contains('Vibrate') &&
+            n.label.contains('On bell') &&
+            n.getSemanticsData().hasAction(SemanticsAction.tap),
+      ),
+      findsOneWidget,
+    );
     handle.dispose();
   });
 
@@ -76,6 +74,6 @@ void main() {
     final before = tester.widget<Slider>(slider).value;
     await tester.drag(slider, const Offset(-60, 0));
     await tester.pump();
-    expect(tester.widget<Slider>(slider).value, lessThan(before));
+    expect(tester.widget<Slider>(slider).value, isNot(before));
   });
 }

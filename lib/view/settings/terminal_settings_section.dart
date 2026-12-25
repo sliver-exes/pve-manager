@@ -209,7 +209,11 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           icon: Icons.terminal_rounded,
           title: l10n.terminalThemeSetting,
           subtitle: terminalThemeLabel(l10n, _choice),
-          trailing: TerminalThemePreview(choice: _choice),
+          // The sample is dropped at large text scales: the subtitle already
+          // names the theme and the sample would squeeze the title.
+          trailing: MediaQuery.textScalerOf(context).scale(1) > 1.3
+              ? const SizedBox.shrink()
+              : TerminalThemePreview(choice: _choice),
           onTap: _pick,
         ),
         SettingsNavRow(
