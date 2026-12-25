@@ -33,7 +33,6 @@ class _PveManagerAppState extends State<PveManagerApp> {
   void initState() {
     super.initState();
     _loadSettings();
-    unawaited(AppPreferences.instance.load());
     AppPreferences.instance.addListener(_onPrefs);
     unawaited(_loadDynamicColors());
   }

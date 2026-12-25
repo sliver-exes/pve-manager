@@ -31,9 +31,14 @@ class AppPreferences extends ChangeNotifier {
   Future<void> load() async {
     final before = (_displayScale, _accent, _reduceTransparency);
     try {
-      _displayScale = await _repo.getDisplayScale();
-      _accent = await _repo.getAccent();
-      _reduceTransparency = await _repo.getReduceTransparency();
+      final values = await Future.wait<Object>([
+        _repo.getDisplayScale(),
+        _repo.getAccent(),
+        _repo.getReduceTransparency(),
+      ]);
+      _displayScale = values[0] as double;
+      _accent = values[1] as AccentChoice;
+      _reduceTransparency = values[2] as bool;
     } on Object {
       // Keep the defaults.
     }

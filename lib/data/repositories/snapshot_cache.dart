@@ -25,12 +25,12 @@ class SnapshotCache {
     DateTime? now,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    // snapshot.fingerprint is already the encoded cache JSON, so the snapshot
+    // is not encoded a second time.
+    final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
     await prefs.setString(
       keyFor(origin, username),
-      jsonEncode({
-        'at': (now ?? DateTime.now()).millisecondsSinceEpoch,
-        'snapshot': snapshot.toCacheJson(),
-      }),
+      '{"at":$at,"snapshot":${snapshot.fingerprint}}',
     );
   }
 

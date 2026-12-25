@@ -268,6 +268,7 @@ class NodeHardwareProbe extends ChangeNotifier {
   Timer? _beginTimer;
   Timer? _intervalTimer;
   String _buffer = '';
+  final StringBuffer _pending = StringBuffer();
   var _started = false;
   var _disposed = false;
 
@@ -333,7 +334,20 @@ class NodeHardwareProbe extends ChangeNotifier {
   }
 
   void _onOutput(String chunk) {
-    _buffer += chunk;
+    // Markers are whole lines, so nothing can complete before a newline. Small
+    // frames pile up in a StringBuffer and the full buffer is joined and
+    // rescanned once per newline instead of once per frame.
+    _pending.write(chunk);
+    if (!chunk.contains('\n')) {
+      if (_pending.length > 200000) {
+        _buffer += _pending.toString();
+        _pending.clear();
+        _buffer = _buffer.substring(_buffer.length - 100000);
+      }
+      return;
+    }
+    _buffer += _pending.toString();
+    _pending.clear();
     if (_buffer.length > 200000) {
       _buffer = _buffer.substring(_buffer.length - 100000);
     }

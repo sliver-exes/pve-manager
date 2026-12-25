@@ -38,7 +38,15 @@ class PveSnapshot {
 
   /// Equal fingerprints mean the dashboard would render identically, so a
   /// refresh that returns the same numbers skips the rebuild.
-  String get fingerprint => jsonEncode(toCacheJson());
+  ///
+  /// Encoded once per snapshot: the refresh tick, the change check and the
+  /// offline cache all reuse the same string.
+  String get fingerprint =>
+      _fingerprints[this] ??= jsonEncode(toCacheJson());
+
+  static final Expando<String> _fingerprints = Expando<String>(
+    'PveSnapshot.fingerprint',
+  );
 
   final List<PveNode> nodes;
   final List<PveResource> resources;

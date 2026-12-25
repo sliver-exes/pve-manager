@@ -59,8 +59,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// Fingerprint of [_lastSnapshot], encoded once per load instead of once per
   /// comparison. Null until the first live load (a cache seed has none).
   String? _lastFingerprint;
-  String? _savedFingerprint;
-  DateTime? _savedAt;
   DateTime? _lastUpdated;
   int _failures = 0;
   bool _loadedThisSession = false;
@@ -103,6 +101,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
     _scheduler?.stop();
+    final pending = _pendingCacheSave;
+    if (pending != null) {
+      _writeSnapshotCache(pending, DateTime.now());
+    }
     widget.client.close();
     super.dispose();
   }
@@ -237,30 +239,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _lastSnapshot = snapshotWithNodeUsage;
     _lastFingerprint = fingerprint;
     _lastUpdated = DateTime.now();
-    // The cache write is a full encode plus a prefs write, so skip it when the
-    // numbers did not change since the last save.
-    // Still refresh the stored timestamp now and then so the entry does not age
-    // out of SnapshotCache.maxAge while the cluster sits unchanged.
-    final now = DateTime.now();
-    final savedAt = _savedAt;
-    if (fingerprint != _savedFingerprint ||
-        savedAt == null ||
-        now.difference(savedAt) > const Duration(minutes: 10)) {
-      _savedFingerprint = fingerprint;
-      _savedAt = now;
-      unawaited(
-        SnapshotCache.instance
-            .save(
-              widget.client.origin,
-              widget.client.username,
-              snapshotWithNodeUsage,
-            )
-            .catchError((Object _) {
-              _savedFingerprint = null;
-            }),
-      );
-    }
+    _saveSnapshotCache(snapshotWithNodeUsage);
     return snapshotWithNodeUsage;
+  }
+
+  static const _cacheSaveGap = Duration(seconds: 60);
+  String? _savedFingerprint;
+  DateTime? _savedAt;
+  PveSnapshot? _pendingCacheSave;
+
+  /// Writes the offline copy only when the numbers changed, and at most once
+  /// per [_cacheSaveGap]. A change that arrives inside the gap is kept and
+  /// written on dispose.
+  void _saveSnapshotCache(PveSnapshot snapshot) {
+    final now = DateTime.now();
+    final lastAt = _savedAt;
+    final changed = snapshot.fingerprint != _savedFingerprint;
+    // An unchanged copy is only rewritten to refresh its age stamp.
+    final gap = changed ? _cacheSaveGap : const Duration(hours: 1);
+    final due = lastAt == null || now.difference(lastAt) >= gap;
+    if (!due) {
+      _pendingCacheSave = changed ? snapshot : null;
+      return;
+    }
+    _writeSnapshotCache(snapshot, now);
+  }
+
+  void _writeSnapshotCache(PveSnapshot snapshot, DateTime now) {
+    _savedFingerprint = snapshot.fingerprint;
+    _savedAt = now;
+    _pendingCacheSave = null;
+    unawaited(
+      SnapshotCache.instance
+          .save(widget.client.origin, widget.client.username, snapshot)
+          .catchError((Object _) {
+            // Not stored: let the next load try again.
+            _savedFingerprint = null;
+          }),
+    );
   }
 
   Future<_ResourcesLoadResult> _loadResources() async {
