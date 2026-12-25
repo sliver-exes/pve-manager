@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/data/models/node_task.dart';
 import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart'
     show diskContentType, runTaskWithFeedback;
 import 'package:pve_manager/view/node/task_log_screen.dart';
@@ -54,11 +55,12 @@ Future<bool> startCloneFlow(
   ProxmoxClient client,
   PveResource guest,
 ) async {
-  final request = await showGlassSheet<CloneRequest>(
+  final request = await showBSheet<CloneRequest>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
+    surfaceKey: const Key('glassSheetSurface'),
     builder: (_) => CloneSheet(client: client, guest: guest),
   );
   if (request == null || !context.mounted) return false;
@@ -108,9 +110,10 @@ Future<bool> startConvertFlow(
   PveResource guest,
 ) async {
   final l10n = context.l10n;
-  final ok = await showGlassDialog<bool>(
+  final ok = await showBDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
+    builder: (dialogContext) => BDialog(
+ scrollable: false,
       title: Text(l10n.convertTemplateTitle),
       content: Text(l10n.convertTemplateBody(guest.name)),
       actions: [

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
@@ -11,6 +9,10 @@ import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 
 const _cpuTypeOptions = <String>[
@@ -180,7 +182,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
 
     final options = _configOptions(key);
     final optionValue = _optionValue(key, value);
-    final result = await showGlassDialog<String>(
+    final result = await showBDialog<String>(
       context: context,
       builder: (context) {
         if (options.isNotEmpty) {
@@ -233,7 +235,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
   }
 
   Future<void> _editNetwork(String key, String value) async {
-    final result = await showGlassDialog<String>(
+    final result = await showBDialog<String>(
       context: context,
       builder: (context) => _NetworkConfigDialog(
         value: value,
@@ -278,7 +280,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    final result = await showGlassDialog<Map<String, String>>(
+    final result = await showBDialog<Map<String, String>>(
       context: context,
       builder: (context) => _CpuConfigDialog(config: guestConfig),
     );
@@ -320,7 +322,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    final result = await showGlassDialog<String>(
+    final result = await showBDialog<String>(
       context: context,
       builder: (context) =>
           _BootOrderDialog(config: guestConfig.values, initialValue: value),
@@ -363,7 +365,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    final result = await showGlassDialog<Map<String, String>>(
+    final result = await showBDialog<Map<String, String>>(
       context: context,
       builder: (context) => _MemoryConfigDialog(config: guestConfig),
     );
@@ -405,7 +407,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    final result = await showGlassDialog<String>(
+    final result = await showBDialog<String>(
       context: context,
       builder: (context) =>
           _LxcFeaturesDialog(config: guestConfig, initialValue: value),
@@ -478,47 +480,27 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
 
               return RefreshIndicator(
                 onRefresh: _refresh,
-                child: ListView.separated(
-                  padding: const EdgeInsets.all(16),
+                child: ListView.builder(
+                  padding: const EdgeInsets.only(bottom: AppSpace.lg),
                   itemCount: entries.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final entry = entries[index];
                     final editable = _isDisplayEditable(guestConfig, entry.key);
-                    return AppSection(
-                      child: ListTile(
-                        leading: Icon(_configIcon(entry.key)),
-                        title: Text(
-                          _configLabel(l10n, entry.key),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          _configDisplayValue(
-                            entry.key,
-                            entry.value,
-                            guestConfig.values,
-                          ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: _isAdminDiskKey(entry.key)
-                            ? _diskMenu(entry.key, entry.value)
-                            : editable
-                            ? null
-                            : Tooltip(
-                                message: l10n.notEditable,
-                                child: Icon(
-                                  Icons.lock_outline_rounded,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                        enabled: editable,
-                        onTap: _isSaving || !editable
-                            ? null
-                            : () => _editItem(entry.key, entry.value),
+                    return _ConfigRow(
+                      icon: _configIcon(entry.key),
+                      label: _configLabel(l10n, entry.key),
+                      value: _configDisplayValue(
+                        entry.key,
+                        entry.value,
+                        guestConfig.values,
                       ),
+                      editable: editable,
+                      trailing: _isAdminDiskKey(entry.key)
+                          ? _diskMenu(entry.key, entry.value)
+                          : null,
+                      onTap: _isSaving || !editable
+                          ? null
+                          : () => _editItem(entry.key, entry.value),
                     );
                   },
                 ),
@@ -528,7 +510,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
           if (_isSaving)
             const Positioned.fill(
               child: ColoredBox(
-                color: AppPalette.imageShade,
+                color: Color(0x33000000),
                 child: Center(child: CircularProgressIndicator()),
               ),
             ),
@@ -1001,6 +983,46 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
   }
 }
 
+/// One hairline row of the configuration list: icon, label, value, and a lock
+/// or disk menu on the right. Disabled rows keep their text but ignore taps.
+class _ConfigRow extends StatelessWidget {
+  const _ConfigRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.editable,
+    required this.trailing,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool editable;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.b;
+    final row = BRow(
+      leading: Icon(icon),
+      title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(value, maxLines: 3, overflow: TextOverflow.ellipsis),
+      trailing:
+          trailing ??
+          (editable
+              ? null
+              : Tooltip(
+                  message: context.l10n.notEditable,
+                  child: Icon(Icons.lock_outline_rounded, color: b.fg3Text),
+                )),
+      onTap: onTap,
+    );
+    return editable ? row : Opacity(opacity: 0.6, child: row);
+  }
+}
+
 class _ConfigOptionDialog extends StatelessWidget {
   const _ConfigOptionDialog({
     required this.title,
@@ -1020,7 +1042,8 @@ class _ConfigOptionDialog extends StatelessWidget {
     final dialogWidth = availableWidth < 360 ? availableWidth : 360.0;
     final listHeight = (options.length * 56.0).clamp(56.0, 420.0).toDouble();
 
-    return AlertDialog(
+    return BDialog(
+ scrollable: false,
       title: Text(title),
       content: SizedBox(
         width: dialogWidth,
@@ -1030,12 +1053,14 @@ class _ConfigOptionDialog extends StatelessWidget {
           itemBuilder: (context, index) {
             final option = options[index];
             final selected = option == value;
-            return ListTile(
+            final b = context.b;
+            return BRow(
+              divider: false,
               leading: Icon(
                 selected ? Icons.check_circle_rounded : Icons.circle_outlined,
                 color: selected
                     ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                    : b.fg2,
               ),
               title: Text(_optionLabel(context, option)),
               onTap: () => Navigator.of(context).pop(option),
@@ -1217,7 +1242,8 @@ class _LxcFeaturesDialogState extends State<_LxcFeaturesDialog> {
     final l10n = context.l10n;
     final availableWidth = MediaQuery.sizeOf(context).width - 80;
     final dialogWidth = availableWidth < 420 ? availableWidth : 420.0;
-    return AlertDialog(
+    return BDialog(
+ scrollable: false,
       title: Text(l10n.editFeatures),
       content: SizedBox(
         width: dialogWidth,
@@ -1305,7 +1331,8 @@ class _BootOrderDialogState extends State<_BootOrderDialog> {
     final availableWidth = MediaQuery.sizeOf(context).width - 80;
     final dialogWidth = availableWidth < 360 ? availableWidth : 360.0;
     final listHeight = (_devices.length * 72.0).clamp(72.0, 420.0).toDouble();
-    return AlertDialog(
+    return BDialog(
+ scrollable: false,
       title: Text(l10n.selectBootDevices),
       content: SizedBox(
         width: dialogWidth,
@@ -1486,7 +1513,8 @@ class _CpuConfigDialogState extends State<_CpuConfigDialog> {
     final l10n = context.l10n;
     final availableWidth = MediaQuery.sizeOf(context).width - 80;
     final dialogWidth = availableWidth < 420 ? availableWidth : 420.0;
-    return AlertDialog(
+    return BDialog(
+ scrollable: false,
       title: Text(l10n.editCpu),
       content: SizedBox(
         width: dialogWidth,
@@ -1572,7 +1600,7 @@ class _CpuConfigDialogState extends State<_CpuConfigDialog> {
   }
 
   Future<void> _selectCpuType() async {
-    final result = await showGlassDialog<String>(
+    final result = await showBDialog<String>(
       context: context,
       builder: (context) => _ConfigOptionDialog(
         title: context.l10n.cpuType,
@@ -1756,7 +1784,8 @@ class _NetworkConfigDialogState extends State<_NetworkConfigDialog> {
     final l10n = context.l10n;
     final availableWidth = MediaQuery.sizeOf(context).width - 80;
     final dialogWidth = availableWidth < 420 ? availableWidth : 420.0;
-    return AlertDialog(
+    return BDialog(
+ scrollable: false,
       title: Text(l10n.network),
       content: SizedBox(
         width: dialogWidth,
@@ -2052,7 +2081,8 @@ class _MemoryConfigDialogState extends State<_MemoryConfigDialog> {
     final l10n = context.l10n;
     final availableWidth = MediaQuery.sizeOf(context).width - 80;
     final dialogWidth = availableWidth < 420 ? availableWidth : 420.0;
-    return AlertDialog(
+    return BDialog(
+ scrollable: false,
       title: Text(l10n.editMemory),
       content: SizedBox(
         width: dialogWidth,
@@ -2272,7 +2302,8 @@ class _ConfigValueDialogState extends State<_ConfigValueDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return BDialog(
+ scrollable: false,
       title: Text(widget.title),
       content: TextField(
         controller: _controller,
