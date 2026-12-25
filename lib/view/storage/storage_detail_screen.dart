@@ -357,8 +357,9 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
       builder: (context, snapshot) {
         // A failed refresh keeps the rows that were already loaded.
         final content = snapshot.data ?? _lastContent[section];
+        final waiting = snapshot.connectionState == ConnectionState.waiting;
         if (content == null) {
-          if (snapshot.hasError) {
+          if (snapshot.hasError && !waiting) {
             return ErrorState(
               message: localizedError(context.l10n, snapshot.error!),
               onRetry: () {
@@ -376,7 +377,11 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
             icon: Icons.folder_open_rounded,
           );
         }
-        return _buildContentList(context, content, error: snapshot.error);
+        return _buildContentList(
+          context,
+          content,
+          error: waiting ? null : snapshot.error,
+        );
       },
     );
   }

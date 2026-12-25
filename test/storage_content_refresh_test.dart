@@ -34,7 +34,7 @@ void main() {
             diskTotal: 0,
           ),
           autoRefreshIntervalListenable: ValueNotifier(
-            const Duration(milliseconds: 50),
+            const Duration(seconds: 30),
           ),
         ),
       ),
@@ -47,7 +47,8 @@ void main() {
     expect(client.contentCalls, 1);
 
     final detailCalls = client.detailCalls;
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pump();
     expect(client.detailCalls, greaterThan(detailCalls));
     expect(client.contentCalls, 1);
 

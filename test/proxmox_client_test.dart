@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -916,6 +917,7 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
 
+    final release = Completer<void>();
     server.listen((request) async {
       request.response.headers.contentType = ContentType.json;
       switch (request.uri.path) {
@@ -935,7 +937,7 @@ void main() {
             }),
           );
         default:
-          await Future<void>.delayed(const Duration(seconds: 8));
+          await release.future;
       }
       await request.response.close();
     });
@@ -946,6 +948,7 @@ void main() {
       password: 'secret',
     );
     addTearDown(client.close);
+    addTearDown(release.complete);
     await client.login();
 
     final watch = Stopwatch()..start();
