@@ -191,6 +191,7 @@ class _BackupDialogState extends State<BackupDialog> {
   List<PveNodeStorage>? _storages;
   Object? _error;
   Object? _volumesError;
+  Object? _volumesError;
   String? _storage;
   var _mode = BackupMode.snapshot;
   var _compress = BackupCompress.zstd;
