@@ -912,6 +912,7 @@ class _TerminalLoadingView extends StatelessWidget {
       child: Center(
         child: Semantics(
           label: label,
+          liveRegion: true,
           child: SizedBox.square(
             dimension: 36,
             child: CircularProgressIndicator(
@@ -944,7 +945,10 @@ class _TerminalStatusBanner extends StatelessWidget {
 
     // Flat panel: surface fill, 1 px hairline, no shadow. The state is carried
     // by the message text as well as the dot.
-    return Material(
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Material(
       color: Colors.transparent,
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -980,6 +984,7 @@ class _TerminalStatusBanner extends StatelessWidget {
               const BProgress.indeterminate(height: 2),
           ],
         ),
+      ),
       ),
     );
   }
