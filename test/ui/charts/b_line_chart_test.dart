@@ -6,6 +6,7 @@ import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/ui/charts/b_line_chart.dart';
 import 'package:pve_manager/ui/charts/chart_data.dart';
 import 'package:pve_manager/ui/charts/chart_legend.dart';
+import 'package:pve_manager/ui/charts/chart_painter.dart';
 
 Widget host(Widget child, {bool disableAnimations = false}) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -132,6 +133,68 @@ void main() {
         ),
         findsAtLeastNWidgets(2),
       );
+    });
+
+    group('crosshair dismissal', () {
+      int? shown(WidgetTester t) {
+        for (final p in t.widgetList<CustomPaint>(find.descendant(
+          of: find.byType(BLineChart),
+          matching: find.byType(CustomPaint),
+        ))) {
+          final painter = p.painter;
+          if (painter is ChartCrosshairPainter) {
+            return painter.index.value;
+          }
+        }
+        throw StateError('no crosshair painter');
+      }
+
+      Widget chart() => host(
+        Column(
+          children: [
+            BLineChart(
+              series: [series([0.2, 0.8, 0.5, 0.4], max: 1)],
+              valueLabelBuilder: pct,
+            ),
+            const SizedBox(
+              key: Key('outside'),
+              height: 100,
+              width: 100,
+              child: ColoredBox(color: Colors.red),
+            ),
+          ],
+        ),
+      );
+
+      testWidgets('a second tap on the same sample clears it', (t) async {
+        await t.pumpWidget(chart());
+        final at = t.getCenter(find.byType(BLineChart));
+        await t.tapAt(at);
+        await t.pump(const Duration(milliseconds: 400));
+        expect(shown(t), isNotNull);
+        await t.tapAt(at);
+        await t.pump(const Duration(milliseconds: 400));
+        expect(shown(t), isNull);
+      });
+
+      testWidgets('a tap outside clears it', (t) async {
+        await t.pumpWidget(chart());
+        await t.tapAt(t.getCenter(find.byType(BLineChart)));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(shown(t), isNotNull);
+        await t.tap(find.byKey(const Key('outside')));
+        await t.pump();
+        expect(shown(t), isNull);
+      });
+
+      testWidgets('it clears itself a few seconds after the tap', (t) async {
+        await t.pumpWidget(chart());
+        await t.tapAt(t.getCenter(find.byType(BLineChart)));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(shown(t), isNotNull);
+        await t.pump(const Duration(seconds: 4));
+        expect(shown(t), isNull);
+      });
     });
 
     testWidgets('drag across the plot never throws on a short series', (t) async {
