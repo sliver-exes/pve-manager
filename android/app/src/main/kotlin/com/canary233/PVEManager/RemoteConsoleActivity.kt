@@ -199,20 +199,28 @@ class RemoteConsoleActivity : Activity() {
             val originUrl = consoleOrigin(url)
             val domainUrl = consoleDomainUrl(url, cookieDomain)
             cookieUrls = listOf(originUrl, domainUrl).distinct()
-            val loadConsole = {
+            // Drop any ticket left by a killed process before setting the new one.
+            for (cookieUrl in cookieUrls) {
+                setCookie(cookieUrl, "$authCookieName=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
+            }
+            val loadConsole = { accepted: Boolean ->
                 flush()
                 runOnUiThread {
-                    webView.loadUrl(url)
+                    if (accepted) {
+                        webView.loadUrl(url)
+                    } else {
+                        showError(unknownErrorMessage)
+                    }
                 }
             }
             if (domainUrl == originUrl) {
-                setCookie(originUrl, cookie) {
-                    loadConsole()
+                setCookie(originUrl, cookie) { ok ->
+                    loadConsole(ok)
                 }
             } else {
-                setCookie(domainUrl, cookie) {
-                    setCookie(originUrl, cookie) {
-                        loadConsole()
+                setCookie(domainUrl, cookie) { domainOk ->
+                    setCookie(originUrl, cookie) { originOk ->
+                        loadConsole(domainOk && originOk)
                     }
                 }
             }
