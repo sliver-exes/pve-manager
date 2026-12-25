@@ -90,6 +90,10 @@ class BPanel extends StatelessWidget {
           child: body,
         ),
       );
+    } else {
+      // An ink surface between the panel fill and any ListTile or InkWell
+      // inside, so their highlights are not painted under the fill.
+      body = Material(type: MaterialType.transparency, child: body);
     }
     return Padding(
       padding: margin ?? EdgeInsets.zero,
