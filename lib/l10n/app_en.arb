@@ -644,7 +644,7 @@
   },
   "displaySizeSubtitle": "Scales the whole app. The terminal font has its own size.",
   "accentSetting": "Accent colour",
-  "accentCrimson": "Crimson red",
+  "accentCrimson": "Orange",
   "accentCyan": "Cyan",
   "accentPurple": "Purple",
   "accentGreen": "Green",
