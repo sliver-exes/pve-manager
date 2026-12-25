@@ -71,6 +71,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get progressLoading => 'Loading';
 
   @override
+  String get progressSaving => 'Saving';
+
+  @override
+  String get cloneStarting => 'Starting clone...';
+
+  @override
   String get refresh => 'Refresh';
 
   @override

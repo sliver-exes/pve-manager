@@ -214,6 +214,18 @@ abstract class AppLocalizations {
   /// **'Loading'**
   String get progressLoading;
 
+  /// No description provided for @progressSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving'**
+  String get progressSaving;
+
+  /// No description provided for @cloneStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting clone...'**
+  String get cloneStarting;
+
   /// No description provided for @refresh.
   ///
   /// In en, this message translates to:

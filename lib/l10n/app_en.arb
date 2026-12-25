@@ -26,6 +26,8 @@
   "no": "No",
   "retry": "Retry",
   "progressLoading": "Loading",
+  "progressSaving": "Saving",
+  "cloneStarting": "Starting clone...",
   "refresh": "Refresh",
   "back": "Back",
   "close": "Close",
