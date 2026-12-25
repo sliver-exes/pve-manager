@@ -60,6 +60,51 @@ void main() {
     },
   );
 
+  test('reports an expired session for a 401 with a non-JSON body', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    var requestCount = 0;
+    server.listen((request) async {
+      requestCount += 1;
+      if (requestCount == 1) {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(
+          jsonEncode({
+            'data': {'ticket': 'ticket', 'CSRFPreventionToken': 'csrf'},
+          }),
+        );
+      } else {
+        request.response.statusCode = HttpStatus.unauthorized;
+        request.response.headers.contentType = ContentType.html;
+        request.response.write('<html>401 Unauthorized</html>');
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+    );
+    addTearDown(client.close);
+
+    await client.login();
+    expect(client.hasActiveSession, isTrue);
+
+    await expectLater(
+      client.getResources(),
+      throwsA(
+        isA<ProxmoxApiException>().having(
+          (error) => error.code,
+          'code',
+          ProxmoxErrorCode.sessionExpired,
+        ),
+      ),
+    );
+    expect(client.hasActiveSession, isFalse);
+  });
+
   test(
     'clears an expired password session after an authenticated 401',
     () async {
@@ -728,6 +773,68 @@ void main() {
     expect(guest.diskTotal, 24 * 1024 * 1024 * 1024);
   });
 
+  test('refetches qemu guest disk usage once the cache has expired', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    var fsInfoRequestCount = 0;
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+
+      switch (request.uri.path) {
+        case '/api2/json/access/ticket':
+          request.response.write(
+            jsonEncode({
+              'data': {
+                'ticket': 'PVE:root@pam:test',
+                'CSRFPreventionToken': 'token',
+              },
+            }),
+          );
+        case '/api2/json/nodes/pve/qemu/100/agent/get-fsinfo':
+          fsInfoRequestCount += 1;
+          request.response.write(
+            jsonEncode({
+              'data': {
+                'result': [
+                  {
+                    'name': '/dev/sda1',
+                    'mountpoint': '/',
+                    'type': 'ext4',
+                    'used-bytes': 8 * 1024 * 1024 * 1024,
+                    'total-bytes': 24 * 1024 * 1024 * 1024,
+                  },
+                ],
+              },
+            }),
+          );
+        default:
+          request.response.statusCode = HttpStatus.notFound;
+          request.response.write(jsonEncode({'message': 'not found'}));
+      }
+
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+      telemetryCacheDuration: Duration.zero,
+    );
+    addTearDown(client.close);
+
+    await client.login();
+    await client.preloadGuestDiskUsage([_qemuGuest()]);
+    await client.preloadGuestDiskUsage([_qemuGuest()]);
+
+    final guest = client.applyCachedGuestDiskUsage(_qemuGuest());
+
+    expect(fsInfoRequestCount, 2);
+    expect(guest.diskUsed, 8 * 1024 * 1024 * 1024);
+    expect(guest.diskTotal, 24 * 1024 * 1024 * 1024);
+  });
+
   test(
     'qemu current status keeps api disk usage when guest agent fails',
     () async {
@@ -846,7 +953,64 @@ void main() {
     expect(result.items.first.lineNumber, 100);
     expect(result.items.last.lineNumber, 71);
     expect(result.hasMore, isTrue);
-    expect(result.nextStart, 40);
+    expect(result.nextStart, 70);
+  });
+
+  test('pages through the node syslog without repeating lines', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    const total = 100;
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+
+      switch (request.uri.path) {
+        case '/api2/json/access/permissions':
+          request.response.write(jsonEncode({'data': {}}));
+        case '/api2/json/nodes/pve/syslog':
+          final start = int.parse(request.uri.queryParameters['start']!);
+          final limit = int.parse(request.uri.queryParameters['limit']!);
+          final last = (start + limit) < total ? start + limit : total;
+          request.response.write(
+            jsonEncode({
+              'data': [
+                for (var line = start + 1; line <= last; line += 1)
+                  {'n': line, 't': 'line $line'},
+              ],
+              'total': total,
+            }),
+          );
+        default:
+          request.response.statusCode = HttpStatus.notFound;
+          request.response.write(jsonEncode({'message': 'not found'}));
+      }
+
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: '',
+      password: '',
+      authMode: ProxmoxAuthMode.apiToken,
+      apiTokenId: 'root@pam!mobile',
+      apiTokenSecret: 'token-secret',
+    );
+    addTearDown(client.close);
+
+    await client.login();
+    final lines = <int>[];
+    var page = await client.getNodeSyslog('pve');
+    lines.addAll(page.items.map((entry) => entry.lineNumber));
+    while (page.hasMore) {
+      page = await client.getNodeSyslog('pve', start: page.nextStart);
+      lines.addAll(page.items.map((entry) => entry.lineNumber));
+    }
+
+    expect(lines, hasLength(total));
+    expect(lines.toSet(), hasLength(total));
+    expect(lines.first, 100);
+    expect(lines.last, 1);
   });
 
   test('loads node storage status, configuration, and content', () async {

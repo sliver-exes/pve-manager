@@ -35,6 +35,16 @@ Future<Object?> decodeJsonOffThread(String content) {
   return Isolate.run(() => jsonDecode(content) as Object?);
 }
 
+/// A cached value that remembers how long ago it was stored.
+class _Timed<T> {
+  _Timed(this.value) : _age = Stopwatch()..start();
+
+  final T value;
+  final Stopwatch _age;
+
+  bool isFresh(Duration ttl) => _age.elapsed < ttl;
+}
+
 class ProxmoxClient {
   ProxmoxClient({
     required this.origin,
@@ -45,6 +55,7 @@ class ProxmoxClient {
     this.apiTokenId = '',
     this.apiTokenSecret = '',
     this.ignoreCertificateErrors = false,
+    this.telemetryCacheDuration = const Duration(seconds: 30),
   }) : _httpClient = HttpClient() {
     _httpClient.connectionTimeout = const Duration(seconds: 15);
     // One keep-alive client per server: connections stay open between the
@@ -63,16 +74,20 @@ class ProxmoxClient {
   final String apiTokenId;
   final String apiTokenSecret;
   final bool ignoreCertificateErrors;
+
+  /// How long guest disk usage and node thermal data count as fresh. Older
+  /// entries are still used for instant paint but get refetched.
+  final Duration telemetryCacheDuration;
   final HttpClient _httpClient;
   String? _ticket;
   String? _csrfToken;
   bool _apiTokenAuthenticated = false;
-  final Map<String, NodeThermalState> _nodeThermalStateCache =
-      <String, NodeThermalState>{};
+  final Map<String, _Timed<NodeThermalState>> _nodeThermalStateCache =
+      <String, _Timed<NodeThermalState>>{};
   final Map<String, Future<NodeThermalState>> _nodeThermalStateRequests =
       <String, Future<NodeThermalState>>{};
-  final Map<String, _GuestDiskUsage> _guestDiskUsageCache =
-      <String, _GuestDiskUsage>{};
+  final Map<String, _Timed<_GuestDiskUsage>> _guestDiskUsageCache =
+      <String, _Timed<_GuestDiskUsage>>{};
   final Map<String, Future<_GuestDiskUsage?>> _guestDiskUsageRequests =
       <String, Future<_GuestDiskUsage?>>{};
 
@@ -384,8 +399,8 @@ class ProxmoxClient {
 
   Future<NodeThermalState> getNodeThermalState(String node) async {
     final cached = _nodeThermalStateCache[node];
-    if (cached != null && !cached.isEmpty) {
-      return cached;
+    if (cached != null && cached.isFresh(telemetryCacheDuration)) {
+      return cached.value;
     }
 
     final pending = _nodeThermalStateRequests[node];
@@ -399,11 +414,7 @@ class ProxmoxClient {
   }
 
   NodeThermalState? cachedNodeThermalState(String node) {
-    final cached = _nodeThermalStateCache[node];
-    if (cached == null || cached.isEmpty) {
-      return null;
-    }
-    return cached;
+    return _nodeThermalStateCache[node]?.value;
   }
 
   void preloadNodeThermalStates(Iterable<String> nodes) {
@@ -413,7 +424,8 @@ class ProxmoxClient {
         .toSet();
 
     for (final node in uniqueNodes) {
-      if (_nodeThermalStateCache.containsKey(node) ||
+      if (_nodeThermalStateCache[node]?.isFresh(telemetryCacheDuration) ==
+              true ||
           _nodeThermalStateRequests.containsKey(node)) {
         continue;
       }
@@ -455,7 +467,7 @@ class ProxmoxClient {
 
       final key = _guestDiskUsageCacheKey(guest);
       if (key == null ||
-          _guestDiskUsageCache.containsKey(key) ||
+          _guestDiskUsageCache[key]?.isFresh(telemetryCacheDuration) == true ||
           _guestDiskUsageRequests.containsKey(key)) {
         continue;
       }
@@ -482,7 +494,7 @@ class ProxmoxClient {
     try {
       final thermalState = await _fetchNodeThermalStateFromApi(node);
       if (!thermalState.isEmpty) {
-        _nodeThermalStateCache[node] = thermalState;
+        _nodeThermalStateCache[node] = _Timed(thermalState);
       }
       return thermalState;
     } finally {
@@ -647,8 +659,8 @@ class ProxmoxClient {
 
     if (useCached) {
       final cached = _guestDiskUsageCache[key];
-      if (cached != null) {
-        return cached;
+      if (cached != null && cached.isFresh(telemetryCacheDuration)) {
+        return cached.value;
       }
     }
 
@@ -673,13 +685,13 @@ class ProxmoxClient {
       );
       final usage = _parseGuestAgentDiskUsage(response['data']);
       if (usage != null) {
-        _guestDiskUsageCache[key] = usage;
+        _guestDiskUsageCache[key] = _Timed(usage);
       }
       return usage;
     } on ProxmoxApiException {
-      return _guestDiskUsageCache[key];
+      return _guestDiskUsageCache[key]?.value;
     } on Object {
-      return _guestDiskUsageCache[key];
+      return _guestDiskUsageCache[key]?.value;
     } finally {
       _guestDiskUsageRequests.remove(key);
     }
@@ -805,7 +817,7 @@ class ProxmoxClient {
       return _getLatestNodeSyslog(node, limit: limit);
     }
 
-    return _getNodeSyslogPage(node, start: start, limit: limit);
+    return _getNodeSyslogPage(node, end: start, limit: limit);
   }
 
   Future<PagedResult<NodeLogEntry>> _getLatestNodeSyslog(
@@ -846,18 +858,27 @@ class ProxmoxClient {
       );
     }
 
-    final start = total > limit ? total - limit : 0;
-    return _getNodeSyslogPage(node, start: start, limit: limit);
+    return _getNodeSyslogPage(node, end: total, limit: limit);
   }
 
+  /// Reads the page of lines that ends just before [end] (exclusive), so the
+  /// next page never overlaps this one.
   Future<PagedResult<NodeLogEntry>> _getNodeSyslogPage(
     String node, {
-    required int start,
+    required int end,
     required int limit,
   }) async {
+    final pageSize = limit < end ? limit : end;
+    if (pageSize <= 0) {
+      return const PagedResult<NodeLogEntry>(
+        items: <NodeLogEntry>[],
+        hasMore: false,
+      );
+    }
+    final start = end - pageSize;
     final response = await _getWithParameterFallback(
       '/nodes/$node/syslog',
-      queryParameters: {'start': '$start', 'limit': '$limit'},
+      queryParameters: {'start': '$start', 'limit': '$pageSize'},
     );
     final data = response.body['data'];
 
@@ -880,9 +901,9 @@ class ProxmoxClient {
 
     return PagedResult<NodeLogEntry>(
       items: visibleItems,
-      hasMore: !response.usedFallback && start > 0,
-      nextStart: !response.usedFallback && start > 0
-          ? (start - limit).clamp(0, start)
+      hasMore: !response.usedFallback && items.isNotEmpty && start > 0,
+      nextStart: !response.usedFallback && items.isNotEmpty && start > 0
+          ? start
           : null,
     );
   }
@@ -1380,6 +1401,8 @@ class ProxmoxClient {
   }
 
   void close() {
+    _nodeThermalStateCache.clear();
+    _guestDiskUsageCache.clear();
     _httpClient.close(force: true);
   }
 
@@ -1475,6 +1498,16 @@ class ProxmoxClient {
       );
     }
 
+    // Checked before decoding: a proxy may answer 401 with a non-JSON body.
+    if (response.statusCode == HttpStatus.unauthorized &&
+        needsAuth &&
+        hasActiveSession) {
+      _ticket = null;
+      _csrfToken = null;
+      _apiTokenAuthenticated = false;
+      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+    }
+
     final Object? decoded;
     try {
       decoded = content.isEmpty
@@ -1489,15 +1522,6 @@ class ProxmoxClient {
         ProxmoxErrorCode.apiFormatInvalid,
         values: {'statusCode': response.statusCode},
       );
-    }
-
-    if (response.statusCode == HttpStatus.unauthorized &&
-        needsAuth &&
-        hasActiveSession) {
-      _ticket = null;
-      _csrfToken = null;
-      _apiTokenAuthenticated = false;
-      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -1598,7 +1622,7 @@ class ProxmoxClient {
     if (key == null) {
       return null;
     }
-    return _guestDiskUsageCache[key];
+    return _guestDiskUsageCache[key]?.value;
   }
 
   static bool _shouldLoadGuestDiskUsage(PveResource guest) {

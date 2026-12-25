@@ -240,11 +240,14 @@ class RemoteConsoleActivity : Activity() {
                 isUserGesture: Boolean,
                 resultMsg: Message?
             ): Boolean {
+                if (isFinishing || isDestroyed) {
+                    return false
+                }
+                val transport = resultMsg?.obj as? WebView.WebViewTransport
+                    ?: return false
                 val popup = createConsoleWebView()
                 CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true)
                 attachWebView(popup)
-                val transport = resultMsg?.obj as? WebView.WebViewTransport
-                    ?: return false
                 transport.webView = popup
                 resultMsg.sendToTarget()
                 return true
