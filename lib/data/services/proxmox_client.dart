@@ -81,8 +81,12 @@ class ProxmoxClient {
       <String, _GuestDiskUsage>{};
   final Map<String, Future<_GuestDiskUsage?>> _guestDiskUsageRequests =
       <String, Future<_GuestDiskUsage?>>{};
+  final Map<String, DateTime> _guestDiskUsageFailedAt = <String, DateTime>{};
 
   static const Duration _requestTimeout = Duration(seconds: 12);
+  static const Duration _guestAgentStatusTimeout = Duration(seconds: 3);
+  static const Duration _guestDiskUsageRetryAfter = Duration(minutes: 5);
+  static const int _guestDiskUsageConcurrency = 4;
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
@@ -454,7 +458,7 @@ class ProxmoxClient {
   }
 
   Future<void> preloadGuestDiskUsage(Iterable<PveResource> guests) async {
-    final futures = <Future<_GuestDiskUsage?>>[];
+    final pending = <PveResource>[];
 
     for (final guest in guests) {
       if (!_shouldLoadGuestDiskUsage(guest)) {
@@ -464,18 +468,35 @@ class ProxmoxClient {
       final key = _guestDiskUsageCacheKey(guest);
       if (key == null ||
           _guestDiskUsageCache.containsKey(key) ||
-          _guestDiskUsageRequests.containsKey(key)) {
+          _guestDiskUsageRequests.containsKey(key) ||
+          _guestDiskUsageRecentlyFailed(key)) {
         continue;
       }
 
-      futures.add(_getQemuGuestAgentDiskUsage(guest));
+      pending.add(guest);
     }
 
-    if (futures.isEmpty) {
+    if (pending.isEmpty) {
       return;
     }
 
-    await Future.wait(futures);
+    final queue = pending.iterator;
+    Future<void> worker() async {
+      while (queue.moveNext()) {
+        await _getQemuGuestAgentDiskUsage(queue.current);
+      }
+    }
+
+    final workers = pending.length < _guestDiskUsageConcurrency
+        ? pending.length
+        : _guestDiskUsageConcurrency;
+    await Future.wait([for (var i = 0; i < workers; i++) worker()]);
+  }
+
+  bool _guestDiskUsageRecentlyFailed(String key) {
+    final failedAt = _guestDiskUsageFailedAt[key];
+    return failedAt != null &&
+        DateTime.now().difference(failedAt) < _guestDiskUsageRetryAfter;
   }
 
   PveResource applyCachedGuestDiskUsage(PveResource guest) {
@@ -630,10 +651,16 @@ class ProxmoxClient {
       return currentStatus;
     }
 
-    final agentDiskUsage = await _getQemuGuestAgentDiskUsage(
-      currentStatus,
-      useCached: false,
-    );
+    // A guest whose agent is not up yet must not hold the status back; the
+    // probe keeps running and fills the cache when it answers.
+    final agentDiskUsage =
+        await _getQemuGuestAgentDiskUsage(
+          currentStatus,
+          useCached: false,
+        ).timeout(
+          _guestAgentStatusTimeout,
+          onTimeout: () => _cachedGuestDiskUsage(currentStatus),
+        );
     if (agentDiskUsage == null) {
       return currentStatus;
     }
@@ -682,11 +709,13 @@ class ProxmoxClient {
       final usage = _parseGuestAgentDiskUsage(response['data']);
       if (usage != null) {
         _guestDiskUsageCache[key] = usage;
+        _guestDiskUsageFailedAt.remove(key);
+      } else {
+        _guestDiskUsageFailedAt[key] = DateTime.now();
       }
       return usage;
-    } on ProxmoxApiException {
-      return _guestDiskUsageCache[key];
     } on Object {
+      _guestDiskUsageFailedAt[key] = DateTime.now();
       return _guestDiskUsageCache[key];
     } finally {
       _guestDiskUsageRequests.remove(key);

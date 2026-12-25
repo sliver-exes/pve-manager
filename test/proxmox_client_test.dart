@@ -863,6 +863,98 @@ void main() {
     expect(guest.diskTotal, 24 * 1024 * 1024 * 1024);
   });
 
+  test('does not probe a failing guest agent again within the retry window',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+
+    var active = 0;
+    var peak = 0;
+    final probed = <String>[];
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path == '/api2/json/access/ticket') {
+        request.response.write(
+          jsonEncode({
+            'data': {'ticket': 'PVE:root@pam:test', 'CSRFPreventionToken': 't'},
+          }),
+        );
+      } else {
+        probed.add(request.uri.path);
+        active += 1;
+        if (active > peak) {
+          peak = active;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        active -= 1;
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write(jsonEncode({'message': 'agent not running'}));
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+    );
+    addTearDown(client.close);
+    await client.login();
+
+    final guests = [
+      for (var vmid = 100; vmid < 112; vmid++)
+        _qemuGuest(vmid),
+    ];
+    await client.preloadGuestDiskUsage(guests);
+    await client.preloadGuestDiskUsage(guests);
+
+    expect(probed, hasLength(guests.length));
+    expect(peak, lessThanOrEqualTo(4));
+  });
+
+  test('a slow guest agent does not delay the current status', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      switch (request.uri.path) {
+        case '/api2/json/access/ticket':
+          request.response.write(
+            jsonEncode({
+              'data': {
+                'ticket': 'PVE:root@pam:test',
+                'CSRFPreventionToken': 't',
+              },
+            }),
+          );
+        case '/api2/json/nodes/pve/qemu/100/status/current':
+          request.response.write(
+            jsonEncode({
+              'data': {'status': 'running', 'cpu': 0.1},
+            }),
+          );
+        default:
+          await Future<void>.delayed(const Duration(seconds: 8));
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+    );
+    addTearDown(client.close);
+    await client.login();
+
+    final watch = Stopwatch()..start();
+    final status = await client.getGuestCurrentStatus(_qemuGuest());
+
+    expect(status.status, 'running');
+    expect(watch.elapsed, lessThan(const Duration(seconds: 6)));
+  });
+
   test(
     'qemu current status keeps api disk usage when guest agent fails',
     () async {
@@ -1085,9 +1177,9 @@ void main() {
   });
 }
 
-PveResource _qemuGuest() {
-  return const PveResource(
-    id: 'qemu/100',
+PveResource _qemuGuest([int vmid = 100]) {
+  return PveResource(
+    id: 'qemu/$vmid',
     type: 'qemu',
     name: 'Test VM',
     node: 'pve',
@@ -1097,6 +1189,6 @@ PveResource _qemuGuest() {
     memoryTotal: 0,
     diskUsed: 0,
     diskTotal: 0,
-    vmid: 100,
+    vmid: vmid,
   );
 }
