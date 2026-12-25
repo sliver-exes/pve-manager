@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show HandshakeException, TlsException, SocketException;
+import 'dart:io' show HandshakeException, SocketException, TlsException, WebSocket;
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -150,7 +150,7 @@ class NodeShellProbeTransport implements ProbeTransport {
       },
     );
     _ping = Timer.periodic(const Duration(seconds: 30), (_) {
-      _connection.socket.add('2');
+      _safeAdd('2');
     });
   }
 
@@ -229,7 +229,20 @@ class NodeShellProbeTransport implements ProbeTransport {
 
   @override
   void send(String data) {
-    _connection.socket.add('0:${utf8.encode(data).length}:$data');
+    _safeAdd('0:${utf8.encode(data).length}:$data');
+  }
+
+  // The socket may already be closed by the remote side; adding then throws.
+  void _safeAdd(String data) {
+    final socket = _connection.socket;
+    if (socket.readyState != WebSocket.open) {
+      return;
+    }
+    try {
+      socket.add(data);
+    } on StateError {
+      // Closed between the check and the write; onDone handles teardown.
+    }
   }
 
   @override
