@@ -161,6 +161,33 @@ void main() {
     expect(index, 1);
   });
 
+  testWidgets('BTabBar scrolls the selected tab into view', (t) async {
+    await phone(t);
+    var index = 0;
+    late void Function(void Function()) rebuild;
+    await t.pumpWidget(
+      host(
+        StatefulBuilder(
+          builder: (context, set) {
+            rebuild = set;
+            return BTabBar(
+              labels: [for (var i = 0; i < 12; i++) 'Tab number $i'],
+              index: index,
+              onChanged: (i) => set(() => index = i),
+            );
+          },
+        ),
+      ),
+    );
+    final screen = t.view.physicalSize.width / t.view.devicePixelRatio;
+    expect(t.getTopLeft(find.text('Tab number 11')).dx, greaterThan(screen));
+    rebuild(() => index = 11);
+    await t.pumpAndSettle();
+    final rect = t.getRect(find.text('Tab number 11'));
+    expect(rect.left, greaterThanOrEqualTo(0));
+    expect(rect.right, lessThanOrEqualTo(screen));
+  });
+
   testWidgets('BTabBar and BNavBar expose a tap action to TalkBack', (t) async {
     await phone(t);
     final handle = t.ensureSemantics();

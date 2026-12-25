@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
 
 /// Tabs: 36 dp high, mono 12 labels, a 2 px accent underline on the active
 /// one, a hairline under the bar. Scrolls sideways when the labels do not fit.
-class BTabBar extends StatelessWidget {
+class BTabBar extends StatefulWidget {
   const BTabBar({
     super.key,
     required this.labels,
@@ -16,6 +17,44 @@ class BTabBar extends StatelessWidget {
   final List<String> labels;
   final int index;
   final ValueChanged<int> onChanged;
+
+  @override
+  State<BTabBar> createState() => _BTabBarState();
+}
+
+class _BTabBarState extends State<BTabBar> {
+  final Map<int, GlobalKey> _keys = {};
+
+  GlobalKey _key(int i) => _keys.putIfAbsent(i, GlobalKey.new);
+
+  @override
+  void initState() {
+    super.initState();
+    _revealSelected(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(BTabBar old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) {
+      _revealSelected(animate: true);
+    }
+  }
+
+  void _revealSelected({required bool animate}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _keys[widget.index]?.currentContext;
+      if (!mounted || ctx == null) {
+        return;
+      }
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.5,
+        duration: animate ? motionDuration(context) : Duration.zero,
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,11 +68,12 @@ class BTabBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
         child: Row(
           children: [
-            for (var i = 0; i < labels.length; i++)
+            for (var i = 0; i < widget.labels.length; i++)
               _Tab(
-                label: labels[i],
-                selected: i == index,
-                onTap: () => onChanged(i),
+                key: _key(i),
+                label: widget.labels[i],
+                selected: i == widget.index,
+                onTap: () => widget.onChanged(i),
               ),
           ],
         ),
@@ -43,7 +83,7 @@ class BTabBar extends StatelessWidget {
 }
 
 class _Tab extends StatelessWidget {
-  const _Tab({required this.label, required this.selected, required this.onTap});
+  const _Tab({super.key, required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
