@@ -60,6 +60,59 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('an auto refresh with unchanged data does not rebuild the '
+      'overview, changed data does', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final client = _Fake();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StorageDetailScreen(
+          client: client,
+          storage: const PveResource(
+            id: 'storage/pve/local',
+            type: 'storage',
+            name: 'local',
+            node: 'pve',
+            status: 'available',
+            cpu: 0,
+            memoryUsed: 0,
+            memoryTotal: 0,
+            diskUsed: 0,
+            diskTotal: 0,
+          ),
+          autoRefreshIntervalListenable: ValueNotifier(
+            const Duration(seconds: 30),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<PveStorageDetail> shown() => tester
+        .widget<FutureBuilder<PveStorageDetail>>(
+          find.byType(FutureBuilder<PveStorageDetail>),
+        )
+        .future!;
+    final before = shown();
+
+    final calls = client.detailCalls;
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pump();
+    expect(client.detailCalls, greaterThan(calls));
+    expect(identical(shown(), before), isTrue);
+
+    client.used = 55;
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pump();
+    expect(identical(shown(), before), isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _Fake extends ProxmoxClient {
@@ -76,6 +129,7 @@ class _Fake extends ProxmoxClient {
   var contentCalls = 0;
   var detailCalls = 0;
   var failContent = false;
+  var used = 10;
 
   @override
   Future<PveStorageDetail> getNodeStorageDetail(
@@ -83,7 +137,7 @@ class _Fake extends ProxmoxClient {
     String storage,
   ) async {
     detailCalls += 1;
-    return const PveStorageDetail(
+    return PveStorageDetail(
       node: 'pve',
       status: PveStorageStatus(
         storage: 'local',
@@ -92,8 +146,8 @@ class _Fake extends ProxmoxClient {
         enabled: true,
         shared: false,
         total: 100,
-        used: 10,
-        available: 90,
+        used: used,
+        available: 100 - used,
         usedFraction: 0.1,
       ),
     );
