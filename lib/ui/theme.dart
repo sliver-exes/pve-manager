@@ -146,7 +146,7 @@ ThemeData buildBTheme({
     splashColor: Colors.transparent,
     highlightColor: p.surf2,
     hoverColor: p.surf2.withValues(alpha: 0.5),
-    hintColor: p.fg3,
+    hintColor: p.fg3Text,
     scaffoldBackgroundColor: p.bg,
     canvasColor: p.surf,
     cardColor: p.surf,
