@@ -116,6 +116,8 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   final _canClone = ValueNotifier<bool>(true);
   RefreshScheduler? _scheduler;
   bool _isRefreshing = false;
+  // A forced refresh asked for while another one was running.
+  bool _forceQueued = false;
   bool _isGuestStatusRefreshing = false;
   // True once a power action was sent: the dashboard refreshes on the way back.
   bool _changed = false;
@@ -294,6 +296,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   /// when it failed (retry backoff) and null when it was skipped.
   Future<bool?> _refreshData({bool force = false}) async {
     if (_isRefreshing) {
+      if (force) {
+        _forceQueued = true;
+      }
       return null;
     }
 
@@ -307,6 +312,12 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       return history == null ? true : await history;
     } finally {
       _isRefreshing = false;
+      if (_forceQueued) {
+        _forceQueued = false;
+        if (mounted) {
+          unawaited(_refreshData(force: true));
+        }
+      }
     }
   }
 
