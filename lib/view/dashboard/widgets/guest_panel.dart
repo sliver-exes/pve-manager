@@ -107,6 +107,7 @@ class GuestPanel extends StatefulWidget {
 
 class _GuestPanelState extends State<GuestPanel> {
   Timer? _searchDebounce;
+
   /// Debounced search text. Only the result list listens, so typing never
   /// rebuilds the toolbar or the text field.
   final _query = ValueNotifier<String>('');
@@ -220,10 +221,15 @@ class _GuestPanelState extends State<GuestPanel> {
               Icon(
                 Icons.filter_alt_rounded,
                 size: AppIconSize.chip + 2,
-                color: Theme.of(context).colorScheme.primary,
+                color: context.b.fg2,
               ),
               const SizedBox(width: 6),
-              Text(l10n.filtered),
+              Text(
+                l10n.filtered,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: context.b.fg2),
+              ),
               const Spacer(),
               TextButton(
                 key: const Key('guestClearFilters'),
@@ -422,35 +428,38 @@ class _GuestTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BRow(
-      selected: selected,
-      leading: Icon(
-        guest.type == 'qemu'
-            ? Icons.desktop_windows_rounded
-            : Icons.inventory_2_rounded,
-      ),
-      title: Text(guest.name, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '${localizedResourceType(context.l10n, guest.type)} '
-        '${guest.vmid} · ${guest.node}'
-        '${guest.pool == null ? '' : ' · ${guest.pool}'}',
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (guest.template) ...[
-            BChip(
-              key: Key('guestTemplateBadge-${guest.vmid}'),
-              label: context.l10n.templateBadge,
-            ),
-            const SizedBox(width: 6),
+    return Semantics(
+      selected: selected ? true : null,
+      child: BRow(
+        selected: selected,
+        leading: Icon(
+          guest.type == 'qemu'
+              ? Icons.desktop_windows_rounded
+              : Icons.inventory_2_rounded,
+        ),
+        title: Text(guest.name, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          '${localizedResourceType(context.l10n, guest.type)} '
+          '${guest.vmid} · ${guest.node}'
+          '${guest.pool == null ? '' : ' · ${guest.pool}'}',
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (guest.template) ...[
+              BChip(
+                key: Key('guestTemplateBadge-${guest.vmid}'),
+                label: context.l10n.templateBadge,
+              ),
+              const SizedBox(width: 6),
+            ],
+            StatusPill(status: guest.status),
           ],
-          StatusPill(status: guest.status),
-        ],
+        ),
+        onTap: onTap,
+        onLongPress: () => copyToClipboard(context, guest.name),
       ),
-      onTap: onTap,
-      onLongPress: () => copyToClipboard(context, guest.name),
     );
   }
 }
