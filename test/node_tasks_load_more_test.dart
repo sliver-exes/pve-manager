@@ -46,6 +46,38 @@ void main() {
     expect(find.text('qmstart'), findsOneWidget);
     expect(find.text('vzdump'), findsOneWidget);
   });
+
+  testWidgets('failed only hides tasks that finished fine', (tester) async {
+    final client = _Fake(Completer<PagedResult<NodeTask>>());
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NodeTasksLogsScreen(
+          client: client,
+          node: const PveNode(
+            name: 'pve',
+            status: 'online',
+            cpu: 0,
+            memoryUsed: 0,
+            memoryTotal: 0,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('qmstart'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('failedTasksChip')));
+    await tester.pumpAndSettle();
+    expect(find.text('qmstart'), findsNothing);
+    expect(find.text('No tasks'), findsOneWidget);
+    expect(find.text('Load more'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('failedTasksChip')));
+    await tester.pumpAndSettle();
+    expect(find.text('qmstart'), findsOneWidget);
+  });
 }
 
 NodeTask _task(String type, int id) => NodeTask.fromJson({

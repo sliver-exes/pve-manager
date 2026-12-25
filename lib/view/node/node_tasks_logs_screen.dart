@@ -5,6 +5,7 @@ import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
+import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
@@ -39,6 +40,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
   int _tasksLoadId = 0;
   int _logsLoadId = 0;
   int _tasksStart = 0;
+  bool _failedOnly = false;
   int? _logsNextStart;
   bool _tasksLoading = false;
   bool _logsLoading = false;
@@ -298,7 +300,15 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
             loadText: l10n.loadTasks,
             loadMoreText: l10n.loadMore,
             emptyText: l10n.noTasks,
-            builder: (items) => _TaskList(tasks: items, onOpen: _openTask),
+            builder: (items) => _TaskList(
+              tasks: _failedOnly
+                  ? items.where((task) => task.isFailed).toList()
+                  : items,
+              emptyText: l10n.noTasks,
+              failedOnly: _failedOnly,
+              onFailedOnlyChanged: (on) => setState(() => _failedOnly = on),
+              onOpen: _openTask,
+            ),
           ),
           _AsyncList<NodeLogEntry>(
             isLoading: _logsLoading,
@@ -479,36 +489,67 @@ class _ListFooter extends StatelessWidget {
 }
 
 class _TaskList extends StatelessWidget {
-  const _TaskList({required this.tasks, required this.onOpen});
+  const _TaskList({
+    required this.tasks,
+    required this.emptyText,
+    required this.failedOnly,
+    required this.onFailedOnlyChanged,
+    required this.onOpen,
+  });
 
   final List<NodeTask> tasks;
+  final String emptyText;
+  final bool failedOnly;
+  final ValueChanged<bool> onFailedOnlyChanged;
   final ValueChanged<NodeTask> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: pageScrollPadding(context),
-      itemCount: tasks.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final task = tasks[index];
-        return AppSection(
-          child: ListTile(
-            onTap: () => onOpen(task),
-            onLongPress: () => copyToClipboard(context, task.upid),
-            leading: Icon(
-              task.isRunning
-                  ? Icons.autorenew_rounded
-                  : Icons.assignment_rounded,
-            ),
-            title: Text(task.type),
-            subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),
-            trailing: StatusPill(
-              status: task.isRunning ? 'running' : task.status,
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: FilterChip(
+              key: const Key('failedTasksChip'),
+              label: Text(context.l10n.failedOnly),
+              selected: failedOnly,
+              onSelected: onFailedOnlyChanged,
             ),
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: tasks.isEmpty
+              ? Center(child: Text(emptyText))
+              : ListView.separated(
+                  padding: pageScrollPadding(context),
+                  itemCount: tasks.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final task = tasks[index];
+                    return AppSection(
+                      child: ListTile(
+                        onTap: () => onOpen(task),
+                        onLongPress: () => copyToClipboard(context, task.upid),
+                        leading: Icon(
+                          task.isRunning
+                              ? Icons.autorenew_rounded
+                              : Icons.assignment_rounded,
+                        ),
+                        title: Text(task.type),
+                        subtitle: Text(
+                          '${task.user} · ${timestamp(task.startTime)}',
+                        ),
+                        trailing: StatusPill(
+                          status: task.isRunning ? 'running' : task.status,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
@@ -520,22 +561,29 @@ class _LogList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: pageScrollPadding(context),
-      itemCount: logs.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        final log = logs[index];
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            log.text,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
-          ),
-        );
-      },
+    return SelectionArea(
+      child: ListView.separated(
+        padding: pageScrollPadding(context),
+        itemCount: logs.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final log = logs[index];
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              log.text,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontFamily: 'monospace',
+                color: switch (log.severity) {
+                  LogSeverity.error => GlassStatusColors.error,
+                  LogSeverity.warning => GlassStatusColors.warning,
+                  LogSeverity.normal => null,
+                },
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
