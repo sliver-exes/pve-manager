@@ -9,6 +9,15 @@ import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/data/services/proxmox_console_proxy.dart';
 
 void main() {
+  test('constantTimeEquals matches only identical strings', () {
+    expect(constantTimeEquals('abc', 'abc'), isTrue);
+    expect(constantTimeEquals('abc', 'abd'), isFalse);
+    expect(constantTimeEquals('abc', 'abcd'), isFalse);
+    expect(constantTimeEquals('', 'a'), isFalse);
+    expect(constantTimeEquals('a', ''), isFalse);
+    expect(constantTimeEquals('', ''), isTrue);
+  });
+
   for (final authMode in ProxmoxAuthMode.values) {
     group(authMode.name, () {
       test('authenticates the noVNC page and static assets upstream', () async {
