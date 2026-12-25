@@ -1,6 +1,7 @@
 package com.canary233.PVEManager
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -231,7 +232,7 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
-            result.success(readSystemCorePalette())
+            result.success(corePalette())
         }
     }
 
@@ -247,6 +248,25 @@ class MainActivity : FlutterFragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         linkFrom(intent)?.let { linksChannel?.invokeMethod("link", it) }
+    }
+
+    // Built once; a uiMode or wallpaper change arrives as a configuration
+    // change (declared in the manifest) and drops it.
+    private var cachedPalette: IntArray? = null
+    private var paletteCached = false
+
+    private fun corePalette(): IntArray? {
+        if (!paletteCached) {
+            cachedPalette = readSystemCorePalette()
+            paletteCached = true
+        }
+        return cachedPalette
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        paletteCached = false
+        cachedPalette = null
     }
 
     private fun readSystemCorePalette(): IntArray? {
