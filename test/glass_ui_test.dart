@@ -3,13 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/app/pve_manager_app.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
 import 'package:pve_manager/core/theme/accent_choice.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
 import 'package:pve_manager/ui/widgets/b_section.dart';
 import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
@@ -84,7 +84,7 @@ void main() {
                   const StatusPill(status: 'running'),
                   const StatusPill(status: 'stopped'),
                   const StatusPill(status: 'WARNINGS: 1'),
-                  const GlassProgressBar(value: 0.4),
+                  const BProgress(value: 0.4),
                 ],
               ),
             ),
