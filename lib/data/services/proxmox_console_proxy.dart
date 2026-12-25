@@ -29,13 +29,49 @@ final _consoleTicketCall = RegExp(
   r'^/api2/json/nodes/[A-Za-z0-9._-]+/'
   r'(?:(?:qemu|lxc)/[0-9]+/(?:vncproxy|termproxy)|vncshell|termproxy)$',
 );
-final _consoleAssetPrefixes = ['/novnc/', '/xtermjs/', '/pve2/', '/pwt/'];
+// What the console pages request, read from the Proxmox sources on
+// git.proxmox.com (line numbers are lines of the quoted file):
+// - novnc-pve debian/patches/0001-add-PVE-specific-JS-code.patch (adds
+//   app/pve.js): POST <base>/vncproxy | vncshell (l.53-72, 385-387), GET
+//   /cluster/resources (l.174, 225), GET lxc <base>/config (l.205), POST
+//   qemu|lxc <base>/status/<cmd> for start, shutdown, stop, reset, suspend,
+//   resume (l.258-264, 292-293), websocket api2/json<base>/vncwebsocket
+//   (l.397). Patch 0018 l.84 adds GET <base>/status/current.
+// - pve-xtermjs xterm.js/src/main.js: GET <base>/status/current (l.62, 227,
+//   292), POST <base>/status/start (l.63, 165-167), POST <base>/termproxy
+//   (l.145), GET /cluster/resources (l.323-326), websocket
+//   /api2/json<base>/vncwebsocket (l.149); util.js l.123 prefixes "/api2/json".
+// - pve-manager PVE/Service/pveproxy.pm l.258-317: GET "/?console=...&novnc=1"
+//   or "&xtermjs=1" renders the page; assets come from /novnc/ and /xtermjs/
+//   (l.81, 95). Neither page loads /pve2/ or /pwt/ (grep of the patches,
+//   main.js, util.js, style.css and both templates), so those are not listed.
+// The remote (PDM) variants under /<type>/remotes/ are not PVE paths.
+final _consoleGuestWebsocket = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+(?:/(?:qemu|lxc)/[0-9]+)?/vncwebsocket$',
+);
+final _consoleTicketCall = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+/'
+  r'(?:(?:qemu|lxc)/[0-9]+/(?:vncproxy|termproxy)|vncshell|termproxy)$',
+);
+final _consoleGuestStatus = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+/(?:qemu|lxc)/[0-9]+/status/current$',
+);
+final _consoleLxcConfig = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+/lxc/[0-9]+/config$',
+);
+final _consolePowerCommand = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+/(?:qemu|lxc)/[0-9]+/status/'
+  r'(?:start|shutdown|stop|reset|suspend|resume)$',
+);
+const _consoleClusterResources = '/api2/json/cluster/resources';
+final _consoleAssetPrefixes = ['/novnc/', '/xtermjs/'];
 
 /// Whether the console proxy may forward a request with the user's
 /// credentials. Only what the noVNC / xterm.js page needs passes: the console
-/// document, its static assets, the ticket calls (`vncproxy`, `termproxy`,
-/// `vncshell`) and the console websocket. Any other API path or method, such
-/// as a power action, is refused.
+/// document, its static assets, the status, config and resource reads, the
+/// ticket calls (`vncproxy`, `termproxy`, `vncshell`), the power commands the
+/// noVNC menu and the "Start Now" button send, and the console websocket.
+/// Any other API path or method is refused.
 @visibleForTesting
 bool isAllowedConsoleRequest(
   String method,
@@ -56,12 +92,19 @@ bool isAllowedConsoleRequest(
     if (path == '/') {
       return uri.queryParameters.containsKey('console');
     }
+    if (method == 'GET' &&
+        (path == _consoleClusterResources ||
+            _consoleGuestStatus.hasMatch(path) ||
+            _consoleLxcConfig.hasMatch(path))) {
+      return true;
+    }
     return _consoleAssetPrefixes.any(
       (prefix) => path.startsWith(prefix) && path.length > prefix.length,
     );
   }
   if (method == 'POST') {
-    return _consoleTicketCall.hasMatch(path);
+    return _consoleTicketCall.hasMatch(path) ||
+        _consolePowerCommand.hasMatch(path);
   }
   return false;
 }

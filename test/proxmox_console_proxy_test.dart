@@ -400,7 +400,8 @@ void main() {
     };
     for (final (method, path) in [
       ('DELETE', '/api2/json/nodes/pve/qemu/100'),
-      ('POST', '/api2/json/nodes/pve/qemu/100/status/stop'),
+      ('POST', '/api2/json/nodes/pve/qemu/100/status/reboot'),
+      ('GET', '/pve2/js/pvemanagerlib.js'),
       ('GET', '/api2/json/access/users'),
       ('GET', '/novnc/../api2/json/access/users'),
       ('POST', '/novnc/app.js'),
@@ -427,7 +428,36 @@ void main() {
     expect(ok('POST', '/api2/json/nodes/pve/qemu/100/vncproxy'), isTrue);
     expect(ok('POST', '/api2/json/nodes/pve/vncshell'), isTrue);
     expect(ok('POST', '/api2/json/nodes/pve/termproxy'), isTrue);
-    expect(ok('POST', '/api2/json/nodes/pve/qemu/100/status/start'), isFalse);
+    // Power commands the noVNC menu and the "Start Now" button send.
+    for (final cmd in [
+      'start',
+      'shutdown',
+      'stop',
+      'reset',
+      'suspend',
+      'resume',
+    ]) {
+      expect(ok('POST', '/api2/json/nodes/pve/qemu/100/status/$cmd'), isTrue);
+      expect(ok('POST', '/api2/json/nodes/pve/lxc/101/status/$cmd'), isTrue);
+      expect(ok('GET', '/api2/json/nodes/pve/qemu/100/status/$cmd'), isFalse);
+    }
+    expect(ok('POST', '/api2/json/nodes/pve/qemu/100/status/reboot'), isFalse);
+    expect(ok('POST', '/api2/json/nodes/pve/qemu/100/status/current'), isFalse);
+    expect(ok('POST', '/api2/json/nodes/pve/status/shutdown'), isFalse);
+    // Reads the pages make.
+    expect(ok('GET', '/api2/json/nodes/pve/qemu/100/status/current'), isTrue);
+    expect(ok('GET', '/api2/json/nodes/pve/lxc/101/status/current'), isTrue);
+    expect(ok('GET', '/api2/json/nodes/pve/lxc/101/config?x=1'), isTrue);
+    expect(ok('GET', '/api2/json/nodes/pve/qemu/100/config'), isFalse);
+    expect(ok('GET', '/api2/json/cluster/resources?type=vm'), isTrue);
+    expect(ok('GET', '/api2/json/cluster/status'), isFalse);
+    expect(ok('GET', '/api2/json/nodes/pve/status/current'), isFalse);
+    expect(ok('GET', '/api2/json/nodes/pve/qemu/abc/status/current'), isFalse);
+    expect(ok('PUT', '/api2/json/cluster/resources'), isFalse);
+    expect(ok('DELETE', '/api2/json/nodes/pve/qemu/100/status/stop'), isFalse);
+    // Not requested by either page.
+    expect(ok('GET', '/pve2/js/pvemanagerlib.js'), isFalse);
+    expect(ok('GET', '/pwt/css/x.css'), isFalse);
     expect(ok('PUT', '/api2/json/nodes/pve/qemu/100/vncproxy'), isFalse);
     expect(
       ok('GET', '/api2/json/nodes/pve/qemu/100/vncwebsocket', ws: true),
