@@ -800,33 +800,33 @@ class _DashboardList extends StatelessWidget {
             padding: pageScrollPadding(context),
             sliver: SliverMainAxisGroup(
               slivers: [
-                SliverList(
-                  delegate: SliverChildListDelegate([
-                    SectionHeader(
-                      icon: Icons.dns_rounded,
-                      title: l10n.nodes,
-                      trailing: l10n.nodesCount(snapshot.nodes.length),
-                    ),
-                    const SizedBox(height: 8),
-                    NodeGrid(
-                      serverOrigin: serverOrigin,
-                      nodes: snapshot.nodes,
-                      permissionDenied: snapshot.nodePermissionDenied,
-                      onNodeTap: onNodeTap,
-                      selectedNodeName:
-                          selection?.type == _DashboardSelectionType.node
-                          ? selection?.id
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    SectionHeader(
-                      icon: Icons.layers_rounded,
-                      title: l10n.guests,
-                      trailing: l10n.itemsCount(guests.length),
-                    ),
-                    const SizedBox(height: 8),
-                  ]),
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    icon: Icons.dns_rounded,
+                    title: l10n.nodes,
+                    trailing: l10n.nodesCount(snapshot.nodes.length),
+                  ),
                 ),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                NodeGrid(
+                  serverOrigin: serverOrigin,
+                  nodes: snapshot.nodes,
+                  permissionDenied: snapshot.nodePermissionDenied,
+                  onNodeTap: onNodeTap,
+                  selectedNodeName:
+                      selection?.type == _DashboardSelectionType.node
+                      ? selection?.id
+                      : null,
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    icon: Icons.layers_rounded,
+                    title: l10n.guests,
+                    trailing: l10n.itemsCount(guests.length),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 8)),
                 GuestPanel(
                   key: ValueKey('guestPanel-$prefsLoaded'),
                   initial: prefs,
@@ -840,25 +840,23 @@ class _DashboardList extends StatelessWidget {
                       ? selection?.id
                       : null,
                 ),
-                SliverList(
-                  delegate: SliverChildListDelegate([
-                    const SizedBox(height: 16),
-                    SectionHeader(
-                      icon: Icons.storage_rounded,
-                      title: l10n.storage,
-                      trailing: l10n.itemsCount(storages.length),
-                    ),
-                    const SizedBox(height: 8),
-                    StorageList(
-                      storages: storages,
-                      permissionDenied: snapshot.storagePermissionDenied,
-                      onStorageTap: onStorageTap,
-                      selectedStorageId:
-                          selection?.type == _DashboardSelectionType.storage
-                          ? selection?.id
-                          : null,
-                    ),
-                  ]),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    icon: Icons.storage_rounded,
+                    title: l10n.storage,
+                    trailing: l10n.itemsCount(storages.length),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                StorageList(
+                  storages: storages,
+                  permissionDenied: snapshot.storagePermissionDenied,
+                  onStorageTap: onStorageTap,
+                  selectedStorageId:
+                      selection?.type == _DashboardSelectionType.storage
+                      ? selection?.id
+                      : null,
                 ),
               ],
             ),

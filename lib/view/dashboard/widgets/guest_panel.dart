@@ -3,13 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/data/models/dashboard_prefs.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
+import 'package:pve_manager/ui/widgets/b_chip.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
 
 /// Status filter of the guest list.
 enum GuestStatusFilter { all, running, stopped }
@@ -106,7 +107,9 @@ class GuestPanel extends StatefulWidget {
 
 class _GuestPanelState extends State<GuestPanel> {
   Timer? _searchDebounce;
-  var _query = '';
+  /// Debounced search text. Only the result list listens, so typing never
+  /// rebuilds the toolbar or the text field.
+  final _query = ValueNotifier<String>('');
   late var _status = GuestStatusFilter.values.firstWhere(
     (s) => s.name == widget.initial.status,
     orElse: () => GuestStatusFilter.all,
@@ -121,14 +124,15 @@ class _GuestPanelState extends State<GuestPanel> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _query.dispose();
     super.dispose();
   }
 
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(kGuestSearchDebounce, () {
-      if (mounted) {
-        setState(() => _query = value);
+      if (mounted && _query.value != value) {
+        _query.value = value;
       }
     });
   }
@@ -161,16 +165,6 @@ class _GuestPanelState extends State<GuestPanel> {
     final tags = <String>{for (final g in allGuests) ...g.tags}.toList()
       ..sort();
     final activeTags = _tags.where(tags.contains).toList();
-    final guests = sortGuests(
-      filterGuests(
-        allGuests,
-        query: _query,
-        status: _status,
-        pool: activePool,
-        tags: activeTags,
-      ),
-      _sort,
-    );
     final filtered =
         _status != GuestStatusFilter.all ||
         activePool != null ||
@@ -244,15 +238,36 @@ class _GuestPanelState extends State<GuestPanel> {
           ),
         ],
         const SizedBox(height: 8),
-        if (guests.isEmpty)
-          EmptyState(text: l10n.noMatches, icon: Icons.search_off_rounded),
       ],
     );
 
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(child: toolbar),
-        if (guests.isNotEmpty) _list(context, guests),
+        ValueListenableBuilder<String>(
+          valueListenable: _query,
+          builder: (context, query, _) {
+            final guests = sortGuests(
+              filterGuests(
+                allGuests,
+                query: query,
+                status: _status,
+                pool: activePool,
+                tags: activeTags,
+              ),
+              _sort,
+            );
+            if (guests.isEmpty) {
+              return SliverToBoxAdapter(
+                child: EmptyState(
+                  text: l10n.noMatches,
+                  icon: Icons.search_off_rounded,
+                ),
+              );
+            }
+            return _list(guests);
+          },
+        ),
       ],
     );
   }
@@ -357,11 +372,11 @@ class _GuestPanelState extends State<GuestPanel> {
   /// so Flutter skips rebuilding it (150 guests used to rebuild every tick).
   final _rowCache = <String, (String, Widget)>{};
 
-  Widget _row(PveResource guest, BorderRadius corners) {
+  Widget _row(PveResource guest) {
     final selected = guest.id == widget.selectedGuestId;
     final sig =
         '${guest.name}|${guest.type}|${guest.vmid}|${guest.node}|${guest.pool}'
-        '|${guest.template}|${guest.status}|$selected|$corners';
+        '|${guest.template}|${guest.status}|$selected';
     final hit = _rowCache[guest.id];
     if (hit != null && hit.$1 == sig) {
       return hit.$2;
@@ -370,30 +385,17 @@ class _GuestPanelState extends State<GuestPanel> {
       key: ValueKey('guest-${guest.id}'),
       guest: guest,
       selected: selected,
-      corners: corners,
       onTap: () => widget.onSelect(guest),
     );
     _rowCache[guest.id] = (sig, row);
     return row;
   }
 
-  Widget _list(BuildContext context, List<PveResource> guests) {
-    // Row corners must follow the card: the sliver card cannot clip them.
-    const inner = Radius.circular(AppRadius.card - 1);
-    final last = guests.length - 1;
-    return SliverGlassCard(
-      color: Theme.of(context).colorScheme.surface,
-      sliver: SliverList.separated(
-        itemCount: guests.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (context, index) => _row(
-          guests[index],
-          BorderRadius.vertical(
-            top: index == 0 ? inner : Radius.zero,
-            bottom: index == last ? inner : Radius.zero,
-          ),
-        ),
-      ),
+  /// Hairline rows straight on the page: no card around the list.
+  Widget _list(List<PveResource> guests) {
+    return SliverList.builder(
+      itemCount: guests.length,
+      itemBuilder: (context, index) => _row(guests[index]),
     );
   }
 }
@@ -403,56 +405,36 @@ class _GuestTile extends StatelessWidget {
     super.key,
     required this.guest,
     required this.selected,
-    required this.corners,
     required this.onTap,
   });
 
   final PveResource guest;
   final bool selected;
-  final BorderRadius corners;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      shape: RoundedRectangleBorder(borderRadius: corners),
+    return BRow(
       selected: selected,
-      selectedTileColor: Theme.of(
-        context,
-      ).colorScheme.primaryContainer.withValues(alpha: 0.42),
-      leading: CircleAvatar(
-        radius: 18,
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Icon(
-          guest.type == 'qemu'
-              ? Icons.desktop_windows_rounded
-              : Icons.inventory_2_rounded,
-          size: AppIconSize.list,
-        ),
+      leading: Icon(
+        guest.type == 'qemu'
+            ? Icons.desktop_windows_rounded
+            : Icons.inventory_2_rounded,
       ),
       title: Text(guest.name, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         '${localizedResourceType(context.l10n, guest.type)} '
         '${guest.vmid} · ${guest.node}'
         '${guest.pool == null ? '' : ' · ${guest.pool}'}',
+        overflow: TextOverflow.ellipsis,
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (guest.template) ...[
-            Container(
+            BChip(
               key: Key('guestTemplateBadge-${guest.vmid}'),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                context.l10n.templateBadge,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSecondaryContainer,
-                ),
-              ),
+              label: context.l10n.templateBadge,
             ),
             const SizedBox(width: 6),
           ],
