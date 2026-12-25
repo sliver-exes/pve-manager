@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/widgets/usage_line.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
 
 Widget host(Widget child) => MaterialApp(
   theme: buildGlassTheme(
@@ -71,7 +71,7 @@ void main() {
         ),
       ),
     );
-    final bars = find.byType(GlassProgressBar);
+    final bars = find.byType(BProgress);
     expect(bars, findsNWidgets(3));
     for (final e in bars.evaluate()) {
       expect(tester.getSize(find.byWidget(e.widget)).width, greaterThan(100));
