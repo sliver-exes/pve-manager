@@ -188,8 +188,12 @@ void main() {
     var validTicket = 'ticket-1';
     var renewable = true;
     var loginNeedsTfa = false;
+    var loginChallenge = false;
+    var rejectAll = false;
 
     setUp(() async {
+      loginChallenge = false;
+      rejectAll = false;
       calls = [];
       lastBody = {};
       validTicket = 'ticket-1';
@@ -205,7 +209,13 @@ void main() {
             await utf8.decoder.bind(request).join(),
           );
           final renewing = lastBody['password']!.startsWith('ticket-');
-          if (loginNeedsTfa || (renewing && !renewable)) {
+          if (loginChallenge && !renewing) {
+            request.response.write(
+              jsonEncode({
+                'data': {'NeedTFA': 1, 'ticket': 'PVE:root@pam:1:!tfa!{}'},
+              }),
+            );
+          } else if (loginNeedsTfa || (renewing && !renewable)) {
             request.response.statusCode = HttpStatus.unauthorized;
             request.response.write(jsonEncode({'message': 'no'}));
           } else {
@@ -222,7 +232,7 @@ void main() {
         } else {
           final cookie = request.headers.value(HttpHeaders.cookieHeader);
           resourcesTicket = cookie?.replaceFirst('PVEAuthCookie=', '');
-          if (resourcesTicket != validTicket) {
+          if (rejectAll || resourcesTicket != validTicket) {
             request.response.statusCode = HttpStatus.unauthorized;
           }
           request.response.write(jsonEncode({'data': []}));
@@ -235,7 +245,9 @@ void main() {
 
     ProxmoxClient newClient({
       Duration renewAfter = const Duration(minutes: 90),
+      DateTime Function()? now,
     }) => ProxmoxClient(
+      now: now,
       origin: 'http://${server.address.address}:${server.port}',
       username: 'root',
       password: 'secret',
@@ -285,6 +297,77 @@ void main() {
 
       expect(lastBody['password'], 'secret');
       expect(client.hasActiveSession, isTrue);
+    });
+
+    test('clears a ticket that is rejected again after a renewal', () async {
+      final client = newClient();
+      addTearDown(client.close);
+      await client.login();
+      rejectAll = true;
+
+      await expectLater(
+        client.getResources(),
+        throwsA(
+          isA<ProxmoxApiException>().having(
+            (error) => error.code,
+            'code',
+            ProxmoxErrorCode.sessionExpired,
+          ),
+        ),
+      );
+      expect(client.hasActiveSession, isFalse);
+    });
+
+    test('waits 30 s after a failed renewal before logging in again', () async {
+      var clock = DateTime(2026);
+      final client = newClient(renewAfter: Duration.zero, now: () => clock);
+      addTearDown(client.close);
+      await client.login();
+      loginNeedsTfa = true;
+
+      await client.getResources();
+      expect(calls.where((call) => call.startsWith('POST')).length, 3);
+
+      calls.clear();
+      await client.getResources();
+      expect(calls, ['GET /api2/json/cluster/resources']);
+
+      clock = clock.add(const Duration(seconds: 31));
+      calls.clear();
+      await client.getResources();
+      expect(calls.where((call) => call.startsWith('POST')), isNotEmpty);
+    });
+
+    test('a TFA challenge during renewal reaches the caller', () async {
+      final client = newClient();
+      addTearDown(client.close);
+      await client.login();
+      validTicket = 'ticket-server-side';
+      renewable = false;
+      loginChallenge = true;
+      final signals = <void>[];
+      final subscription = client.reauthRequests.listen(signals.add);
+      addTearDown(subscription.cancel);
+
+      await expectLater(
+        client.getResources(),
+        throwsA(isA<ProxmoxTfaRequiredException>()),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(client.reauthRequired, isTrue);
+      expect(signals, hasLength(1));
+    });
+
+    test('console headers carry a renewed ticket', () async {
+      final client = newClient(renewAfter: Duration.zero);
+      addTearDown(client.close);
+      await client.login();
+      final before = client.consoleAuthenticationHeaders['Cookie'];
+
+      final headers = await client.consoleAuthenticationHeadersRenewed();
+
+      expect(headers['Cookie'], isNot(before));
+      expect(headers['Cookie'], 'PVEAuthCookie=$validTicket');
     });
 
     test('accounts that need a second factor end in sessionExpired', () async {
@@ -1792,4 +1875,65 @@ PveResource _qemuGuest([int vmid = 100]) {
     diskTotal: 0,
     vmid: vmid,
   );
+
+  test('refuses a response body above the size cap', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      final chunk = List<int>.filled(1024 * 1024, 0x20);
+      try {
+        for (var i = 0; i < 40; i++) {
+          request.response.add(chunk);
+          await request.response.flush();
+        }
+        await request.response.close();
+      } on Object {
+        // The client hangs up once it has seen enough.
+      }
+    });
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+      authMode: ProxmoxAuthMode.apiToken,
+      apiTokenId: 'mobile',
+      apiTokenSecret: 'secret',
+    );
+    addTearDown(client.close);
+
+    await expectLater(
+      client.login(),
+      throwsA(
+        isA<ProxmoxApiException>().having(
+          (error) => error.code,
+          'code',
+          ProxmoxErrorCode.responseTooLarge,
+        ),
+      ),
+    );
+  });
+
+  group('decodeJsonBytesOffThread', () {
+    test('decodes small and large bodies', () async {
+      expect(
+        await decodeJsonBytesOffThread(utf8.encode('{"a":[1,2]}')),
+        {'a': [1, 2]},
+      );
+      final big = utf8.encode(
+        jsonEncode({'data': List<String>.filled(20000, 'zz\u00e9')}),
+      );
+      expect(big.length, greaterThan(kIsolateJsonThreshold));
+      final decoded = await decodeJsonBytesOffThread(big) as Map;
+      expect((decoded['data'] as List).length, 20000);
+    });
+
+    test('reports a large body that is not JSON as FormatException', () async {
+      final bad = utf8.encode('<html>${'x' * (kIsolateJsonThreshold + 10)}');
+      await expectLater(
+        decodeJsonBytesOffThread(bad),
+        throwsA(isA<FormatException>()),
+      );
+    });
+  });
 }
