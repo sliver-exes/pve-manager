@@ -246,7 +246,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   }
 
   Widget _buildSectionNavigation(BuildContext context) {
-    return ColoredBox(
+    return Material(
       color: context.glass.cardFill,
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 12),
