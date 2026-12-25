@@ -347,6 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       if (id != null) {
         await _repository.deleteServer(id);
+        await SnapshotCache.instance.clear(server.origin, server.username);
       }
     } on Object catch (error) {
       failure = error;

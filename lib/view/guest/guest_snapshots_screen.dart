@@ -88,6 +88,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
         widget.guest.node,
         upid,
         interval: widget.pollInterval,
+        isCancelled: () => !mounted,
       );
       if (!mounted) return;
       setState(() {

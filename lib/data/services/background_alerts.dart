@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
+import 'package:pve_manager/core/security/certificate_pin.dart';
 import 'package:pve_manager/data/models/node_hardware.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
@@ -204,6 +205,11 @@ class BackgroundAlertRunner {
       if (outOfTime()) {
         break;
       }
+      if (server.ignoreCertificateErrors &&
+          server.certSha256 == adoptNextCertificate) {
+        // No user is present to confirm trust in a first certificate.
+        continue;
+      }
       final client = server.createClient();
       try {
         await client.login();
@@ -236,8 +242,8 @@ class BackgroundAlertRunner {
             evaluateHardware(hardware, thresholds),
             now,
           );
-          lastNotified = result.updated;
           if (result.fresh.isEmpty) {
+            lastNotified = result.updated;
             continue;
           }
           final serverId = server.id;
@@ -255,6 +261,8 @@ class BackgroundAlertRunner {
                 .map((a) => describeAlert(l10n, a, thresholds))
                 .join('\n'),
           );
+          // Only now is the alert suppressed for the dedupe window.
+          lastNotified = result.updated;
         }
       } on Object {
         // Server unreachable or login failed (for example two-factor): skip.

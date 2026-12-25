@@ -222,7 +222,7 @@ class MainActivity : FlutterFragmentActivity() {
     private fun linkFrom(intent: Intent?): String? {
         return when (intent?.action) {
             Intent.ACTION_VIEW -> intent?.dataString
-            Intent.ACTION_SEND -> intent?.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_SEND -> intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             else -> null
         }
     }

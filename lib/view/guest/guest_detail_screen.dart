@@ -141,11 +141,14 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       .join(';');
 
   Future<List<GuestRrdPoint>> _loadHistory() async {
+    final requested = _guest.id;
     final history = await widget.client.getGuestRrdData(
       _guest,
       timeframe: _timeframe,
     );
-    _lastHistory = history;
+    if (requested == _guest.id) {
+      _lastHistory = history;
+    }
     return history;
   }
 
@@ -194,8 +197,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
 
   Future<void> _loadNotes() async {
     try {
+      final requested = _guest.id;
       final notes = await widget.client.getGuestNotes(_guest);
-      if (mounted && notes != _notes) {
+      if (mounted && requested == _guest.id && notes != _notes) {
         setState(() => _notes = notes);
       }
     } on Object {
