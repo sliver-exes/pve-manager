@@ -155,6 +155,16 @@ void main() {
     expect(frames, isEmpty);
   });
 
+  test('a large paste goes out as frames of at most 64 KiB', () {
+    final paste = 'x' * 150000;
+    io.sendInput(paste);
+    io.flushInput();
+    expect(frames.length, 3);
+    expect(frames, [
+      for (final part in splitTerminalInput(paste)) terminalInputFrame(part),
+    ]);
+  });
+
   test('resize events become resize frames, size is read from surface', () {
     surface.resize(100, 30);
     expect(frames, ['1:100:30:']);

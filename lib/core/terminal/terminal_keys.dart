@@ -18,6 +18,50 @@ enum TerminalSpecialKey {
 /// in bytes, not UTF-16 code units, so multi-byte text stays intact.
 String terminalInputFrame(String data) => '0:${utf8.encode(data).length}:$data';
 
+/// Most UTF-8 bytes one input frame carries, so a big paste reaches termproxy
+/// as a series of frames instead of one huge one.
+const int kTerminalInputChunkBytes = 64 * 1024;
+
+/// Splits [data] into pieces of at most [maxBytes] UTF-8 bytes, only ever
+/// cutting between characters (never inside a surrogate pair).
+List<String> splitTerminalInput(
+  String data, {
+  int maxBytes = kTerminalInputChunkBytes,
+}) {
+  assert(maxBytes >= 4, 'a chunk must fit the longest UTF-8 character');
+  if (data.length * 3 <= maxBytes) {
+    return [data];
+  }
+  final chunks = <String>[];
+  var start = 0;
+  var bytes = 0;
+  var i = 0;
+  while (i < data.length) {
+    final unit = data.codeUnitAt(i);
+    final isPair =
+        unit >= 0xd800 &&
+        unit <= 0xdbff &&
+        i + 1 < data.length &&
+        (data.codeUnitAt(i + 1) & 0xfc00) == 0xdc00;
+    final width = isPair
+        ? 4
+        : unit < 0x80
+        ? 1
+        : unit < 0x800
+        ? 2
+        : 3;
+    if (bytes + width > maxBytes) {
+      chunks.add(data.substring(start, i));
+      start = i;
+      bytes = 0;
+    }
+    bytes += width;
+    i += isPair ? 2 : 1;
+  }
+  chunks.add(data.substring(start));
+  return chunks;
+}
+
 /// The control byte for [char] with Ctrl held, or null when there is none.
 /// a-z (and A-Z) give 0x01-0x1a; `[ \ ] ^ _` give 0x1b-0x1f; `@` and space
 /// give 0; `?` gives DEL.
