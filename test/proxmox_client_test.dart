@@ -949,6 +949,60 @@ void main() {
     );
   });
 
+  test('syslog paging ends with a short page and repeats no lines', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path == '/api2/json/access/permissions') {
+        request.response.write(jsonEncode({'data': {}}));
+      } else {
+        final start = int.parse(request.uri.queryParameters['start']!);
+        final limit = int.parse(request.uri.queryParameters['limit']!);
+        final last = (start + limit).clamp(0, 100);
+        request.response.write(
+          jsonEncode({
+            'data': [
+              for (var line = start + 1; line <= last; line += 1)
+                {'n': line, 't': 'line $line'},
+            ],
+            'total': 100,
+          }),
+        );
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: '',
+      password: '',
+      authMode: ProxmoxAuthMode.apiToken,
+      apiTokenId: 'root@pam!mobile',
+      apiTokenSecret: 'token-secret',
+    );
+    addTearDown(client.close);
+    await client.login();
+
+    final lines = <int>[];
+    var page = await client.getNodeSyslog('pve');
+    lines.addAll(page.items.map((entry) => entry.lineNumber));
+    while (page.hasMore) {
+      page = await client.getNodeSyslog(
+        'pve',
+        start: page.nextStart,
+        limit: page.nextLimit ?? 30,
+      );
+      lines.addAll(page.items.map((entry) => entry.lineNumber));
+    }
+
+    expect(lines, hasLength(100));
+    expect(lines.toSet(), hasLength(100));
+    expect(lines.first, 100);
+    expect(lines.last, 1);
+  });
+
   group('expired ticket', () {
     late HttpServer server;
     late String validTicket;

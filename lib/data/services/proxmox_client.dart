@@ -886,6 +886,9 @@ class ProxmoxClient {
       nextStart: !response.usedFallback && start > 0
           ? (start - limit).clamp(0, start)
           : null,
+      nextLimit: !response.usedFallback && start > 0
+          ? limit.clamp(0, start)
+          : null,
     );
   }
 
