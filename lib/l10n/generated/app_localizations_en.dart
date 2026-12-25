@@ -68,6 +68,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get retry => 'Retry';
 
   @override
+  String get progressLoading => 'Loading';
+
+  @override
   String get refresh => 'Refresh';
 
   @override

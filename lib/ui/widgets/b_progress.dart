@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 
 /// Progress / gauge bar: a track and a fill painted in one pass. The fill
@@ -12,6 +13,7 @@ class BProgress extends StatelessWidget {
     this.color,
     this.height = 6,
     this.duration = const Duration(milliseconds: 400),
+    this.semanticLabel,
   }) : indeterminate = false;
 
   /// A bar for work of unknown length: a short segment slides along the
@@ -21,6 +23,7 @@ class BProgress extends StatelessWidget {
     super.key,
     this.color,
     this.height = 6,
+    this.semanticLabel,
   })  : value = null,
         duration = Duration.zero,
         indeterminate = true;
@@ -36,30 +39,45 @@ class BProgress extends StatelessWidget {
   final double height;
   final Duration duration;
 
+  /// Announced by screen readers. The indeterminate bar falls back to
+  /// "Loading".
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
     final b = context.b;
     final fill = color ?? b.accent;
     if (indeterminate) {
-      return _BIndeterminateBar(
-        fill: fill,
-        track: b.track,
-        height: height,
-        animate: !MediaQuery.disableAnimationsOf(context),
+      final label = semanticLabel ??
+          Localizations.of<AppLocalizations>(context, AppLocalizations)
+              ?.progressLoading;
+      return Semantics(
+        label: label,
+        liveRegion: true,
+        child: _BIndeterminateBar(
+          fill: fill,
+          track: b.track,
+          height: height,
+          animate: !MediaQuery.disableAnimationsOf(context),
+        ),
       );
     }
     final target = (value ?? 0).clamp(0.0, 1.0);
     final d = MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
-    return RepaintBoundary(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(end: target),
-        duration: d,
-        curve: Curves.easeOutCubic,
-        builder: (context, v, _) => SizedBox(
-          height: height,
-          width: double.infinity,
-          child: CustomPaint(
-            painter: BBarPainter(value: v, fill: fill, track: b.track),
+    return Semantics(
+      label: semanticLabel,
+      value: value == null ? null : '${(target * 100).round()}%',
+      child: RepaintBoundary(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: target),
+          duration: d,
+          curve: Curves.easeOutCubic,
+          builder: (context, v, _) => SizedBox(
+            height: height,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: BBarPainter(value: v, fill: fill, track: b.track),
+            ),
           ),
         ),
       ),

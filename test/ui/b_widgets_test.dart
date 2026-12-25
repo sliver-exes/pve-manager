@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
@@ -157,6 +158,70 @@ void main() {
     await t.tap(find.text('Console'));
     await t.pump();
     expect(index, 1);
+  });
+
+  testWidgets('BTabBar scrolls the selected tab into view', (t) async {
+    await phone(t);
+    var index = 0;
+    late void Function(void Function()) rebuild;
+    await t.pumpWidget(
+      host(
+        StatefulBuilder(
+          builder: (context, set) {
+            rebuild = set;
+            return BTabBar(
+              labels: [for (var i = 0; i < 12; i++) 'Tab number $i'],
+              index: index,
+              onChanged: (i) => set(() => index = i),
+            );
+          },
+        ),
+      ),
+    );
+    final screen = t.view.physicalSize.width / t.view.devicePixelRatio;
+    expect(t.getTopLeft(find.text('Tab number 11')).dx, greaterThan(screen));
+    rebuild(() => index = 11);
+    await t.pumpAndSettle();
+    final rect = t.getRect(find.text('Tab number 11'));
+    expect(rect.left, greaterThanOrEqualTo(0));
+    expect(rect.right, lessThanOrEqualTo(screen));
+  });
+
+  testWidgets('BTabBar and BNavBar expose a tap action to TalkBack', (t) async {
+    await phone(t);
+    final handle = t.ensureSemantics();
+    final tabs = <int>[];
+    final navs = <int>[];
+    await t.pumpWidget(
+      host(
+        Column(
+          children: [
+            BTabBar(
+              labels: const ['Summary', 'Console'],
+              index: 0,
+              onChanged: tabs.add,
+            ),
+            BNavBar(
+              index: 0,
+              onChanged: navs.add,
+              items: const [
+                BNavItem(icon: Icons.dns_rounded, label: 'SERVERS'),
+                BNavItem(icon: Icons.dashboard_rounded, label: 'NODE'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    final tab = t.getSemantics(find.bySemanticsLabel('Console'));
+    expect(tab.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    t.semantics.performAction(find.semantics.byLabel('Console'), SemanticsAction.tap);
+    expect(tabs, [1]);
+    final nav = t.getSemantics(find.bySemanticsLabel('NODE'));
+    expect(nav.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    t.semantics.performAction(find.semantics.byLabel('NODE'), SemanticsAction.tap);
+    expect(navs, [1]);
+    handle.dispose();
   });
 
   testWidgets('BNavBar slides its marker to the tapped item', (t) async {

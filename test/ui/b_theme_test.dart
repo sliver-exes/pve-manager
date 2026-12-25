@@ -131,4 +131,25 @@ void main() {
     }
     expect(hits, isEmpty);
   });
+
+  test('gauge warning and danger fills keep 3:1 against the track', () {
+    double ratio(Color a, Color b) {
+      final l1 = a.computeLuminance();
+      final l2 = b.computeLuminance();
+      return (l1 > l2 ? l1 + 0.05 : l2 + 0.05) /
+          (l1 > l2 ? l2 + 0.05 : l1 + 0.05);
+    }
+
+    for (final brightness in Brightness.values) {
+      final p = BPalette.of(brightness);
+      for (final v in [0.8, 0.95]) {
+        final fill = AppGauge.fill(p.fg, v, p);
+        expect(
+          ratio(fill, p.track),
+          greaterThanOrEqualTo(3),
+          reason: '$brightness at $v',
+        );
+      }
+    }
+  });
 }

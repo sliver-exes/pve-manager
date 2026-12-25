@@ -61,4 +61,31 @@ void main() {
       greaterThan(const BAppBar(compact: true).preferredSize.height),
     );
   });
+
+  testWidgets('bars expose semantics to screen readers', (t) async {
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(
+      _host(
+        const Scaffold(
+          body: Column(
+            children: [
+              BProgress.indeterminate(semanticLabel: 'Syncing'),
+              BProgress(value: 0.426, semanticLabel: 'CPU'),
+            ],
+          ),
+        ),
+        reduceMotion: true,
+      ),
+    );
+    expect(
+      t.getSemantics(find.bySemanticsLabel('Syncing')),
+      matchesSemantics(label: 'Syncing', isLiveRegion: true),
+    );
+    expect(find.bySemanticsLabel('CPU'), findsOneWidget);
+    expect(
+      t.getSemantics(find.bySemanticsLabel('CPU')).value,
+      '43%',
+    );
+    handle.dispose();
+  });
 }

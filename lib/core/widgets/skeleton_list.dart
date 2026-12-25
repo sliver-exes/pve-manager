@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_section.dart';
@@ -43,25 +44,30 @@ class _SkeletonListState extends State<SkeletonList>
   @override
   Widget build(BuildContext context) {
     final color = context.b.fg;
-    return ExcludeSemantics(
-      child: IgnorePointer(
-        child: RepaintBoundary(
-          child: ListView.separated(
-            key: const Key('skeletonList'),
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpace.lg),
-            itemCount: widget.count,
-            separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
-            itemBuilder: (context, _) => BPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Bar(_controller, color, 0.5, 14),
-                  const SizedBox(height: AppSpace.md),
-                  _Bar(_controller, color, 0.9, 10),
-                  const SizedBox(height: AppSpace.sm),
-                  _Bar(_controller, color, 0.7, 10),
-                ],
+    return Semantics(
+      label: Localizations.of<AppLocalizations>(context, AppLocalizations)
+          ?.progressLoading,
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: IgnorePointer(
+          child: RepaintBoundary(
+            child: ListView.separated(
+              key: const Key('skeletonList'),
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpace.lg),
+              itemCount: widget.count,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
+              itemBuilder: (context, _) => BPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _Bar(_controller, color, 0.5, 14),
+                    const SizedBox(height: AppSpace.md),
+                    _Bar(_controller, color, 0.9, 10),
+                    const SizedBox(height: AppSpace.sm),
+                    _Bar(_controller, color, 0.7, 10),
+                  ],
+                ),
               ),
             ),
           ),
