@@ -50,6 +50,25 @@ void main() {
     expect(mid.end.dy, lessThan(plot.bottom));
   });
 
+  test('old samples stay on their old scale until the end', () {
+    final a = ChartSeries(values: const [50, 50], timestamps: const [1000, 1060], maxValue: 50);
+    final b = ChartSeries(values: const [50, 50], timestamps: const [1000, 1060], maxValue: 100);
+    final start = tweenChartLines(plot, [a], [b], 100, 0, prevTop: 50).single;
+    expect(start.end.dy, closeTo(plot.top, 1e-6));
+    final done = tweenChartLines(plot, [a], [b], 100, 1, prevTop: 50).single;
+    expect(done.end.dy, closeTo(plot.top + plot.height / 2, 1e-6));
+  });
+
+  test('an interrupted tween restarts from the current picture', () {
+    final a = ChartSeries(values: const [10, 20, 30], timestamps: const [1000, 1060, 1120], maxValue: 100);
+    final b = ChartSeries(values: const [10, 20, 90], timestamps: const [1000, 1060, 1120], maxValue: 100);
+    final snap = chartSnapshot([a], [b], 0.5);
+    expect(snap.single.values.last, closeTo(60, 1e-9));
+    final mid = tweenChartLines(plot, [a], [b], 100, 0.5).single;
+    final fromSnap = tweenChartLines(plot, snap, snap, 100, 0).single;
+    expect(fromSnap.end.dy, closeTo(mid.end.dy, 1e-6));
+  });
+
   test('paints are built once per style and series count', () {
     final cache = ChartCache();
     const style = ChartStyle(

@@ -269,10 +269,13 @@ List<ChartLine> tweenChartLines(
   List<ChartSeries> prev,
   List<ChartSeries> next,
   double top,
-  double t,
-) {
-  double yOf(double value) =>
-      plot.bottom - (value / top).clamp(0.0, 1.0) * plot.height;
+  double t, {
+  double? prevTop,
+}) {
+  // Old samples keep their old y scale and move onto the new one with [t].
+  final from = prevTop ?? top;
+  double yOf(double value, double scale) =>
+      plot.bottom - (value / scale).clamp(0.0, 1.0) * plot.height;
   double xOf(int i, int count) =>
       count == 1 ? plot.left : ChartGeometry.xAt(plot, i, count);
   final lines = <ChartLine>[];
@@ -286,10 +289,10 @@ List<ChartLine> tweenChartLines(
     for (var i = 0; i < b.length; i++) {
       final j = (i + k).clamp(0, a.length - 1);
       final ox = xOf(j, a.length);
-      final oy = yOf(a[j]);
+      final oy = yOf(a[j], from);
       final p = Offset(
         ox + (xOf(i, b.length) - ox) * t,
-        oy + (yOf(b[i]) - oy) * t,
+        oy + (yOf(b[i], top) - oy) * t,
       );
       if (i == 0) {
         line.moveTo(p.dx, p.dy);
@@ -312,6 +315,31 @@ List<ChartLine> tweenChartLines(
     lines.add(ChartLine(line, fill, end));
   }
   return lines;
+}
+
+/// The chart as it is drawn [t] of the way from [prev] to [next]: the values
+/// of [next]'s window blended with where those samples were, on the blended
+/// scale. An interrupted tween starts from this, so nothing jumps.
+List<ChartSeries> chartSnapshot(List<ChartSeries> prev, List<ChartSeries> next, double t) {
+  double topOf(List<ChartSeries> l) =>
+      l.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
+  final scale = topOf(prev) + (topOf(next) - topOf(prev)) * t;
+  return [
+    for (var s = 0; s < next.length; s++)
+      ChartSeries(
+        values: [
+          for (var i = 0; i < next[s].values.length; i++)
+            () {
+              final a = prev[s].values;
+              final j = (i + (chartShift(prev[s], next[s]) ?? 0)).clamp(0, a.length - 1);
+              return a[j] + (next[s].values[i] - a[j]) * t;
+            }(),
+        ],
+        timestamps: next[s].timestamps,
+        maxValue: scale,
+        name: next[s].name,
+      ),
+  ];
 }
 
 /// The [Paint]s of one chart, built once per style and series count (R-8).
@@ -447,7 +475,8 @@ class ChartPainter extends CustomPainter {
     var lines = cache.lines!;
     if (t < 1 && prev != null && chartTweenable(prev, series)) {
       final top = series.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
-      lines = tweenChartLines(plot, prev, series, top, t);
+      final from = prev.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
+      lines = tweenChartLines(plot, prev, series, top, t, prevTop: from);
     }
 
     for (var s = 0; s < lines.length; s++) {

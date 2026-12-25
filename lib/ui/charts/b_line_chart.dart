@@ -75,7 +75,13 @@ class _BLineChartState extends State<BLineChart>
           !MediaQuery.disableAnimationsOf(context) &&
           chartTweenable(old.series, widget.series);
       if (animate) {
-        _previous = old.series;
+        // An interrupted tween continues from what is on screen.
+        final running = _previous;
+        _previous = _controller.isAnimating &&
+                running != null &&
+                chartTweenable(running, old.series)
+            ? chartSnapshot(running, old.series, _curve.value)
+            : old.series;
         _controller.forward(from: 0);
       } else {
         _previous = null;
