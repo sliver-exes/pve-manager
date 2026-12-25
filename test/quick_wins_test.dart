@@ -61,12 +61,16 @@ class _FakeRepo implements ServerRepository {
 
   final List<PveServerConfig> servers;
   final deleted = <int>[];
+  var reads = 0;
 
   @override
-  Future<List<PveServerConfig>> getServers() async => [
-    for (final s in servers)
-      if (!deleted.contains(s.id)) s,
-  ];
+  Future<List<PveServerConfig>> getServers() async {
+    reads++;
+    return [
+      for (final s in servers)
+        if (!deleted.contains(s.id)) s,
+    ];
+  }
 
   @override
   Future<void> deleteServer(int id) async => deleted.add(id);
@@ -216,6 +220,27 @@ void main() {
       await tester.tap(find.text(label));
       await tester.pump();
     }
+
+    testWidgets('the saved list is read once, not on every refresh tick', (
+      tester,
+    ) async {
+      final repo = _FakeRepo([_server(1, 'Lab')]);
+      await tester.pumpWidget(
+        _host(
+          HomeScreen(
+            autoRefreshIntervalListenable: ValueNotifier(
+              const Duration(milliseconds: 50),
+            ),
+            onAutoRefreshIntervalChanged: (_) {},
+            repository: repo,
+            linkInbox: AppLinkInbox(),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Lab'), findsOneWidget);
+      expect(repo.reads, 1);
+    });
 
     testWidgets('overflow menu offers Edit, Duplicate and Delete', (
       tester,

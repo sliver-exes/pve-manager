@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/inline_message.dart';
@@ -60,7 +59,6 @@ class _HomeScreenState extends State<HomeScreen> {
   late final AppLinkInbox _links = widget.linkInbox ?? AppLinkInbox.instance;
   // Servers removed from the list whose delete can still be undone.
   final Set<int> _pendingDeleteIds = <int>{};
-  RefreshScheduler? _scheduler;
   bool _isInitializing = true;
   bool _isLoading = false;
   Object? _connectingServerKey;
@@ -69,41 +67,14 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
-    _startRefreshTimer();
     _links.addListener(_onLink);
     _loadServers();
   }
 
   @override
-  void didUpdateWidget(HomeScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.autoRefreshIntervalListenable !=
-        widget.autoRefreshIntervalListenable) {
-      oldWidget.autoRefreshIntervalListenable.removeListener(
-        _startRefreshTimer,
-      );
-      widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
-      _startRefreshTimer();
-    }
-  }
-
-  @override
   void dispose() {
-    widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
     _links.removeListener(_onLink);
-    _scheduler?.stop();
     super.dispose();
-  }
-
-  void _startRefreshTimer() {
-    final scheduler = _scheduler ??= RefreshScheduler(
-      interval: () => widget.autoRefreshIntervalListenable.value,
-      isVisible: () =>
-          mounted && !_isLoading && (ModalRoute.of(context)?.isCurrent ?? true),
-      onTick: _loadServers,
-    );
-    scheduler.start();
   }
 
   Future<bool> _loadServers() async {
