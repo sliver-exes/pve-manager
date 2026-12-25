@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/app/pve_manager_app.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
 import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,10 +20,7 @@ Widget host(
   Brightness b = Brightness.dark,
 }) {
   return MaterialApp(
-    theme: buildGlassTheme(
-      brightness: b,
-      accent: AccentChoice.crimson,
-    ),
+    theme: buildBTheme(brightness: b, accent: AccentChoice.crimson.color),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     locale: const Locale('en'),
@@ -82,13 +80,10 @@ void main() {
               appBar: const BAppBar(title: Text('Title')),
               body: ListView(
                 children: [
-                  const GlassCard(child: Text('card')),
+                  const BPanel(child: Text('card')),
                   const StatusPill(status: 'running'),
                   const StatusPill(status: 'stopped'),
-                  const StatusGlowChip(
-                    label: 'warn',
-                    color: GlassStatusColors.warning,
-                  ),
+                  const StatusPill(status: 'WARNINGS: 1'),
                   const GlassProgressBar(value: 0.4),
                 ],
               ),
@@ -144,7 +139,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     final ctx = tester.element(find.text('PVE Manager'));
     expect(
-      ctx.glass.accent.toARGB32(),
+      Theme.of(ctx).colorScheme.primary.toARGB32(),
       isNot(AccentChoice.crimson.color.toARGB32()),
     );
     prefs.setAccent(AccentChoice.defaultChoice);

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_button.dart';
 import 'package:pve_manager/ui/widgets/b_chip.dart';
@@ -21,10 +22,7 @@ import 'package:pve_manager/ui/widgets/b_toast.dart';
 
 Widget host(Widget child, {double scale = 1, Brightness b = Brightness.dark}) {
   return MaterialApp(
-    theme: buildGlassTheme(
-      brightness: b,
-      accent: AccentChoice.crimson,
-    ),
+    theme: buildBTheme(brightness: b, accent: AccentChoice.crimson.color),
     builder: (context, c) => MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
       child: c!,
@@ -291,10 +289,7 @@ void main() {
     late BuildContext ctx;
     await t.pumpWidget(
       MaterialApp(
-        theme: buildGlassTheme(
-          brightness: Brightness.dark,
-          accent: AccentChoice.crimson,
-        ),
+        theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
         home: Scaffold(
           body: Builder(
             builder: (c) {

@@ -7,13 +7,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/view/dashboard/dashboard_screen.dart';
 import 'package:pve_manager/view/dashboard/widgets/guest_panel.dart';
 import 'package:pve_manager/view/guest/guest_clone.dart';
@@ -194,10 +195,7 @@ void main() {
           addTearDown(() => FlutterError.onError = prev);
           await t.pumpWidget(
             MaterialApp(
-              theme: buildGlassTheme(
-                brightness: brightness,
-                accent: AccentChoice.crimson,
-              ),
+              theme: buildBTheme(brightness: brightness, accent: AccentChoice.crimson.color),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               locale: const Locale('en'),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/ui/transitions.dart';
 
 void main() {
@@ -22,10 +23,7 @@ void main() {
   });
 
   testWidgets('a pushed page fades and nudges 6 px, then settles', (t) async {
-    final theme = buildGlassTheme(
-      brightness: Brightness.dark,
-      accent: AccentChoice.crimson,
-    ).copyWith(platform: TargetPlatform.linux);
+    final theme = buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color).copyWith(platform: TargetPlatform.linux);
     final key = GlobalKey<NavigatorState>();
     await t.pumpWidget(
       MaterialApp(

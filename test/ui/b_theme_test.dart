@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/app/pve_manager_app.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/ui/tokens.dart';
@@ -14,21 +14,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('the same arguments give the identical ThemeData', () {
-    final a = buildGlassTheme(
-      brightness: Brightness.dark,
-      accent: AccentChoice.cyan,
+  test('BThemeCache hands out the identical ThemeData per key', () {
+    final cache = BThemeCache();
+    ThemeData build(AccentChoice accent) => cache.putIfAbsent(
+      (Brightness.dark, accent),
+      () => buildBTheme(brightness: Brightness.dark, accent: accent.color),
     );
-    final b = buildGlassTheme(
-      brightness: Brightness.dark,
-      accent: AccentChoice.cyan,
-    );
-    final c = buildGlassTheme(
-      brightness: Brightness.dark,
-      accent: AccentChoice.purple,
-    );
+    final a = build(AccentChoice.cyan);
+    final b = build(AccentChoice.cyan);
+    final c = build(AccentChoice.purple);
     expect(identical(a, b), isTrue);
     expect(identical(a, c), isFalse);
+    expect(cache.length, 2);
   });
 
   testWidgets('three non-theme pref changes keep the very same Theme', (t) async {
@@ -96,10 +93,7 @@ void main() {
   });
 
   test('theme maps the token table', () {
-    final t = buildGlassTheme(
-      brightness: Brightness.dark,
-      accent: AccentChoice.crimson,
-    );
+    final t = buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color);
     expect(t.scaffoldBackgroundColor, BPalette.dark.bg);
     expect(t.colorScheme.surface, BPalette.dark.bg);
     expect(t.colorScheme.outlineVariant, BPalette.dark.line);

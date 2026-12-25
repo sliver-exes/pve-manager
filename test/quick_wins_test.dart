@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/app/app_links.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/widgets/hold_to_confirm_button.dart';
 import 'package:pve_manager/core/widgets/skeleton_list.dart';
 import 'package:pve_manager/core/widgets/stale_banner.dart';
@@ -25,6 +25,7 @@ import 'package:pve_manager/data/repositories/snapshot_cache.dart';
 import 'package:pve_manager/data/services/background_alerts.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/view/dashboard/dashboard_screen.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 import 'package:pve_manager/view/guest/guest_detail_screen.dart';
@@ -34,10 +35,7 @@ import 'package:pve_manager/view/node/task_log_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(Widget home) => MaterialApp(
-  theme: buildGlassTheme(
-    brightness: Brightness.dark,
-    accent: AccentChoice.crimson,
-  ),
+  theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   locale: const Locale('en'),
