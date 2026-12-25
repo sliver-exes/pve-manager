@@ -1,6 +1,9 @@
 name: Test
 
+# Manual, or a push to a preflight/** branch (the release preflight on the exact sha).
 on:
+  push:
+    branches: ['preflight/**']
   workflow_dispatch:
 
 permissions:
