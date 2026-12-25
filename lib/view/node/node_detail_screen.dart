@@ -230,9 +230,9 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     final scheduler = _scheduler ??= RefreshScheduler(
       interval: () => widget.autoRefreshIntervalListenable.value,
       isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
-      // A tick refreshes the history too; equal data keeps the same series,
-      // so an unchanged chart does not repaint.
-      onTick: _refresh,
+      // A tick only asks for /status; the history is fetched on mount, on a
+      // timeframe change and on a pull to refresh.
+      onTick: () => _refresh(history: false),
     );
     scheduler.start();
   }

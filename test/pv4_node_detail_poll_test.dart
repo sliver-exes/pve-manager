@@ -20,7 +20,7 @@ void main() {
   });
 
   testWidgets(
-    'unchanged status ticks refetch the history and rebuild nothing',
+    'unchanged status ticks fetch the history once and rebuild nothing',
     (tester) async {
       final client = _Fake();
       final interval = ValueNotifier<Duration>(const Duration(seconds: 5));
@@ -65,7 +65,7 @@ void main() {
       debugOnRebuildDirtyWidget = previous;
 
       expect(client.statusCalls, 6);
-      expect(client.rrdCalls, 6);
+      expect(client.rrdCalls, 1);
       expect(
         rebuilt.where(
           (name) =>
@@ -78,7 +78,7 @@ void main() {
     },
   );
 
-  testWidgets('a timeframe change and every tick fetch the history', (
+  testWidgets('a timeframe change fetches the history again, ticks do not', (
     tester,
   ) async {
     final client = _Fake();
@@ -118,7 +118,7 @@ void main() {
 
     await tester.pump(const Duration(seconds: 5));
     await tester.pump();
-    expect(client.rrdCalls, 3);
+    expect(client.rrdCalls, 2);
   });
 
   Widget app(_Fake client, ValueNotifier<Duration> interval) => MaterialApp(
@@ -192,7 +192,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(client.statusCalls, 3);
-    expect(client.rrdCalls, 3);
+    expect(client.rrdCalls, 2);
   });
 }
 
