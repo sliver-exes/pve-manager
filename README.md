@@ -88,7 +88,13 @@ storage, with a built-in terminal suited to everyday administration.
 - Browse node tasks and system logs page by page, with refresh.
 - Terminals for nodes, virtual machines and containers, with local character rendering, text selection, copy, paste, system keyboard control and JuiceSSH-style shortcut keys.
 - Supports self-signed Proxmox certificates and a configurable auto-refresh interval.
-- Material 3 design, with dynamic colour on supported platforms.
+- Flat dark design with hairline panels, a light theme as its inverse, and dynamic colour on supported platforms.
+
+## UI layer
+
+Colours, type, spacing and motion come from tokens in `lib/ui/tokens.dart`; the theme is built once in `lib/ui/theme.dart` and read through `context.b` (`lib/ui/b_theme_extensions.dart`). Shared widgets live in `lib/ui/widgets/` (`BAppBar`, `BRow`, `BPanel`, `BSectionHeader`, `BButton`, `BProgress`, sheets and dialogs) and charts in `lib/ui/charts/`.
+
+Rules the screens follow: no blur or shadows, lists are lazy (`ListView.builder` or slivers, no `shrinkWrap`), a refresh with unchanged data does not call `setState`, painters cache their `Paint`, `Path` and `TextPainter` objects per data version, and animations use transform or opacity only and honour reduced motion. `lib/core/ui/` still holds a few compatibility shims (`GlassCard`, `AppSection`, `StatusGlowChip`, `GlassProgressBar`, `GlassTokens`) that new code should not use.
 
 ## License
 
