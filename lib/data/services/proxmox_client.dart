@@ -45,6 +45,7 @@ class ProxmoxClient {
     this.apiTokenId = '',
     this.apiTokenSecret = '',
     this.ignoreCertificateErrors = false,
+    this.ticketRenewAfter = const Duration(minutes: 90),
   }) : _httpClient = HttpClient() {
     _httpClient.connectionTimeout = const Duration(seconds: 15);
     // One keep-alive client per server: connections stay open between the
@@ -63,9 +64,14 @@ class ProxmoxClient {
   final String apiTokenId;
   final String apiTokenSecret;
   final bool ignoreCertificateErrors;
+
+  /// PVE tickets are valid for two hours; renew well before that.
+  final Duration ticketRenewAfter;
   final HttpClient _httpClient;
   String? _ticket;
   String? _csrfToken;
+  DateTime? _ticketIssuedAt;
+  Future<bool>? _sessionRefresh;
   bool _apiTokenAuthenticated = false;
   final Map<String, NodeThermalState> _nodeThermalStateCache =
       <String, NodeThermalState>{};
@@ -121,9 +127,11 @@ class ProxmoxClient {
         apiTokenId: apiTokenId,
         apiTokenSecret: apiTokenSecret,
         ignoreCertificateErrors: ignoreCertificateErrors,
+        ticketRenewAfter: ticketRenewAfter,
       )
       .._ticket = _ticket
       .._csrfToken = _csrfToken
+      .._ticketIssuedAt = _ticketIssuedAt
       .._apiTokenAuthenticated = _apiTokenAuthenticated;
   }
 
@@ -1410,6 +1418,55 @@ class ProxmoxClient {
     String? authTicket,
     String? csrfToken,
   }) async {
+    final usesSessionTicket = needsAuth && authTicket == null && !usesApiToken;
+    if (usesSessionTicket && _ticketNeedsRenewal) {
+      await _refreshSession();
+    }
+    final sentTicket = _ticket;
+
+    Future<Map<String, dynamic>> send() => _send(
+      method,
+      path,
+      body: body,
+      queryParameters: queryParameters,
+      needsAuth: needsAuth,
+      authTicket: authTicket,
+      csrfToken: csrfToken,
+    );
+
+    if (!usesSessionTicket || sentTicket == null) {
+      return send();
+    }
+
+    try {
+      try {
+        return await send();
+      } on ProxmoxApiException catch (error) {
+        if (error.code != ProxmoxErrorCode.sessionExpired ||
+            !await _refreshSession(failedTicket: sentTicket)) {
+          rethrow;
+        }
+      }
+      return await send();
+    } on ProxmoxApiException catch (error) {
+      if (error.code == ProxmoxErrorCode.sessionExpired &&
+          _ticket == sentTicket) {
+        _ticket = null;
+        _csrfToken = null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Map<String, String>? body,
+    Map<String, String>? queryParameters,
+    bool needsAuth = true,
+    String? authTicket,
+    String? csrfToken,
+  }) async {
     final uri = _apiUri(path, queryParameters: queryParameters);
     final request = await _httpClient
         .openUrl(method, uri)
@@ -1494,6 +1551,10 @@ class ProxmoxClient {
     if (response.statusCode == HttpStatus.unauthorized &&
         needsAuth &&
         hasActiveSession) {
+      if (!usesApiToken && authTicket == null) {
+        // _request decides whether the ticket can be renewed.
+        throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+      }
       _ticket = null;
       _csrfToken = null;
       _apiTokenAuthenticated = false;
@@ -1526,6 +1587,59 @@ class ProxmoxClient {
 
     if (_ticket == null || _csrfToken == null) {
       throw const ProxmoxApiException(ProxmoxErrorCode.loginTicketMissing);
+    }
+    _ticketIssuedAt = DateTime.now();
+  }
+
+  bool get _ticketNeedsRenewal {
+    final issuedAt = _ticketIssuedAt;
+    return _ticket != null &&
+        issuedAt != null &&
+        DateTime.now().difference(issuedAt) >= ticketRenewAfter;
+  }
+
+  /// Gets a fresh ticket without asking the user again. [failedTicket] is the
+  /// ticket a request was rejected with; if another request already replaced
+  /// it, there is nothing left to do.
+  Future<bool> _refreshSession({String? failedTicket}) {
+    final current = _ticket;
+    if (failedTicket != null && current != null && current != failedTicket) {
+      return Future.value(true);
+    }
+    return _sessionRefresh ??= _renewSession().whenComplete(() {
+      _sessionRefresh = null;
+    });
+  }
+
+  Future<bool> _renewSession() async {
+    final ticket = _ticket;
+    if (ticket != null) {
+      try {
+        // PVE accepts the current ticket as the password of a renewal.
+        final response = await _request(
+          'POST',
+          '/access/ticket',
+          body: {'username': userId, 'password': ticket},
+          needsAuth: false,
+        );
+        final data = _loginData(response);
+        if (!_boolValue(data['NeedTFA']) &&
+            !_isTicketChallenge(data['ticket'])) {
+          _storeLoginData(data);
+          return true;
+        }
+      } on Object {
+        // Fall through to a plain login.
+      }
+    }
+    if (password.isEmpty) {
+      return false;
+    }
+    try {
+      await login();
+      return true;
+    } on Object {
+      return false;
     }
   }
 

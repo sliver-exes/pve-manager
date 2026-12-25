@@ -107,6 +107,141 @@ void main() {
     },
   );
 
+  group('ticket renewal', () {
+    late HttpServer server;
+    late List<String> calls;
+    late Map<String, String> lastBody;
+    late String? resourcesTicket;
+    var validTicket = 'ticket-1';
+    var renewable = true;
+    var loginNeedsTfa = false;
+
+    setUp(() async {
+      calls = [];
+      lastBody = {};
+      validTicket = 'ticket-1';
+      renewable = true;
+      loginNeedsTfa = false;
+      resourcesTicket = null;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        calls.add('${request.method} ${request.uri.path}');
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/api2/json/access/ticket') {
+          lastBody = Uri.splitQueryString(
+            await utf8.decoder.bind(request).join(),
+          );
+          final renewing = lastBody['password']!.startsWith('ticket-');
+          if (loginNeedsTfa || (renewing && !renewable)) {
+            request.response.statusCode = HttpStatus.unauthorized;
+            request.response.write(jsonEncode({'message': 'no'}));
+          } else {
+            validTicket = 'ticket-${calls.length}';
+            request.response.write(
+              jsonEncode({
+                'data': {
+                  'ticket': validTicket,
+                  'CSRFPreventionToken': 'csrf',
+                },
+              }),
+            );
+          }
+        } else {
+          final cookie = request.headers.value(HttpHeaders.cookieHeader);
+          resourcesTicket = cookie?.replaceFirst('PVEAuthCookie=', '');
+          if (resourcesTicket != validTicket) {
+            request.response.statusCode = HttpStatus.unauthorized;
+          }
+          request.response.write(jsonEncode({'data': []}));
+        }
+        await request.response.close();
+      });
+    });
+
+    tearDown(() => server.close(force: true));
+
+    ProxmoxClient newClient({
+      Duration renewAfter = const Duration(minutes: 90),
+    }) => ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+      ticketRenewAfter: renewAfter,
+    );
+
+    test('renews an old ticket before the next request', () async {
+      final client = newClient(renewAfter: Duration.zero);
+      addTearDown(client.close);
+      await client.login();
+      await client.getResources();
+
+      expect(calls, [
+        'POST /api2/json/access/ticket',
+        'POST /api2/json/access/ticket',
+        'GET /api2/json/cluster/resources',
+      ]);
+      expect(lastBody['password'], 'ticket-1');
+      expect(resourcesTicket, validTicket);
+    });
+
+    test('renews with the ticket after a 401 and retries once', () async {
+      final client = newClient();
+      addTearDown(client.close);
+      await client.login();
+      validTicket = 'ticket-server-side';
+
+      await client.getResources();
+
+      expect(calls, [
+        'POST /api2/json/access/ticket',
+        'GET /api2/json/cluster/resources',
+        'POST /api2/json/access/ticket',
+        'GET /api2/json/cluster/resources',
+      ]);
+      expect(client.hasActiveSession, isTrue);
+    });
+
+    test('falls back to the stored password when renewal is refused', () async {
+      final client = newClient();
+      addTearDown(client.close);
+      await client.login();
+      validTicket = 'ticket-server-side';
+      renewable = false;
+
+      await client.getResources();
+
+      expect(lastBody['password'], 'secret');
+      expect(client.hasActiveSession, isTrue);
+    });
+
+    test('accounts that need a second factor end in sessionExpired', () async {
+      final client = newClient();
+      addTearDown(client.close);
+      await client.login();
+      validTicket = 'ticket-server-side';
+      loginNeedsTfa = true;
+
+      await expectLater(
+        client.getResources(),
+        throwsA(
+          isA<ProxmoxApiException>().having(
+            (error) => error.code,
+            'code',
+            ProxmoxErrorCode.sessionExpired,
+          ),
+        ),
+      );
+      expect(client.hasActiveSession, isFalse);
+
+      calls.clear();
+      await expectLater(
+        client.getResources(),
+        throwsA(isA<ProxmoxApiException>()),
+      );
+      expect(calls, isEmpty);
+    });
+  });
+
   test('api token loads disk temperatures through PVE disk APIs', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(server.close);
