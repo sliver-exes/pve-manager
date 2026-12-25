@@ -73,6 +73,7 @@ class _HistoryState {
   });
 
   final PerformanceHistoryData? data;
+
   /// The timeframe [data] was loaded for.
   final String? timeframe;
   final Object? error;
@@ -259,8 +260,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       }
       _historyFetchedAt = DateTime.now();
       final signature = _historySignature(points);
-      if (signature != _historySignatureShown ||
-          _history.value.data == null) {
+      if (signature != _historySignatureShown || _history.value.data == null) {
         _historySignatureShown = signature;
         _history.value = _HistoryState(
           timeframe: requestedTimeframe,
@@ -749,7 +749,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       return Semantics(
         liveRegion: true,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
           child: Row(
             key: const Key('guestPendingAction'),
             mainAxisAlignment: MainAxisAlignment.center,
@@ -942,13 +944,11 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       leading: const Icon(Icons.history_rounded),
       title: Text(l10n.tasks),
       trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => Navigator.of(context, rootNavigator: widget.embedded)
-          .push<void>(
+      onTap: () =>
+          Navigator.of(context, rootNavigator: widget.embedded).push<void>(
             MaterialPageRoute<void>(
-              builder: (_) => GuestTasksScreen(
-                client: widget.client,
-                guest: widget.guest,
-              ),
+              builder: (_) =>
+                  GuestTasksScreen(client: widget.client, guest: widget.guest),
             ),
           ),
     );
@@ -969,7 +969,10 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
-            child: _GuestHeader(view: _view, actionBar: _buildActionBar(context)),
+            child: _GuestHeader(
+              view: _view,
+              actionBar: _buildActionBar(context),
+            ),
           ),
           SliverToBoxAdapter(
             child: ValueListenableBuilder<String>(
