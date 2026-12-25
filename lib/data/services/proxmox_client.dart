@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
 import 'package:pve_manager/core/security/certificate_pin.dart';
@@ -921,13 +922,12 @@ class ProxmoxClient {
       return const PagedResult<NodeTask>(items: <NodeTask>[], hasMore: false);
     }
 
-    final items = data
-        .whereType<Map<String, dynamic>>()
+    // The fallback answer is the whole task list, so cut it before mapping.
+    final rows = data.whereType<Map<String, dynamic>>();
+    final items = (response.usedFallback ? rows.take(limit) : rows)
         .map(NodeTask.fromJson)
         .toList();
-    final visibleItems = response.usedFallback
-        ? items.take(limit).toList()
-        : items;
+    final visibleItems = items;
 
     return PagedResult<NodeTask>(
       items: visibleItems,
@@ -1541,6 +1541,31 @@ class ProxmoxClient {
     };
   }
 
+  /// Largest response body the client accepts. A real cluster answer is far
+  /// below this; the cap stops a hostile host from streaming the app out of
+  /// memory inside the request timeout.
+  static const int _maxResponseBytes = 24 * 1024 * 1024;
+
+  Future<String> _readCappedBody(HttpClientResponse response) async {
+    if (response.contentLength > _maxResponseBytes) {
+      throw ProxmoxApiException(
+        ProxmoxErrorCode.requestFailed,
+        values: {'statusCode': response.statusCode},
+      );
+    }
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response) {
+      bytes.add(chunk);
+      if (bytes.length > _maxResponseBytes) {
+        throw ProxmoxApiException(
+          ProxmoxErrorCode.requestFailed,
+          values: {'statusCode': response.statusCode},
+        );
+      }
+    }
+    return utf8.decode(bytes.takeBytes());
+  }
+
   Future<_ApiResponse> _getWithParameterFallback(
     String path, {
     Map<String, String>? queryParameters,
@@ -1703,7 +1728,7 @@ class ProxmoxClient {
     final String content;
     try {
       response = await request.close().timeout(timeout);
-      content = await response.transform(utf8.decoder).join().timeout(timeout);
+      content = await _readCappedBody(response).timeout(timeout);
     } on TimeoutException {
       request.abort();
       rethrow;
