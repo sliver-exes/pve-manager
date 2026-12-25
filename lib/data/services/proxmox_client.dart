@@ -100,6 +100,7 @@ class ProxmoxClient {
   final Duration ticketRenewAfter;
   final HttpClient _httpClient;
   final DateTime Function() _now;
+  bool _closed = false;
   String? _ticket;
   String? _csrfToken;
   DateTime? _ticketIssuedAt;
@@ -1529,6 +1530,7 @@ class ProxmoxClient {
   }
 
   void close() {
+    _closed = true;
     _nodeThermalStateCache.clear();
     _guestDiskUsageCache.clear();
     _httpClient.close(force: true);
@@ -1610,6 +1612,11 @@ class ProxmoxClient {
     String? authTicket,
     String? csrfToken,
   }) async {
+    // Background work (task polls, preloads) can outlive close(); fail with a
+    // handled error instead of the raw StateError from the closed HttpClient.
+    if (_closed) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+    }
     final timeout = needsAuth && method != 'GET' && method != 'OPTIONS'
         ? _writeTimeout
         : _requestTimeout;
@@ -1743,20 +1750,23 @@ class ProxmoxClient {
   }
 
   void _storeLoginData(Map<String, dynamic> data) {
-    _ticket = data['ticket']?.toString();
-    _csrfToken = data['CSRFPreventionToken']?.toString();
+    final ticket = data['ticket']?.toString();
+    final csrfToken = data['CSRFPreventionToken']?.toString();
 
-    if (_ticket == null || _csrfToken == null) {
+    // Validate first so a bad response never replaces a working session.
+    if (ticket == null || csrfToken == null) {
       throw const ProxmoxApiException(ProxmoxErrorCode.loginTicketMissing);
     }
-    _ticketIssuedAt = DateTime.now();
+    _ticket = ticket;
+    _csrfToken = csrfToken;
+    _ticketIssuedAt = _now();
   }
 
   bool get _ticketNeedsRenewal {
     final issuedAt = _ticketIssuedAt;
     return _ticket != null &&
         issuedAt != null &&
-        DateTime.now().difference(issuedAt) >= ticketRenewAfter;
+        _now().difference(issuedAt) >= ticketRenewAfter;
   }
 
   /// Gets a fresh ticket without asking the user again. [failedTicket] is the

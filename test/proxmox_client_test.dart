@@ -62,6 +62,32 @@ void main() {
     },
   );
 
+  test('requests after close() fail with sessionExpired, not StateError', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    server.listen((request) async {
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+    );
+    client.close();
+
+    await expectLater(
+      client.getResources(),
+      throwsA(
+        isA<ProxmoxApiException>().having(
+          (error) => error.code,
+          'code',
+          ProxmoxErrorCode.sessionExpired,
+        ),
+      ),
+    );
+  });
+
   test('reports an expired session for a 401 with a non-JSON body', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(server.close);
