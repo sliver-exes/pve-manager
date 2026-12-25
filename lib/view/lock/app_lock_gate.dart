@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
@@ -22,12 +25,35 @@ class AppLockGate extends StatefulWidget {
   final Widget child;
   final DateTime Function() clock;
 
+  /// True while a gate is covering the app. The gate sits above the
+  /// Navigator, where no PopScope can reach it, so the app root reads this
+  /// from its own WidgetsBindingObserver.didPopRoute (see PveManagerApp) and
+  /// swallows back while locked. It has to be the root: WidgetsApp registers
+  /// its own observer in initState, and observers run in registration order,
+  /// so one registered from this gate would see back after the Navigator.
+  static bool get isLocked => _lockedNow;
+  static var _lockedNow = false;
+
   @override
   State<AppLockGate> createState() => _AppLockGateState();
 }
 
 class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
-  var _locked = true; // Covered until settings say otherwise.
+  var _lockedValue = true; // Covered until settings say otherwise.
+
+  bool get _locked => _lockedValue;
+  set _locked(bool value) {
+    _lockedValue = value;
+    AppLockGate._lockedNow = value;
+    if (value) {
+      // The covered app must not keep the IME or a hardware keyboard.
+      FocusManager.instance.primaryFocus?.unfocus();
+      // Keep back going through the framework (and so the root handler)
+      // even when the hidden navigator is at its root.
+      unawaited(SystemNavigator.setFrameworkHandlesBack(true));
+    }
+  }
+
   var _authenticating = false;
   var _failed = false;
   DateTime? _backgroundedAt;
@@ -37,6 +63,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _locked = true;
     WidgetsBinding.instance.addObserver(this);
     _c.addListener(_onControllerChanged);
     // After the first frame, so the lock screen can read the localizations.
@@ -52,6 +79,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    AppLockGate._lockedNow = false;
     WidgetsBinding.instance.removeObserver(this);
     _c.removeListener(_onControllerChanged);
     super.dispose();
@@ -124,7 +152,14 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ExcludeSemantics(excluding: _locked, child: widget.child),
+        // Covered app: no semantics, no focus, no animation ticks.
+        ExcludeSemantics(
+          excluding: _locked,
+          child: ExcludeFocus(
+            excluding: _locked,
+            child: TickerMode(enabled: !_locked, child: widget.child),
+          ),
+        ),
         if (_locked)
           Positioned.fill(
             child: _LockScreen(
