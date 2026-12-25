@@ -1603,10 +1603,10 @@ class ProxmoxClient {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = decoded['message']?.toString();
+      final message = _errorMessage(decoded);
       throw ProxmoxApiException(
         ProxmoxErrorCode.requestFailed,
-        message: message == null || message.isEmpty ? null : message,
+        message: message,
         values: {'statusCode': response.statusCode},
       );
     }
@@ -1629,6 +1629,18 @@ class ProxmoxClient {
     } on Object {
       return false;
     }
+  }
+
+  /// PVE puts the per-field reasons of a 400 in `errors`, next to a generic
+  /// `message`. The message stays first so callers can still match on it.
+  static String? _errorMessage(Map<String, dynamic> body) {
+    final message = body['message']?.toString() ?? '';
+    final errors = body['errors'];
+    final details = errors is Map
+        ? errors.entries.map((entry) => '${entry.key}: ${entry.value}')
+        : const Iterable<String>.empty();
+    final text = [if (message.isNotEmpty) message, ...details].join('\n');
+    return text.isEmpty ? null : text;
   }
 
   Map<String, dynamic> _loginData(Map<String, dynamic> response) {

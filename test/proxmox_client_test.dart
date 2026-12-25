@@ -1215,6 +1215,52 @@ void main() {
     expect(schema.isEditable('memory'), isFalse);
   });
 
+  test('a 400 lists the rejected fields after the message', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path == '/api2/json/access/permissions') {
+        request.response.write(jsonEncode({'data': {}}));
+      } else {
+        request.response.statusCode = HttpStatus.badRequest;
+        request.response.write(
+          jsonEncode({
+            'message': 'Parameter verification failed.',
+            'errors': {'memory': 'value must be integer'},
+          }),
+        );
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: '',
+      authMode: ProxmoxAuthMode.apiToken,
+      apiTokenId: 'mobile',
+      apiTokenSecret: 'token-secret',
+    );
+    addTearDown(client.close);
+    await client.login();
+
+    await expectLater(
+      client.executeNodePowerAction('pve', NodePowerAction.reboot),
+      throwsA(
+        isA<ProxmoxApiException>().having(
+          (error) => error.message,
+          'message',
+          allOf(
+            startsWith('Parameter verification failed.'),
+            contains('memory: value must be integer'),
+          ),
+        ),
+      ),
+    );
+  });
+
   group('expired ticket', () {
     late HttpServer server;
     late String validTicket;
