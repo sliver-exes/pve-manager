@@ -732,17 +732,33 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     GuestAction? pending,
   ) {
     if (pending != null) {
-      return Row(
-        key: const Key('guestPendingAction'),
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
+      // Same height as the BButton it replaces (48 dp with its hit area), so
+      // the header does not shift when an action starts or ends.
+      return Semantics(
+        liveRegion: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+          child: Row(
+            key: const Key('guestPendingAction'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const ExcludeSemantics(
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  _pendingLabel(l10n, pending),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Text(_pendingLabel(l10n, pending)),
-        ],
+        ),
       );
     }
     if (guest.template) {
