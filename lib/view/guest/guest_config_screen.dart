@@ -1007,7 +1007,7 @@ class _ConfigRow extends StatelessWidget {
     final b = context.b;
     final row = BRow(
       leading: Icon(icon),
-      title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(value, maxLines: 3, overflow: TextOverflow.ellipsis),
       trailing:
           trailing ??
