@@ -1081,7 +1081,9 @@ class ProxmoxClient {
   }
 
   /// Polls the task until it stops or [timeout] passes. Returns the last
-  /// status seen (still running when it timed out).
+  /// status seen (still running when it timed out). A failed poll is retried
+  /// up to [_taskPollRetries] times, since the task keeps running on the
+  /// server; a lost session or a missing permission is raised at once.
   Future<TaskStatus> waitForTask(
     String node,
     String upid, {
@@ -1090,14 +1092,34 @@ class ProxmoxClient {
     void Function(TaskStatus status)? onStatus,
   }) async {
     final deadline = DateTime.now().add(timeout);
+    var failedPolls = 0;
     while (true) {
-      final status = await getTaskStatus(node, upid);
+      final TaskStatus status;
+      try {
+        status = await getTaskStatus(node, upid);
+      } on Object catch (error) {
+        if (_isFatalPollError(error) || ++failedPolls > _taskPollRetries) {
+          rethrow;
+        }
+        await Future<void>.delayed(interval);
+        continue;
+      }
+      failedPolls = 0;
       onStatus?.call(status);
       if (!status.isRunning || !DateTime.now().isBefore(deadline)) {
         return status;
       }
       await Future<void>.delayed(interval);
     }
+  }
+
+  static const int _taskPollRetries = 3;
+
+  static bool _isFatalPollError(Object error) {
+    return error is ProxmoxApiException &&
+        (error.code == ProxmoxErrorCode.sessionExpired ||
+            (error.code == ProxmoxErrorCode.requestFailed &&
+                error.values['statusCode'] == HttpStatus.forbidden));
   }
 
   Future<TaskStatus> getTaskStatus(String node, String upid) async {
