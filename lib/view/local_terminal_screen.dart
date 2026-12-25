@@ -1042,43 +1042,43 @@ class TerminalExtraKeysBar extends StatelessWidget {
         color: terminalShortcutBarBackgroundColor(colorScheme),
         border: Border(top: BorderSide(color: context.b.line)),
       ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _TerminalShortcutRow(
-              children: [
-                key('ESC', TerminalSpecialKey.escape),
-                text('/'),
-                text('|'),
-                key('HOME', TerminalSpecialKey.home),
-                key('↑', TerminalSpecialKey.arrowUp),
-                key('END', TerminalSpecialKey.end),
-                key('PGUP', TerminalSpecialKey.pageUp),
-                TerminalShortcutTile.button(
-                  label: 'FN',
-                  onPressed: onFocusKeyboard,
-                ),
-              ],
-            ),
-            _TerminalShortcutRow(
-              children: [
-                key('TAB', TerminalSpecialKey.tab),
-                sticky('CTRL', ctrl, onToggleCtrl),
-                sticky('ALT', alt, onToggleAlt),
-                key('←', TerminalSpecialKey.arrowLeft),
-                key('↓', TerminalSpecialKey.arrowDown),
-                key('→', TerminalSpecialKey.arrowRight),
-                key('PGDN', TerminalSpecialKey.pageDown),
-                TerminalShortcutTile.icon(
-                  icon: Icons.keyboard_alt_rounded,
-                  onPressed: onToggleKeyboard,
-                ),
-              ],
-            ),
-          ],
-        ),
+      // No SafeArea: the screen already seats the bar above the navigation
+      // bar (Positioned bottom = max(keyboard, nav inset)); padding again
+      // here doubled the inset.
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _TerminalShortcutRow(
+            children: [
+              key('ESC', TerminalSpecialKey.escape),
+              text('/'),
+              text('|'),
+              key('HOME', TerminalSpecialKey.home),
+              key('↑', TerminalSpecialKey.arrowUp),
+              key('END', TerminalSpecialKey.end),
+              key('PGUP', TerminalSpecialKey.pageUp),
+              TerminalShortcutTile.button(
+                label: 'FN',
+                onPressed: onFocusKeyboard,
+              ),
+            ],
+          ),
+          _TerminalShortcutRow(
+            children: [
+              key('TAB', TerminalSpecialKey.tab),
+              sticky('CTRL', ctrl, onToggleCtrl),
+              sticky('ALT', alt, onToggleAlt),
+              key('←', TerminalSpecialKey.arrowLeft),
+              key('↓', TerminalSpecialKey.arrowDown),
+              key('→', TerminalSpecialKey.arrowRight),
+              key('PGDN', TerminalSpecialKey.pageDown),
+              TerminalShortcutTile.icon(
+                icon: Icons.keyboard_alt_rounded,
+                onPressed: onToggleKeyboard,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
