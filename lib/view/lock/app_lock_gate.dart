@@ -100,6 +100,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     try {
       // No screen lock on the device any more means there is nothing to ask.
       ok = !await _c.isAuthAvailable() || await _c.authenticate(reason);
+    } on Object {
+      // The check failed, which is not the same as "no screen lock".
+      ok = false;
     } finally {
       _authenticating = false;
     }

@@ -31,7 +31,12 @@ class SecuritySettingsSection extends StatelessWidget {
     }
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final available = await c.isAuthAvailable();
+    var available = false;
+    try {
+      available = await c.isAuthAvailable();
+    } on Object {
+      // Treated as unavailable.
+    }
     if (!available) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.appLockUnavailable)));
       return;

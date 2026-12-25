@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
@@ -50,6 +51,12 @@ class RemoteConsoleActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
+        if (intent.getBooleanExtra(EXTRA_SECURE, false)) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
+            )
+        }
 
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "Console"
         val url = intent.getStringExtra(EXTRA_URL) ?: ""
@@ -500,6 +507,7 @@ class RemoteConsoleActivity : Activity() {
         const val EXTRA_AUTH_COOKIE = "authCookie"
         const val EXTRA_AUTH_COOKIE_NAME = "authCookieName"
         const val EXTRA_TERMINAL_MODE = "terminalMode"
+        const val EXTRA_SECURE = "secure"
         const val EXTRA_IGNORE_CERTIFICATE_ERRORS = "ignoreCertificateErrors"
         const val EXTRA_LOAD_FAILED_TEMPLATE = "loadFailedTemplate"
         const val EXTRA_UNKNOWN_ERROR_MESSAGE = "unknownErrorMessage"

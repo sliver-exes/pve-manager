@@ -12,6 +12,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var activeToast: Toast? = null
     private var consoleResult: MethodChannel.Result? = null
+    private var secureWindow = false
     private var linksChannel: MethodChannel? = null
     private var initialLink: String? = null
 
@@ -85,7 +86,8 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
-        // "Hide content in recent apps": toggles FLAG_SECURE on this window.
+        // "Hide content in recent apps": toggles FLAG_SECURE on this window
+        // and is handed on to the console activity.
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "pve_manager/privacy"
@@ -94,7 +96,8 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
-            if (call.argument<Boolean>("secure") == true) {
+            secureWindow = call.argument<Boolean>("secure") == true
+            if (secureWindow) {
                 window.setFlags(
                     WindowManager.LayoutParams.FLAG_SECURE,
                     WindowManager.LayoutParams.FLAG_SECURE
@@ -135,6 +138,7 @@ class MainActivity : FlutterFragmentActivity() {
 
             val intent = Intent(this, RemoteConsoleActivity::class.java).apply {
                 putExtra(RemoteConsoleActivity.EXTRA_TITLE, title)
+                putExtra(RemoteConsoleActivity.EXTRA_SECURE, secureWindow)
                 putExtra(RemoteConsoleActivity.EXTRA_URL, url)
                 putExtra(RemoteConsoleActivity.EXTRA_COOKIE_DOMAIN, cookieDomain)
                 putExtra(RemoteConsoleActivity.EXTRA_AUTH_COOKIE, authCookie)

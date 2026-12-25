@@ -30,10 +30,15 @@ class AppLockController extends ChangeNotifier {
   Future<void> load() async {
     try {
       enabled = await _settings.getAppLockEnabled();
+    } on Object {
+      // The stored choice is unreadable: stay locked rather than open.
+      enabled = true;
+    }
+    try {
       timeout = await _settings.getAppLockTimeout();
       hideInRecents = await _settings.getHideInRecents();
     } on Object {
-      // Keep the defaults (lock off).
+      // Keep the defaults for the timeout and recents privacy.
     }
     loaded = true;
     await _applySecureFlag();
@@ -41,13 +46,9 @@ class AppLockController extends ChangeNotifier {
   }
 
   /// Whether the device has a PIN, pattern, password or biometrics set up.
-  Future<bool> isAuthAvailable() async {
-    try {
-      return await _auth.isDeviceSupported();
-    } on Object {
-      return false;
-    }
-  }
+  /// Throws when the check itself fails, so callers can tell that apart from
+  /// a clean "no".
+  Future<bool> isAuthAvailable() => _auth.isDeviceSupported();
 
   /// Prompts for device credentials (biometrics or PIN/pattern/password).
   Future<bool> authenticate(String reason) async {
@@ -64,7 +65,11 @@ class AppLockController extends ChangeNotifier {
   /// Turns the lock on only after the user proves they can authenticate.
   /// Returns false (and leaves it off) when that is not possible.
   Future<bool> enable(String reason) async {
-    if (!await isAuthAvailable() || !await authenticate(reason)) {
+    try {
+      if (!await isAuthAvailable() || !await authenticate(reason)) {
+        return false;
+      }
+    } on Object {
       return false;
     }
     enabled = true;
