@@ -174,10 +174,13 @@ class _AccentChoiceChip extends StatelessWidget {
                       child: const SizedBox(width: 10, height: 10),
                     ),
                     const SizedBox(width: AppSpace.sm),
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: selected ? b.fg : b.fg2,
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: selected ? b.fg : b.fg2),
                       ),
                     ),
                   ],
