@@ -3093,6 +3093,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Includes Termux terminal-emulator and terminal-view (Apache-2.0)'**
   String get licensesSubtitle;
+
+  /// No description provided for @terminalKeySlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Slash'**
+  String get terminalKeySlash;
+
+  /// No description provided for @terminalKeyPipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical bar'**
+  String get terminalKeyPipe;
+
+  /// No description provided for @terminalKeyUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up arrow'**
+  String get terminalKeyUp;
+
+  /// No description provided for @terminalKeyDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Down arrow'**
+  String get terminalKeyDown;
+
+  /// No description provided for @terminalKeyLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left arrow'**
+  String get terminalKeyLeft;
+
+  /// No description provided for @terminalKeyRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right arrow'**
+  String get terminalKeyRight;
+
+  /// No description provided for @terminalKeyPageUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Page up'**
+  String get terminalKeyPageUp;
+
+  /// No description provided for @terminalKeyPageDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Page down'**
+  String get terminalKeyPageDown;
+
+  /// No description provided for @terminalKeyHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get terminalKeyHome;
+
+  /// No description provided for @terminalKeyEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get terminalKeyEnd;
+
+  /// No description provided for @terminalKeyFocusKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Show keyboard'**
+  String get terminalKeyFocusKeyboard;
+
+  /// No description provided for @terminalKeyToggleKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Show or hide keyboard'**
+  String get terminalKeyToggleKeyboard;
+
+  /// No description provided for @terminalMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get terminalMoreActions;
 }
 
 class _AppLocalizationsDelegate
