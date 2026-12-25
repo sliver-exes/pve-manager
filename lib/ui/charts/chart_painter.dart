@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -17,6 +19,7 @@ class ChartStyle {
     required this.tooltipFill,
     required this.tooltipBorder,
     required this.valueColor,
+    this.textScaler = TextScaler.noScaling,
   });
 
   final List<Color> colors;
@@ -30,6 +33,11 @@ class ChartStyle {
   final Color tooltipFill;
   final Color tooltipBorder;
   final Color valueColor;
+
+  /// The user's text scale; axis labels cap it at [maxAxisScale].
+  final TextScaler textScaler;
+
+  static const double maxAxisScale = 1.6;
 
   /// 2 px for one or two series, 1.5 px when three or more share a chart.
   double lineWidth(int seriesCount) => seriesCount >= 3 ? 1.5 : 2;
@@ -45,7 +53,8 @@ class ChartStyle {
       textStyle == other.textStyle &&
       tooltipFill == other.tooltipFill &&
       tooltipBorder == other.tooltipBorder &&
-      valueColor == other.valueColor;
+      valueColor == other.valueColor &&
+      textScaler == other.textScaler;
 
   @override
   int get hashCode => Object.hash(
@@ -55,7 +64,9 @@ class ChartStyle {
     surfaceColor,
     textStyle,
     tooltipFill,
+    tooltipBorder,
     valueColor,
+    textScaler,
   );
 }
 
@@ -85,29 +96,38 @@ class ChartLayout {
     List<ChartSeries> series,
     ChartStyle style,
   ) {
-    final plot = ChartGeometry.plot(size);
     final compact = ChartGeometry.isCompact(size);
+    final scaler = style.textScaler.clamp(maxScaleFactor: ChartStyle.maxAxisScale);
     final labelStyle = style.textStyle.copyWith(
       color: style.labelColor,
       fontSize: compact ? 10 : style.textStyle.fontSize,
     );
     final yLabels = <ChartLabel>[];
     final xLabels = <ChartLabel>[];
+    var plot = ChartGeometry.plot(size);
     if (plot.width <= 0 || plot.height <= 0 || series.isEmpty) {
       return ChartLayout._(plot, yLabels, xLabels);
     }
     final top = series.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
+
+    // Measure first: the gutters follow the widest y label and the tallest
+    // x label, so scaled text never paints outside the chart.
+    final yPainters = <TextPainter>[];
+    var widest = 0.0;
     for (var i = 0; i <= _gridLines; i++) {
-      final y = plot.top + plot.height * i / _gridLines;
       final p = TextPainter(
         text: TextSpan(text: style.valueLabel(top * (1 - i / _gridLines)), style: labelStyle),
         textDirection: TextDirection.ltr,
+        textScaler: scaler,
         maxLines: 1,
-      )..layout();
-      final py = (y - p.height / 2).clamp(0.0, plot.bottom - p.height);
-      yLabels.add(ChartLabel(p, Offset(plot.left - 8 - p.width, py)));
+        ellipsis: '\u2026',
+      )..layout(maxWidth: math.max(0.0, size.width / 2 - 10));
+      widest = math.max(widest, p.width);
+      yPainters.add(p);
     }
     final stamps = series.first.timestamps;
+    final xPainters = <(int, TextPainter)>[];
+    var tallest = 0.0;
     if (stamps.isNotEmpty) {
       final last = stamps.length - 1;
       final indexes = last <= 0 ? const <int>[0] : (<int>{0, last ~/ 2, last}.toList()..sort());
@@ -115,17 +135,44 @@ class ChartLayout {
         if (stamps[index] <= 0) {
           continue;
         }
-        final ratio = stamps.length == 1 ? 0.5 : index / last;
-        final x = plot.left + plot.width * ratio;
         final p = TextPainter(
           text: TextSpan(text: ChartGeometry.timeLabel(stamps[index]), style: labelStyle),
           textDirection: TextDirection.ltr,
+          textScaler: scaler,
           maxLines: 2,
           textAlign: TextAlign.center,
-        )..layout(maxWidth: compact ? 46 : 58);
-        final left = (x - p.width / 2).clamp(plot.left, plot.right - p.width);
-        xLabels.add(ChartLabel(p, Offset(left, plot.bottom + 8)));
+        )..layout(maxWidth: (compact ? 46 : 58) * scaler.scale(1));
+        tallest = math.max(tallest, p.height);
+        xPainters.add((index, p));
       }
+    }
+    final minLeft = ChartGeometry.minLeft(size);
+    // Keep at least half the width for the plot; labels clamp to the edge.
+    final left = math.min(math.max(minLeft, widest + 10), size.width / 2);
+    final bottom = math.max(ChartGeometry.minBottom, tallest + 14);
+    plot = ChartGeometry.plot(size, left: left, bottom: bottom);
+    if (plot.width <= 0 || plot.height <= 0) {
+      for (final p in yPainters) {
+        p.dispose();
+      }
+      for (final e in xPainters) {
+        e.$2.dispose();
+      }
+      return ChartLayout._(plot, yLabels, xLabels);
+    }
+    for (var i = 0; i <= _gridLines; i++) {
+      final p = yPainters[i];
+      final y = plot.top + plot.height * i / _gridLines;
+      final py = (y - p.height / 2).clamp(0.0, math.max(0.0, plot.bottom - p.height)).toDouble();
+      final px = math.max(0.0, plot.left - 8 - p.width);
+      yLabels.add(ChartLabel(p, Offset(px, py)));
+    }
+    final last = stamps.length - 1;
+    for (final (index, p) in xPainters) {
+      final ratio = stamps.length == 1 ? 0.5 : index / last;
+      final x = plot.left + plot.width * ratio;
+      final l = (x - p.width / 2).clamp(plot.left, math.max(plot.left, plot.right - p.width)).toDouble();
+      xLabels.add(ChartLabel(p, Offset(l, plot.bottom + 8)));
     }
     return ChartLayout._(plot, yLabels, xLabels);
   }
@@ -528,6 +575,7 @@ class ChartTooltipCache {
         valueLabel: style.valueLabel,
         colors: style.colors,
         base: style.textStyle.copyWith(fontSize: 11),
+        textScaler: style.textScaler,
         valueColor: style.valueColor,
         nameColor: style.labelColor,
       );

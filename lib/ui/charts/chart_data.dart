@@ -75,11 +75,15 @@ class ChartGeometry {
 
   static bool isCompact(Size size) => size.width < 360;
 
-  static Rect plot(Size size) {
+  /// Default gutter widths; [left] and [bottom] grow with measured labels.
+  static double minLeft(Size size) => isCompact(size) ? 38.0 : 46.0;
+  static const double minBottom = 46;
+
+  static Rect plot(Size size, {double? left, double? bottom}) {
     final compact = isCompact(size);
-    final left = compact ? 38.0 : 46.0;
+    final l = left ?? minLeft(size);
     final right = compact ? 2.0 : 10.0;
-    return Rect.fromLTWH(left, 12, size.width - left - right, size.height - 12 - 46);
+    return Rect.fromLTWH(l, 12, size.width - l - right, size.height - 12 - (bottom ?? minBottom));
   }
 
   /// x of sample [i] of [count].

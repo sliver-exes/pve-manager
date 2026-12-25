@@ -22,10 +22,12 @@ class ChartTooltipLayout {
     required TextStyle base,
     required Color valueColor,
     required Color nameColor,
+    TextScaler textScaler = TextScaler.noScaling,
   }) {
     TextPainter text(String s, TextStyle style) => TextPainter(
       text: TextSpan(text: s, style: style),
       textDirection: TextDirection.ltr,
+      textScaler: textScaler,
       maxLines: 1,
     )..layout();
 

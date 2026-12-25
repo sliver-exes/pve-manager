@@ -143,7 +143,7 @@ class _BLineChartState extends State<BLineChart>
       return null;
     }
     return ChartGeometry.indexAt(
-      ChartGeometry.plot(size),
+      _cache.layout?.plot ?? ChartGeometry.plot(size),
       dx,
       s.first.values.length,
     );
@@ -200,6 +200,7 @@ class _BLineChartState extends State<BLineChart>
       tooltipFill: b.surf2,
       tooltipBorder: b.line,
       valueColor: b.fg,
+      textScaler: MediaQuery.textScalerOf(context),
     );
 
     final title = widget.semanticTitle;
