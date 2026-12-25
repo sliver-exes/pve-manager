@@ -101,10 +101,11 @@ class ProxmoxConsoleProxy {
     );
   }
 
-  Future<void> close() async {
-    if (_closed) {
-      return;
-    }
+  Future<void>? _closeFuture;
+
+  Future<void> close() => _closeFuture ??= _close();
+
+  Future<void> _close() async {
     _closed = true;
     _httpClient.close(force: true);
     await Future.wait(_sockets.toList().map(_closeSocket));
@@ -185,7 +186,10 @@ class ProxmoxConsoleProxy {
     final referer = request.headers.value(HttpHeaders.refererHeader);
     if (referer != null) {
       final localReferer = Uri.tryParse(referer);
-      if (localReferer != null && localReferer.origin == origin.origin) {
+      if (localReferer != null &&
+          localReferer.hasAuthority &&
+          (localReferer.scheme == 'http' || localReferer.scheme == 'https') &&
+          localReferer.origin == origin.origin) {
         upstream.headers.set(
           HttpHeaders.refererHeader,
           _origin.replace(path: localReferer.path, query: localReferer.query),

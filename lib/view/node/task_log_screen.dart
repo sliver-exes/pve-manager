@@ -31,7 +31,8 @@ class TaskLogScreen extends StatefulWidget {
   State<TaskLogScreen> createState() => _TaskLogScreenState();
 }
 
-class _TaskLogScreenState extends State<TaskLogScreen> {
+class _TaskLogScreenState extends State<TaskLogScreen>
+    with WidgetsBindingObserver {
   static const int _pageSize = 2000;
 
   List<TaskLogLine>? _lines;
@@ -48,14 +49,36 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
+    _startTimer();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = null;
     if (_running) {
       _timer = Timer.periodic(widget.refreshInterval, (_) => _load());
     }
   }
 
+  // No polling while the app is in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (_running && _timer == null) {
+        unawaited(_load());
+        _startTimer();
+      }
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _scroll.dispose();
     super.dispose();

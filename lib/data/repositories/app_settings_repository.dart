@@ -33,7 +33,17 @@ class AppSettingsRepository {
 
   Future<void> setAutoRefreshInterval(Duration interval) async {
     final preferences = await SharedPreferences.getInstance();
-    await preferences.setInt(_autoRefreshSecondsKey, interval.inSeconds);
+    if (!autoRefreshIntervalOptions.contains(interval)) {
+      throw ArgumentError.value(interval, 'interval', 'Unsupported interval');
+    }
+    final saved = await preferences.setInt(
+      _autoRefreshSecondsKey,
+      interval.inSeconds,
+    );
+    if (!saved) {
+      await preferences.reload();
+      throw StateError('Could not save the auto-refresh interval.');
+    }
   }
 
   static String preferDisplayKey(String serverId, int vmid) =>
