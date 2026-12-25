@@ -50,7 +50,9 @@ class NodeDetailScreen extends StatefulWidget {
 class _NodeDetailScreenState extends State<NodeDetailScreen> {
   late Future<_NodeDetailData> _detailFuture;
   RefreshScheduler? _scheduler;
-  bool _isDetailLoading = false;
+  // Loads in flight, and the id of the newest one; only the newest may publish.
+  int _detailsInFlight = 0;
+  int _detailGeneration = 0;
   bool _isExtendedThermalLoading = false;
   int _extendedThermalGeneration = 0;
   _NodeDetailData? _lastDetailData;
@@ -173,10 +175,10 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     scheduler.start();
   }
 
-  Future<_NodeDetailData> _loadDetail() async {
+  Future<_NodeDetailData> _loadDetail(int generation, String timeframe) async {
     final results = await Future.wait<Object>([
       widget.client.getNodeStatus(widget.node.name),
-      widget.client.getNodeRrdData(widget.node.name, timeframe: _timeframe),
+      widget.client.getNodeRrdData(widget.node.name, timeframe: timeframe),
     ]);
     final status = results[0] as NodeStatus;
     final cachedExtendedThermalState =
@@ -195,23 +197,27 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       thermalState: thermalState,
       rrdPoints: results[1] as List<NodeRrdPoint>,
     );
-    _lastDetailData = detail;
-    _loadExtendedThermalStateInBackground();
+    if (generation == _detailGeneration) {
+      _lastDetailData = detail;
+      _loadExtendedThermalStateInBackground();
+    }
     return detail;
   }
 
   Future<_NodeDetailData> _loadDetailTracked() async {
-    _isDetailLoading = true;
+    final generation = ++_detailGeneration;
+    final timeframe = _timeframe;
+    _detailsInFlight++;
     try {
-      return await _loadDetail();
+      return await _loadDetail(generation, timeframe);
     } finally {
-      _isDetailLoading = false;
+      _detailsInFlight--;
     }
   }
 
   /// Returns false when the refresh failed (drives the retry backoff).
   Future<bool> _refresh() async {
-    if (_isDetailLoading) {
+    if (_detailsInFlight > 0) {
       return true;
     }
 
@@ -259,7 +265,11 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
           thermalState: extendedThermalState,
         );
         _lastDetailData = updatedDetailData;
-        _detailFuture = Future<_NodeDetailData>.value(updatedDetailData);
+        // Never discard a load that is still in flight (it carries the
+        // current timeframe and already reads _extendedThermalState).
+        if (_detailsInFlight == 0) {
+          _detailFuture = Future<_NodeDetailData>.value(updatedDetailData);
+        }
       }
     } on Object {
       // Extended SMART temperatures are best-effort and should not block details.

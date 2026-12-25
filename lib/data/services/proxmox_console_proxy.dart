@@ -6,6 +6,22 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 
+/// Compares two strings without returning early at the first difference, so
+/// the time taken does not reveal how much of a guessed token matched.
+@visibleForTesting
+bool constantTimeEquals(String a, String b) {
+  final x = utf8.encode(a);
+  final y = utf8.encode(b);
+  var diff = x.length ^ y.length;
+  if (y.isEmpty) {
+    return diff == 0;
+  }
+  for (var i = 0; i < x.length; i++) {
+    diff |= x[i] ^ y[i % y.length];
+  }
+  return diff == 0;
+}
+
 /// Keeps PVE credentials and certificate handling out of the embedded browser.
 class ProxmoxConsoleProxy {
   ProxmoxConsoleProxy._(this._server, this._client)
@@ -99,7 +115,8 @@ class ProxmoxConsoleProxy {
     try {
       final requestOrigin = request.headers.value('origin');
       final authorized = request.cookies.any(
-        (cookie) => cookie.name == authCookieName && cookie.value == authCookie,
+        (cookie) => cookie.name == authCookieName &&
+            constantTimeEquals(cookie.value, authCookie),
       );
       if (_closed ||
           !authorized ||

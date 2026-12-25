@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/lock/app_lock_gate.dart';
 
@@ -43,7 +44,50 @@ class _FakeController extends AppLockController {
   }
 }
 
+class _FailingSettings implements AppSettingsRepository {
+  @override
+  Future<void> setAppLockEnabled(bool value) async =>
+      throw StateError('disk full');
+
+  @override
+  Future<void> setAppLockTimeout(AppLockTimeout value) async =>
+      throw StateError('disk full');
+
+  @override
+  Future<void> setHideInRecents(bool value) async =>
+      throw StateError('disk full');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _AuthOk extends AppLockController {
+  _AuthOk() : super(settings: _FailingSettings());
+
+  @override
+  Future<bool> isAuthAvailable() async => true;
+
+  @override
+  Future<bool> authenticate(String reason) async => true;
+}
+
 void main() {
+  test('a failed write leaves the in-memory lock state unchanged', () async {
+    final c = _AuthOk();
+    expect(await c.enable('r'), isFalse);
+    expect(c.enabled, isFalse);
+
+    c.enabled = true;
+    await c.disable();
+    expect(c.enabled, isTrue);
+
+    await c.setTimeout(AppLockTimeout.values.last);
+    expect(c.timeout, AppLockTimeout.immediately);
+
+    await c.setHideInRecents(true);
+    expect(c.hideInRecents, isFalse);
+  });
+
   group('shouldLockOnResume', () {
     final t0 = DateTime(2026, 11, 29, 9);
 

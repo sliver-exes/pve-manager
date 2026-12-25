@@ -63,6 +63,8 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
       _contentFutures.clear();
       _lastContent.clear();
       _section = _StorageSection.overview;
+      _lastDetail = null;
+      _isRefreshing = false;
       _detailFuture = _loadDetail();
     }
     if (oldWidget.autoRefreshIntervalListenable !=
@@ -92,11 +94,18 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   }
 
   Future<PveStorageDetail> _loadDetail() async {
-    final detail = await widget.client.getNodeStorageDetail(
-      widget.storage.node,
-      widget.storage.name,
-    );
-    _lastDetail = detail;
+    final node = widget.storage.node;
+    final name = widget.storage.name;
+    final client = widget.client;
+    final detail = await client.getNodeStorageDetail(node, name);
+    // A slow answer for a storage the user already left must not replace
+    // the one now shown.
+    if (mounted &&
+        widget.storage.node == node &&
+        widget.storage.name == name &&
+        widget.client == client) {
+      _lastDetail = detail;
+    }
     return detail;
   }
 
