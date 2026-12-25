@@ -190,6 +190,7 @@ class BackupDialog extends StatefulWidget {
 class _BackupDialogState extends State<BackupDialog> {
   List<PveNodeStorage>? _storages;
   Object? _error;
+  Object? _volumesError;
   String? _storage;
   var _mode = BackupMode.snapshot;
   var _compress = BackupCompress.zstd;
@@ -383,6 +384,7 @@ class _RestoreDialogState extends State<RestoreDialog> {
       _storage = storage;
       _volumes = null;
       _volume = null;
+      _volumesError = null;
     });
     try {
       final all = await widget.client.getBackupVolumes(
@@ -400,8 +402,8 @@ class _RestoreDialogState extends State<RestoreDialog> {
         _volume = volumes.isEmpty ? null : volumes.first.volumeId;
       });
     } on Object catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error);
+      if (!mounted || _storage != storage) return;
+      setState(() => _volumesError = error);
     }
   }
 
@@ -438,7 +440,9 @@ class _RestoreDialogState extends State<RestoreDialog> {
             },
           ),
           const SizedBox(height: 12),
-          if (volumes == null)
+          if (_volumesError != null)
+            Text(localizedError(l10n, _volumesError!))
+          else if (volumes == null)
             const Center(child: CircularProgressIndicator())
           else if (volumes.isEmpty)
             Text(l10n.restoreNoBackups)
