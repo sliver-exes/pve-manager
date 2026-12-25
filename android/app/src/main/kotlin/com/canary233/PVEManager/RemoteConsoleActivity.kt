@@ -215,6 +215,9 @@ class RemoteConsoleActivity : Activity() {
             val loadConsole = { accepted: Boolean ->
                 flush()
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) {
+                        return@runOnUiThread
+                    }
                     if (accepted) {
                         webView.loadUrl(url)
                     } else {
@@ -535,12 +538,22 @@ class RemoteConsoleActivity : Activity() {
         next.requestFocus()
     }
 
+    // Stop pending loads and drop the clients first so no callback reaches a
+    // destroyed view.
+    private fun releaseWebView(view: WebView) {
+        view.stopLoading()
+        view.webChromeClient = null
+        view.webViewClient = WebViewClient()
+        view.loadUrl("about:blank")
+        view.destroy()
+    }
+
     private fun detachWebView(target: WebView) {
         if (!webViews.remove(target)) {
             return
         }
         content.removeView(target)
-        target.destroy()
+        releaseWebView(target)
         val previous = webViews.lastOrNull()
         if (previous != null) {
             webView = previous
@@ -613,7 +626,7 @@ class RemoteConsoleActivity : Activity() {
         backCallback = null
         for (view in webViews.toList()) {
             content.removeView(view)
-            view.destroy()
+            releaseWebView(view)
         }
         webViews.clear()
         // Do not leave the login ticket in the shared WebView cookie store.
