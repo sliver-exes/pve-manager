@@ -912,6 +912,7 @@ class _TerminalLoadingView extends StatelessWidget {
       child: Center(
         child: Semantics(
           label: label,
+          liveRegion: true,
           child: SizedBox.square(
             dimension: 36,
             child: CircularProgressIndicator(
@@ -944,41 +945,45 @@ class _TerminalStatusBanner extends StatelessWidget {
 
     // Flat panel: surface fill, 1 px hairline, no shadow. The state is carried
     // by the message text as well as the dot.
-    return Material(
-      color: Colors.transparent,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: b.surf,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: b.line),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 14, 10),
-              child: Row(
-                children: [
-                  BStatusDot(color: dot, glow: true),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      message,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: b.fg,
-                        fontWeight: FontWeight.w600,
-                        height: 1.2,
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Material(
+        color: Colors.transparent,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: b.surf,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: b.line),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 14, 10),
+                child: Row(
+                  children: [
+                    BStatusDot(color: dot, glow: true),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: b.fg,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            if (state == _TerminalConnectionState.connecting)
-              const BProgress.indeterminate(height: 2),
-          ],
+              if (state == _TerminalConnectionState.connecting)
+                const BProgress.indeterminate(height: 2),
+            ],
+          ),
         ),
       ),
     );
