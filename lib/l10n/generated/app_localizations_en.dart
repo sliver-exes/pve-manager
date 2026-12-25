@@ -270,6 +270,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noTasks => 'No tasks';
 
   @override
+  String get failedOnly => 'Failed only';
+
+  @override
   String get noLogs => 'No logs';
 
   @override

@@ -7,7 +7,10 @@ final RegExp _errorWords = RegExp(
   r'\b(err|errors?|fail(ed|ure|ures)?|fatal|crit(ical)?|panic)\b',
   caseSensitive: false,
 );
-final RegExp _warningWords = RegExp(r'\bwarn(ing|ings)?\b', caseSensitive: false);
+final RegExp _warningWords = RegExp(
+  r'\bwarn(ing|ings)?\b',
+  caseSensitive: false,
+);
 
 class NodeLogEntry {
   const NodeLogEntry({required this.lineNumber, required this.text});

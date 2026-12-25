@@ -610,6 +610,12 @@ abstract class AppLocalizations {
   /// **'No tasks'**
   String get noTasks;
 
+  /// No description provided for @failedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed only'**
+  String get failedOnly;
+
   /// No description provided for @noLogs.
   ///
   /// In en, this message translates to:

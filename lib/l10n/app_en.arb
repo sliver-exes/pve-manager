@@ -92,6 +92,7 @@
   "loadLogs": "Load logs",
   "loadMore": "Load more",
   "noTasks": "No tasks",
+  "failedOnly": "Failed only",
   "noLogs": "No logs",
   "noData": "No data",
   "noServers": "No servers yet",

@@ -33,6 +33,10 @@ class NodeTask {
   final int endTime;
 
   bool get isRunning => endTime == 0 || status == 'running';
+
+  /// Finished with an error; "OK" and "WARNINGS: n" runs are not failures.
+  bool get isFailed =>
+      !isRunning && status != 'OK' && !status.startsWith('WARNINGS');
 }
 
 String _nodeFromUpid(String upid) {
