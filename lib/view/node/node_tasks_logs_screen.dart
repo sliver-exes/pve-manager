@@ -600,9 +600,19 @@ class _TaskRow extends StatelessWidget {
       leading: BStatusDot(color: color),
       title: Text(task.type),
       subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),
-      trailing: Text(
-        localizedStatus(context.l10n, status),
-        style: Theme.of(context).textTheme.bodySmall,
+      // Capped so a long status at a large text scale wraps instead of
+      // squeezing the title to nothing.
+      trailing: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+        ),
+        child: Text(
+          localizedStatus(context.l10n, status),
+          style: Theme.of(context).textTheme.bodySmall,
+          textAlign: TextAlign.end,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
     );
   }

@@ -973,9 +973,13 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: type?.copyWith(color: b.fg2)),
+          Flexible(
+            flex: 2,
+            child: Text(label, style: type?.copyWith(color: b.fg2)),
+          ),
           const SizedBox(width: 16),
           Expanded(
+            flex: 3,
             child: CopyableText(
               value,
               textAlign: TextAlign.right,
