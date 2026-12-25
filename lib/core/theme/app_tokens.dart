@@ -149,13 +149,14 @@ class AppGauge {
   static Color track(Brightness b) => BPalette.of(b).track;
 
   /// Fill tone for a 0..1 value: accent normally, warning from 75 %, danger
-  /// from 90 %.
-  static Color fill(Color accent, double value) {
+  /// from 90 %. [warn] and [bad] come from the active theme so the bar keeps
+  /// 3:1 against the track in both brightnesses.
+  static Color fill(Color accent, double value, BPalette p) {
     if (value >= 0.9) {
-      return AppTone.danger.fill;
+      return p.bad;
     }
     if (value >= 0.75) {
-      return AppTone.warning.fill;
+      return p.warn;
     }
     return accent;
   }

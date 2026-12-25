@@ -84,7 +84,7 @@ class GlassProgressBar extends StatelessWidget {
     return BProgress(
       value: value == null ? null : v,
       height: height,
-      color: AppGauge.fill(Theme.of(context).colorScheme.primary, v),
+      color: AppGauge.fill(Theme.of(context).colorScheme.primary, v, context.b.p),
     );
   }
 }
