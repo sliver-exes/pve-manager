@@ -80,11 +80,14 @@ class ProxmoxClient {
       <String, _GuestDiskUsage>{};
   final Map<String, Future<_GuestDiskUsage?>> _guestDiskUsageRequests =
       <String, Future<_GuestDiskUsage?>>{};
+  final Map<String, DateTime> _guestDiskUsageFailedAt = <String, DateTime>{};
 
   static const Duration _requestTimeout = Duration(seconds: 12);
   static const int _maxFailedTaskPolls = 3;
   static const Duration _thermalPreloadRetryAfter = Duration(minutes: 10);
   static const Duration _thermalRefreshAfter = Duration(seconds: 90);
+  static const Duration _guestDiskRetryAfter = Duration(minutes: 10);
+  static const int _guestDiskPreloadBatch = 4;
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
@@ -471,7 +474,7 @@ class ProxmoxClient {
   }
 
   Future<void> preloadGuestDiskUsage(Iterable<PveResource> guests) async {
-    final futures = <Future<_GuestDiskUsage?>>[];
+    final pending = <PveResource>[];
 
     for (final guest in guests) {
       if (!_shouldLoadGuestDiskUsage(guest)) {
@@ -484,15 +487,23 @@ class ProxmoxClient {
           _guestDiskUsageRequests.containsKey(key)) {
         continue;
       }
+      final failedAt = _guestDiskUsageFailedAt[key];
+      if (failedAt != null &&
+          _now().difference(failedAt) < _guestDiskRetryAfter) {
+        continue;
+      }
 
-      futures.add(_getQemuGuestAgentDiskUsage(guest));
+      pending.add(guest);
     }
 
-    if (futures.isEmpty) {
-      return;
+    for (var i = 0; i < pending.length; i += _guestDiskPreloadBatch) {
+      final end = i + _guestDiskPreloadBatch > pending.length
+          ? pending.length
+          : i + _guestDiskPreloadBatch;
+      await Future.wait(
+        pending.sublist(i, end).map(_getQemuGuestAgentDiskUsage),
+      );
     }
-
-    await Future.wait(futures);
   }
 
   PveResource applyCachedGuestDiskUsage(PveResource guest) {
@@ -700,11 +711,13 @@ class ProxmoxClient {
       final usage = _parseGuestAgentDiskUsage(response['data']);
       if (usage != null) {
         _guestDiskUsageCache[key] = usage;
+        _guestDiskUsageFailedAt.remove(key);
+      } else {
+        _guestDiskUsageFailedAt[key] = _now();
       }
       return usage;
-    } on ProxmoxApiException {
-      return _guestDiskUsageCache[key];
     } on Object {
+      _guestDiskUsageFailedAt[key] = _now();
       return _guestDiskUsageCache[key];
     } finally {
       _guestDiskUsageRequests.remove(key);

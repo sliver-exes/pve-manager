@@ -667,6 +667,44 @@ void main() {
     expect(guest.diskTotal, 52 * 1024 * 1024 * 1024);
   });
 
+  test('a guest without a working agent is not retried right away', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    var fsInfoRequestCount = 0;
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path == '/api2/json/access/ticket') {
+        request.response.write(
+          jsonEncode({
+            'data': {
+              'ticket': 'PVE:root@pam:test',
+              'CSRFPreventionToken': 'token',
+            },
+          }),
+        );
+      } else {
+        fsInfoRequestCount += 1;
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write(jsonEncode({'message': 'agent not running'}));
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+    );
+    addTearDown(client.close);
+
+    await client.login();
+    await client.preloadGuestDiskUsage([_qemuGuest()]);
+    await client.preloadGuestDiskUsage([_qemuGuest()]);
+
+    expect(fsInfoRequestCount, 1);
+  });
+
   test('preloads qemu guest disk usage and applies cached value', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(server.close);
