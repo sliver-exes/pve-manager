@@ -98,7 +98,9 @@ class RemoteConsoleActivity : Activity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 setOnApplyWindowInsetsListener { view, insets ->
                     val bars = insets.getInsets(
-                        WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                        WindowInsets.Type.systemBars() or
+                            WindowInsets.Type.displayCutout() or
+                            WindowInsets.Type.ime()
                     )
                     view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
                     insets
@@ -183,6 +185,9 @@ class RemoteConsoleActivity : Activity() {
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
             )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
         }
         setContentView(root)
         registerBackCallback()
