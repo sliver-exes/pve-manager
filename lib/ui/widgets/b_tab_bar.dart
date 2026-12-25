@@ -56,6 +56,8 @@ class _Tab extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      inMutuallyExclusiveGroup: true,
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
