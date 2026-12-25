@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
@@ -30,6 +31,14 @@ class TerminalSurfaceSize {
 
   @override
   String toString() => 'TerminalSurfaceSize($cols x $rows)';
+}
+
+/// A surface whose renderer takes UTF-8 bytes (the Termux emulator): the
+/// session hands it the bytes it already has, so the text is not encoded again.
+abstract interface class TerminalBytesSink {
+  /// Draws [bytes], the UTF-8 form of [text]. [text] is for the surface's own
+  /// bookkeeping (mode tracking); [bytes] is not modified afterwards.
+  void writeOutputBytes(Uint8List bytes, String text);
 }
 
 /// The terminal renderer behind the terminal screen: emulator state, the view
