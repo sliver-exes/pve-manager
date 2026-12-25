@@ -540,18 +540,20 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       useRootNavigator: widget.embedded,
       showDragHandle: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: GuestAction.values
-              .where((action) => action.isAvailableFor(widget.guest.type))
-              .map((action) {
-                return ListTile(
-                  leading: Icon(action.icon),
-                  title: Text(action.localizedLabel(context.l10n)),
-                  onTap: () => Navigator.of(context).pop(action),
-                );
-              })
-              .toList(),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: GuestAction.values
+                .where((action) => action.isAvailableFor(widget.guest.type))
+                .map((action) {
+                  return ListTile(
+                    leading: Icon(action.icon),
+                    title: Text(action.localizedLabel(context.l10n)),
+                    onTap: () => Navigator.of(context).pop(action),
+                  );
+                })
+                .toList(),
+          ),
         ),
       ),
     );
@@ -833,6 +835,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
             PopupMenuButton<String>(
               key: const Key('guestMoreMenu'),
               tooltip: l10n.moreActions,
+              enabled: _pending.value == null,
               onSelected: _onMoreSelected,
               itemBuilder: (_) => [
                 if (canClone && !guest.template)
