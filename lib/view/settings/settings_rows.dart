@@ -27,23 +27,27 @@ class SettingsSwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = context.b;
     final toggle = onChanged;
-    return Semantics(
-      toggled: value,
-      child: BRow(
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: subtitle == null ? null : Text(subtitle!),
-        trailing: ExcludeSemantics(
-          child: IgnorePointer(
-            child: Switch(
-              value: value,
-              onChanged: toggle,
-              activeThumbColor: b.onAccent,
-              activeTrackColor: b.accent,
+    return MergeSemantics(
+      child: Semantics(
+        container: true,
+        toggled: value,
+        enabled: toggle != null,
+        child: BRow(
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: subtitle == null ? null : Text(subtitle!),
+          trailing: ExcludeSemantics(
+            child: IgnorePointer(
+              child: Switch(
+                value: value,
+                onChanged: toggle,
+                activeThumbColor: b.onAccent,
+                activeTrackColor: b.accent,
+              ),
             ),
           ),
+          onTap: toggle == null ? null : () => toggle(!value),
         ),
-        onTap: toggle == null ? null : () => toggle(!value),
       ),
     );
   }
