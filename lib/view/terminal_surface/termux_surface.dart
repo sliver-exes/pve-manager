@@ -20,7 +20,11 @@ import 'package:xterm/xterm.dart' show TerminalTheme;
 class TermuxSurface implements TerminalSurface {
   TermuxSurface({int scrollback = terminalScrollbackDefault})
     : _controller = TermuxTerminalController(
-        config: TermuxTerminalConfig(scrollback: scrollback),
+        // BEL flashes the view; vibration is opt-in (applyBell).
+        config: TermuxTerminalConfig(
+          scrollback: scrollback,
+          bell: TermuxBell.visual,
+        ),
       ) {
     _subs.add(_controller.onInput.listen(_decoder.add));
     _subs.add(
@@ -29,6 +33,9 @@ class TermuxSurface implements TerminalSurface {
       ),
     );
     _subs.add(_controller.onFontSizeChanged.listen(_fontSizes.add));
+    _subs.add(
+      _controller.onSelectionChanged.listen((_) => _selection.changed()),
+    );
   }
 
   /// The platform view only exists on Android.
@@ -47,7 +54,7 @@ class TermuxSurface implements TerminalSurface {
       StreamController<TerminalSurfaceSize>.broadcast(sync: true);
   final StreamController<double> _fontSizes =
       StreamController<double>.broadcast(sync: true);
-  final ChangeNotifier _selection = ChangeNotifier();
+  final _SelectionNotifier _selection = _SelectionNotifier();
 
   /// The native side sends UTF-8 bytes in arbitrary chunks (a multi-byte
   /// character can be split between two events), so decode as a stream.
@@ -137,6 +144,11 @@ class TermuxSurface implements TerminalSurface {
   }
 
   @override
+  void applyBell({required bool vibrate}) => unawaited(
+    _controller.setBell(vibrate ? TermuxBell.vibrate : TermuxBell.visual),
+  );
+
+  @override
   void applyCursor(TerminalSurfaceCursor cursor) => unawaited(
     _controller.setCursorStyle(TermuxCursorStyle.values.byName(cursor.name)),
   );
@@ -166,13 +178,16 @@ class TermuxSurface implements TerminalSurface {
     _input.add(_bracketedPaste ? '\x1b[200~$normalized\x1b[201~' : normalized);
   }
 
-  // Termux shows its own floating Copy/Paste menu on a selection and copies to
-  // the clipboard itself, so the screen's copy button has nothing to do here.
+  // The selection lives in the native view, so its text is only available
+  // asynchronously, through [copySelection].
   @override
   String? get selectedText => null;
 
   @override
-  bool get hasSelection => false;
+  bool get hasSelection => _controller.isSelecting;
+
+  @override
+  Future<String?> copySelection() => _controller.copySelection();
 
   @override
   void clearSelection() => unawaited(_controller.clearSelection());
@@ -193,11 +208,8 @@ class TermuxSurface implements TerminalSurface {
   void hideKeyboard() => unawaited(_controller.hideKeyboard());
 
   @override
-  set inputEnabled(bool value) {
-    if (!value) {
-      hideKeyboard();
-    }
-  }
+  set inputEnabled(bool value) =>
+      unawaited(_controller.setInputEnabled(value));
 
   @override
   Widget buildView(
@@ -228,6 +240,10 @@ class TermuxSurface implements TerminalSurface {
     unawaited(_resizes.close());
     unawaited(_fontSizes.close());
   }
+}
+
+class _SelectionNotifier extends ChangeNotifier {
+  void changed() => notifyListeners();
 }
 
 /// Flutter asset key of [font]'s regular face, or null for the system

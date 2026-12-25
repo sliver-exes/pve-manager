@@ -119,6 +119,13 @@ class XtermSurface implements TerminalSurface {
   bool get hasSelection => _controller.selection != null;
 
   @override
+  Future<String?> copySelection() async => selectedText;
+
+  // xterm.dart has no bell.
+  @override
+  void applyBell({required bool vibrate}) {}
+
+  @override
   void clearSelection() => _controller.clearSelection();
 
   @override

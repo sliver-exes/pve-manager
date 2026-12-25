@@ -1104,6 +1104,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.';
 
   @override
+  String get bellVibrateSetting => 'Vibrate on bell';
+
+  @override
+  String get bellVibrateSettingSubtitle =>
+      'Vibrate when a program rings the terminal bell. The screen always flashes briefly.';
+
+  @override
   String get extraKeysBarSetting => 'Extra keys bar';
 
   @override

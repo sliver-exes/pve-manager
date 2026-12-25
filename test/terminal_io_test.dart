@@ -59,11 +59,15 @@ class FakeSurface implements TerminalSurface {
   @override
   void applyCursor(TerminalSurfaceCursor cursor) {}
   @override
+  void applyBell({required bool vibrate}) {}
+  @override
   void paste(String text) => _input.add(text);
   @override
   String? get selectedText => null;
   @override
   bool get hasSelection => false;
+  @override
+  Future<String?> copySelection() async => null;
   @override
   void clearSelection() {}
   @override

@@ -2044,6 +2044,18 @@ abstract class AppLocalizations {
   /// **'Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.'**
   String get brightBoldSettingSubtitle;
 
+  /// No description provided for @bellVibrateSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate on bell'**
+  String get bellVibrateSetting;
+
+  /// No description provided for @bellVibrateSettingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate when a program rings the terminal bell. The screen always flashes briefly.'**
+  String get bellVibrateSettingSubtitle;
+
   /// No description provided for @extraKeysBarSetting.
   ///
   /// In en, this message translates to:

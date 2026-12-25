@@ -70,6 +70,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     private boolean charBasedInput = true;
     private int ctrlState = MOD_OFF, altState = MOD_OFF;
     private boolean disposed = false;
+    private boolean inputEnabled = true;
 
     TermuxPlatformView(Context context, int viewId, BinaryMessenger messenger,
                        FlutterPlugin.FlutterAssets assets, @Nullable Map<String, Object> params) {
@@ -225,6 +226,10 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
                 session.markFinished();
                 result.success(null);
                 break;
+            case "inputEnabled":
+                setInputEnabled(Boolean.TRUE.equals(call.arguments()));
+                result.success(null);
+                break;
             case "showKeyboard":
                 showKeyboard();
                 result.success(null);
@@ -275,7 +280,19 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         }
     }
 
+    // A dead session must not pull up the keyboard. The view stays focusable:
+    // TerminalView.startTextSelectionMode needs requestFocus() to succeed, so
+    // text can still be selected and copied.
+    private void setInputEnabled(boolean enabled) {
+        inputEnabled = enabled;
+        if (!enabled) {
+            view.clearFocus();
+            hideKeyboard();
+        }
+    }
+
     private void showKeyboard() {
+        if (!inputEnabled) return;
         view.requestFocus();
         view.post(() -> {
             InputMethodManager imm = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -432,7 +449,8 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
                     vib.vibrate(50);
                 }
             }
-        } else if (bellMode == BELL_VISUAL) {
+        }
+        if (bellMode != BELL_NONE) {
             view.setAlpha(0.6f);
             view.animate().alpha(1f).setDuration(150).start();
         }
