@@ -234,7 +234,11 @@ class _BackupDialogState extends State<BackupDialog> {
     if (_error != null) {
       body = Text(localizedError(l10n, _error!));
     } else if (storages == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.progressLoading,
+        ),
+      );
     } else if (storages.isEmpty) {
       body = Text(l10n.backupNoStorage);
     } else {
@@ -416,7 +420,11 @@ class _RestoreDialogState extends State<RestoreDialog> {
     if (_error != null) {
       body = Text(localizedError(l10n, _error!));
     } else if (storages == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.progressLoading,
+        ),
+      );
     } else if (storages.isEmpty) {
       body = Text(l10n.backupNoStorage);
     } else {
@@ -443,7 +451,11 @@ class _RestoreDialogState extends State<RestoreDialog> {
           if (_volumesError != null)
             Text(localizedError(l10n, _volumesError!))
           else if (volumes == null)
-            const Center(child: CircularProgressIndicator())
+            Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: context.l10n.progressLoading,
+              ),
+            )
           else if (volumes.isEmpty)
             Text(l10n.restoreNoBackups)
           else
@@ -800,7 +812,11 @@ class _MoveDialogState extends State<_MoveDialog> {
     if (_error != null) {
       body = Text(localizedError(l10n, _error!));
     } else if (storages == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.progressLoading,
+        ),
+      );
     } else if (storages.isEmpty) {
       body = Text(l10n.diskMoveNoStorage);
     } else {
@@ -943,7 +959,11 @@ class _IsoDialogState extends State<_IsoDialog> {
     if (_error != null) {
       body = Text(localizedError(l10n, _error!));
     } else if (isos == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.progressLoading,
+        ),
+      );
     } else if (isos.isEmpty) {
       body = Text(l10n.isoNone);
     } else {
