@@ -3,8 +3,8 @@ import 'dart:ui' show Color, Rect;
 import 'package:flutter/painting.dart' show TextStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/ui/charts/chart_data.dart';
-import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/charts/chart_painter.dart';
+import 'package:pve_manager/ui/tokens.dart';
 
 void main() {
   const plot = Rect.fromLTWH(40, 10, 300, 100);

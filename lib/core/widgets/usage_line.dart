@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_progress.dart';

@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/core/widgets/skeleton_list.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
-import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_input.dart';
 
 Widget host(Widget child) => MaterialApp(
