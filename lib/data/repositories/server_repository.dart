@@ -48,7 +48,7 @@ class ServerRepository {
   }
 
   Future<List<PveServerConfig>> getServers() =>
-      _runExclusive(() => _getServers());
+      _runExclusive(_getServers);
 
   Future<List<PveServerConfig>> _getServers() async {
     final db = await _openDatabase();
@@ -232,7 +232,7 @@ class ServerRepository {
   }
 
   @visibleForTesting
-  Future<void> close() => _runExclusive(() => _close());
+  Future<void> close() => _runExclusive(_close);
 
   Future<void> _close() async {
     final database = _database;

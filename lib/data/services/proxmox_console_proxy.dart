@@ -22,13 +22,6 @@ bool constantTimeEquals(String a, String b) {
   return diff == 0;
 }
 
-final _consoleGuestWebsocket = RegExp(
-  r'^/api2/json/nodes/[A-Za-z0-9._-]+(?:/(?:qemu|lxc)/[0-9]+)?/vncwebsocket$',
-);
-final _consoleTicketCall = RegExp(
-  r'^/api2/json/nodes/[A-Za-z0-9._-]+/'
-  r'(?:(?:qemu|lxc)/[0-9]+/(?:vncproxy|termproxy)|vncshell|termproxy)$',
-);
 // What the console pages request, read from the Proxmox sources on
 // git.proxmox.com (line numbers are lines of the quoted file):
 // - novnc-pve debian/patches/0001-add-PVE-specific-JS-code.patch (adds

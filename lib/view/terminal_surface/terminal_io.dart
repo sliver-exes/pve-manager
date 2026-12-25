@@ -222,7 +222,7 @@ class TerminalIo {
     if (text.isEmpty) {
       return;
     }
-    final sink = surface;
+    final Object sink = surface;
     if (bytes != null && sink is TerminalBytesSink) {
       sink.writeOutputBytes(bytes, text);
     } else {

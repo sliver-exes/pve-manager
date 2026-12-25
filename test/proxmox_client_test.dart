@@ -362,12 +362,16 @@ void main() {
       final client = newClient(renewAfter: Duration.zero);
       addTearDown(client.close);
       await client.login();
-      final before = client.consoleAuthenticationHeaders['Cookie'];
+      final before =
+          client.consoleAuthenticationHeaders[HttpHeaders.cookieHeader];
 
       final headers = await client.consoleAuthenticationHeadersRenewed();
 
-      expect(headers['Cookie'], isNot(before));
-      expect(headers['Cookie'], 'PVEAuthCookie=$validTicket');
+      expect(headers[HttpHeaders.cookieHeader], isNot(before));
+      expect(
+        headers[HttpHeaders.cookieHeader],
+        'PVEAuthCookie=$validTicket',
+      );
     });
 
     test('accounts that need a second factor end in sessionExpired', () async {
@@ -1840,7 +1844,7 @@ void main() {
       expect(loginCount, 2);
     });
 
-    test('accounts that need two-factor still report sessionExpired', () async {
+    test('two-factor accounts raise the challenge and ask to sign in', () async {
       final client = newClient();
       await client.login();
       validTicket = 'expired-on-server';
@@ -1848,33 +1852,11 @@ void main() {
 
       await expectLater(
         client.getResources(),
-        throwsA(
-          isA<ProxmoxApiException>().having(
-            (error) => error.code,
-            'code',
-            ProxmoxErrorCode.sessionExpired,
-          ),
-        ),
+        throwsA(isA<ProxmoxTfaRequiredException>()),
       );
-      expect(client.hasActiveSession, isFalse);
+      expect(client.reauthRequired, isTrue);
     });
   });
-}
-
-PveResource _qemuGuest([int vmid = 100]) {
-  return PveResource(
-    id: 'qemu/$vmid',
-    type: 'qemu',
-    name: 'Test VM',
-    node: 'pve',
-    status: 'running',
-    cpu: 0,
-    memoryUsed: 0,
-    memoryTotal: 0,
-    diskUsed: 0,
-    diskTotal: 0,
-    vmid: vmid,
-  );
 
   test('refuses a response body above the size cap', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -1936,4 +1918,20 @@ PveResource _qemuGuest([int vmid = 100]) {
       );
     });
   });
+}
+
+PveResource _qemuGuest([int vmid = 100]) {
+  return PveResource(
+    id: 'qemu/$vmid',
+    type: 'qemu',
+    name: 'Test VM',
+    node: 'pve',
+    status: 'running',
+    cpu: 0,
+    memoryUsed: 0,
+    memoryTotal: 0,
+    diskUsed: 0,
+    diskTotal: 0,
+    vmid: vmid,
+  );
 }

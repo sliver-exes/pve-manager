@@ -78,6 +78,7 @@ void main() {
 
     test('old stored default "ubuntu" migrates to black once', () async {
       final r = await repo({'terminal_theme': 'ubuntu'});
+      await r.migrateLegacyDefaults();
       expect(await r.getTerminalTheme(), TerminalThemeChoice.terminalBlack);
       // A later explicit pick of Ubuntu is kept.
       await r.setTerminalTheme(TerminalThemeChoice.ubuntu);
