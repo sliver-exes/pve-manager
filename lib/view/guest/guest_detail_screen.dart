@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-import 'package:pve_manager/core/ui/glass_card.dart' show lightHaptic;
+import 'package:pve_manager/core/ui/haptics.dart';
 import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
