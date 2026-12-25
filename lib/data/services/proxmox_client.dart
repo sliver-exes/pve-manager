@@ -81,6 +81,8 @@ class ProxmoxClient {
   final Map<String, Future<_GuestDiskUsage?>> _guestDiskUsageRequests =
       <String, Future<_GuestDiskUsage?>>{};
   final Map<String, DateTime> _guestDiskUsageFailedAt = <String, DateTime>{};
+  final Map<String, GuestConfigEditSchema> _editSchemaCache =
+      <String, GuestConfigEditSchema>{};
 
   static const Duration _requestTimeout = Duration(seconds: 12);
   // Changes and power actions can legitimately take a while on slow storage.
@@ -675,6 +677,22 @@ class ProxmoxClient {
     );
   }
 
+  /// The PUT schema only depends on the guest type and the PVE version, so a
+  /// schema that was read successfully is kept for the session. Any failure
+  /// leaves every field editable, as before.
+  Future<GuestConfigEditSchema> _loadEditSchema(String key, String path) async {
+    try {
+      final response = await _request('OPTIONS', path);
+      final schema = GuestConfigEditSchema.fromOptions(response['data']);
+      if (schema.isAvailable) {
+        _editSchemaCache[key] = schema;
+      }
+      return schema;
+    } on Object {
+      return const GuestConfigEditSchema.unavailable();
+    }
+  }
+
   Future<_GuestDiskUsage?> _getQemuGuestAgentDiskUsage(
     PveResource guest, {
     bool useCached = true,
@@ -733,16 +751,16 @@ class ProxmoxClient {
 
     final guestPath = _guestApiPath(guest);
     final path = '/nodes/${guest.node}/$guestPath/${guest.vmid}/config';
-    final response = await _request('GET', path);
-    final data = response['data'];
-
-    var editSchema = const GuestConfigEditSchema.unavailable();
-    try {
-      final optionsResponse = await _request('OPTIONS', path);
-      editSchema = GuestConfigEditSchema.fromOptions(optionsResponse['data']);
-    } on ProxmoxApiException {
-      editSchema = const GuestConfigEditSchema.unavailable();
-    }
+    final schemaKey = '${guest.node}/$guestPath';
+    final cachedSchema = _editSchemaCache[schemaKey];
+    final results = await Future.wait<Object>([
+      _request('GET', path),
+      cachedSchema == null
+          ? _loadEditSchema(schemaKey, path)
+          : Future.value(cachedSchema),
+    ]);
+    final data = (results[0] as Map<String, dynamic>)['data'];
+    final editSchema = results[1] as GuestConfigEditSchema;
 
     if (data is! Map<String, dynamic>) {
       return GuestConfig(

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pve_manager/data/models/guest_config.dart';
 import 'package:pve_manager/data/models/node_power_action.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
@@ -1122,6 +1123,96 @@ void main() {
       expect(hits['/api2/json/nodes/pve/status'], 2);
       expect(client.isNodeThermalStateStale('pve'), isFalse);
     });
+  });
+
+  group('guest config schema', () {
+    late HttpServer server;
+    late int optionsHits;
+    late bool optionsBroken;
+    late ProxmoxClient client;
+
+    setUp(() async {
+      optionsHits = 0;
+      optionsBroken = false;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        if (request.method == 'OPTIONS') {
+          optionsHits += 1;
+          if (optionsBroken) {
+            (await request.response.detachSocket()).destroy();
+            return;
+          }
+        }
+        request.response.headers.contentType = ContentType.json;
+        if (request.method == 'OPTIONS') {
+          request.response.write(
+            jsonEncode({
+              'data': {
+                'PUT': {
+                  'parameters': {
+                    'properties': {'cores': {}, 'net[n]': {}},
+                  },
+                },
+              },
+            }),
+          );
+        } else if (request.uri.path.endsWith('/config')) {
+          request.response.write(
+            jsonEncode({
+              'data': {'cores': 2, 'net0': 'virtio'},
+            }),
+          );
+        } else {
+          request.response.write(jsonEncode({'data': {}}));
+        }
+        await request.response.close();
+      });
+      client = ProxmoxClient(
+        origin: 'http://${server.address.address}:${server.port}',
+        username: 'root',
+        password: '',
+        authMode: ProxmoxAuthMode.apiToken,
+        apiTokenId: 'mobile',
+        apiTokenSecret: 'token-secret',
+      );
+      await client.login();
+    });
+
+    tearDown(() async {
+      client.close();
+      await server.close(force: true);
+    });
+
+    test('the schema is requested once per node and guest type', () async {
+      final first = await client.getGuestConfig(_qemuGuest());
+      final second = await client.getGuestConfig(_qemuGuest());
+
+      expect(optionsHits, 1);
+      expect(first.isEditable('net0'), isTrue);
+      expect(second.isEditable('net0'), isTrue);
+      expect(second.isEditable('digest'), isFalse);
+    });
+
+    test('a dropped schema request does not fail the config load', () async {
+      optionsBroken = true;
+      final config = await client.getGuestConfig(_qemuGuest());
+
+      expect(config.values['cores'], '2');
+      expect(config.editSchema.isAvailable, isFalse);
+    });
+  });
+
+  test('schema names match config keys', () {
+    const schema = GuestConfigEditSchema(
+      parameters: {'cores', 'net[n]', 'scsi[n]', 'ide[0-3]'},
+      isAvailable: true,
+    );
+    expect(schema.isEditable('cores'), isTrue);
+    expect(schema.isEditable('net0'), isTrue);
+    expect(schema.isEditable('scsi12'), isTrue);
+    expect(schema.isEditable('ide2'), isTrue);
+    expect(schema.isEditable('netx'), isFalse);
+    expect(schema.isEditable('memory'), isFalse);
   });
 
   group('expired ticket', () {

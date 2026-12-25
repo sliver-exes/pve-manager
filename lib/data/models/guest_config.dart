@@ -84,17 +84,22 @@ class GuestConfigEditSchema {
     return parameters.any((parameter) => _matchesParameter(parameter, key));
   }
 
+  static final _regexSyntax = RegExp(r'[\\^$.|?*+(){}\[\]]');
+
   bool _matchesParameter(String parameter, String key) {
     if (parameter == key) {
       return true;
     }
 
-    try {
-      if (RegExp('^$parameter\$').hasMatch(key)) {
-        return true;
+    // Plain names (the common case) cannot match anything but themselves.
+    if (parameter.replaceAll('[n]', '').contains(_regexSyntax)) {
+      try {
+        if (RegExp('^$parameter\$').hasMatch(key)) {
+          return true;
+        }
+      } on FormatException {
+        // Not every schema key is a valid regular expression.
       }
-    } on FormatException {
-      // Not every schema key is a valid regular expression.
     }
 
     final wildcardIndex = parameter.indexOf('[n]');
