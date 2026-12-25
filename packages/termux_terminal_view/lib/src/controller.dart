@@ -191,9 +191,9 @@ class TermuxTerminalController {
   /// Tells the native session the remote ended; later input is dropped.
   Future<void> markFinished() => _invoke<void>('finish');
 
-  /// While false the native view takes no focus and never opens the soft
-  /// keyboard (a dead session); selecting text still works. Remembered and
-  /// replayed when the native view attaches.
+  /// While false the native view never opens the soft keyboard (a dead
+  /// session); selecting text still works. Remembered and replayed when the
+  /// native view attaches.
   Future<void> setInputEnabled(bool enabled) {
     _inputEnabled = enabled;
     return _invoke<void>('inputEnabled', enabled);

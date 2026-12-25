@@ -280,12 +280,11 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         }
     }
 
-    // A dead session must not take focus or pull up the keyboard. Touch handling
-    // stays on, so text can still be selected and copied.
+    // A dead session must not pull up the keyboard. The view stays focusable:
+    // TerminalView.startTextSelectionMode needs requestFocus() to succeed, so
+    // text can still be selected and copied.
     private void setInputEnabled(boolean enabled) {
         inputEnabled = enabled;
-        view.setFocusable(enabled);
-        view.setFocusableInTouchMode(enabled);
         if (!enabled) {
             view.clearFocus();
             hideKeyboard();
