@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/view/settings/alert_settings_section.dart';
 import 'package:pve_manager/view/settings/cache_settings_section.dart';
 import 'package:pve_manager/view/settings/settings_rows.dart';
@@ -75,5 +78,81 @@ void main() {
     await tester.drag(slider, const Offset(-60, 0));
     await tester.pump();
     expect(tester.widget<Slider>(slider).value, isNot(before));
+  });
+
+  testWidgets('guardedSave: a throwing write reverts and shows a snackbar', (
+    tester,
+  ) async {
+    var value = 'new';
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) {
+            ctx = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    await guardedSave(
+      ctx,
+      () async => throw StateError('disk full'),
+      revert: () => value = 'old',
+    );
+    await tester.pump();
+    expect(value, 'old');
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('segments: buttons at 1.3, picker row with 48 dp rows above', (
+    tester,
+  ) async {
+    var picked = 'b';
+    Widget seg() => StatefulBuilder(
+      builder: (context, setState) => SettingsSegments<String>(
+        pickerTitle: 'Pick',
+        options: const [('a', 'Alpha'), ('b', 'Beta'), ('c', 'Gamma')],
+        selected: picked,
+        onChanged: (v) => setState(() => picked = v),
+      ),
+    );
+    await tester.pumpWidget(_app(seg(), scale: 1.3));
+    expect(find.byType(SegmentedButton<String>), findsOneWidget);
+    expect(find.byKey(const Key('segmentsPickerRow')), findsNothing);
+
+    await tester.pumpWidget(_app(seg(), scale: 2.0));
+    await tester.pumpAndSettle();
+    expect(find.byType(SegmentedButton<String>), findsNothing);
+    expect(find.text('Beta'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('segmentsPickerRow')));
+    await tester.pumpAndSettle();
+    for (final name in ['Alpha', 'Beta', 'Gamma']) {
+      final row = find.byKey(Key('segmentsOption_$name'));
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+    }
+    await tester.tap(find.byKey(const Key('segmentsOption_Gamma')));
+    await tester.pumpAndSettle();
+    expect(picked, 'c');
+    expect(find.text('Gamma'), findsOneWidget);
+  });
+
+  test('status tokens reach 3:1 on the panel surface in both palettes', () {
+    double ratio(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+    }
+
+    for (final brightness in Brightness.values) {
+      final p = BPalette.of(brightness);
+      for (final (name, c) in [('ok', p.ok), ('warn', p.warn), ('bad', p.bad)]) {
+        expect(
+          ratio(c, p.surf),
+          greaterThanOrEqualTo(3.0),
+          reason: '$name on surf in $brightness',
+        );
+      }
+    }
   });
 }
