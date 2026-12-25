@@ -43,7 +43,7 @@ void main() {
     expect(find.text('vzdump'), findsNothing);
   });
 
-  testWidgets('task log polls one at a time and reaches the end of a long log', (
+  testWidgets('task log polls one at a time and shows only the tail of a long log', (
     tester,
   ) async {
     final client = _LongLogClient(4500);
@@ -63,30 +63,28 @@ void main() {
         ),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(seconds: 4));
 
-    expect(client.starts.take(3), [0, 2000, 4000]);
-    expect(client.starts.skip(3), everyElement(4500));
+    // The first page is read from the top, then only the tail of the log.
+    expect(client.starts.first, 0);
+    expect(client.starts, contains(2500));
+    expect(client.starts.where((s) => s > 4500), isNotEmpty);
     expect(client.peak, 1);
-    final list = tester.widget<ListView>(find.byType(ListView));
-    expect(
-      (list.childrenDelegate as SliverChildBuilderDelegate).estimatedChildCount,
-      4500,
-    );
+    expect(_itemCount(tester), 2001); // 2000 tail lines + "load earlier"
 
     client.append(3);
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(
-      (tester.widget<ListView>(find.byType(ListView)).childrenDelegate
-              as SliverChildBuilderDelegate)
-          .estimatedChildCount,
-      4503,
-    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(_itemCount(tester), 2004);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
 }
+
+int _itemCount(WidgetTester tester) =>
+    (tester.widget<ListView>(find.byType(ListView)).childrenDelegate
+            as SliverChildBuilderDelegate)
+        .estimatedChildCount!;
 
 class _LongLogClient extends ProxmoxClient {
   _LongLogClient(int count)

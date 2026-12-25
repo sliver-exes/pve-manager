@@ -11,6 +11,11 @@ import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/data/models/node_task.dart';
 import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+
+/// Most lines the task log keeps in memory; older ones are dropped first.
+const int kLogLineCap = 5000;
 
 /// Shows the log of one task and lets the user stop it while it runs.
 class TaskLogScreen extends StatefulWidget {
@@ -36,6 +41,11 @@ class _TaskLogScreenState extends State<TaskLogScreen>
   static const int _pageSize = 2000;
 
   List<TaskLogLine>? _lines;
+  // Index (0-based, in the task log) of the first kept line, and of the next
+  // line the poll asks for.
+  var _firstIndex = 0;
+  var _nextIndex = 0;
+  var _loadingEarlier = false;
   var _loading = false;
   Object? _error;
   late bool _running = widget.task.isRunning;
@@ -103,28 +113,53 @@ class _TaskLogScreenState extends State<TaskLogScreen>
         running = status.isRunning;
         exit = status.exitStatus;
       }
-      final known = _lines?.length ?? 0;
-      final fresh = <TaskLogLine>[];
-      while (true) {
-        final page = await widget.client.getTaskLog(
-          widget.node,
-          widget.task.upid,
-          start: known + fresh.length,
-          limit: _pageSize,
-        );
-        fresh.addAll(page);
-        if (page.length < _pageSize) {
-          break;
+      final first = _lines == null;
+      var from = _nextIndex;
+      var fresh = <TaskLogLine>[];
+      var firstIndex = _firstIndex;
+      if (first) {
+        // Read from the top; a log that fits in one page costs one request.
+        fresh = await _readFrom(0, _pageSize);
+        if (fresh.length >= _pageSize) {
+          // Long log: show only its tail.
+          final total = await _findTotal(fresh.length);
+          firstIndex = total > _pageSize ? total - _pageSize : 0;
+          from = firstIndex;
+          fresh = await _readFrom(from, kLogLineCap);
         }
+      } else {
+        fresh = await _readFrom(from, kLogLineCap);
       }
       if (!mounted) return;
-      setState(() {
-        _lines = (_lines ?? <TaskLogLine>[])..addAll(fresh);
-        _error = null;
-        _running = running;
-        _exitStatus = exit ?? _exitStatus;
-      });
-      _scrollToEnd();
+      final changed =
+          first ||
+          fresh.isNotEmpty ||
+          running != _running ||
+          (exit != null && exit != _exitStatus) ||
+          _error != null;
+      if (changed) {
+        setState(() {
+          final lines = _lines ?? <TaskLogLine>[];
+          if (first) {
+            _firstIndex = firstIndex;
+            _nextIndex = firstIndex;
+          }
+          lines.addAll(fresh);
+          _nextIndex += fresh.length;
+          if (lines.length > kLogLineCap) {
+            final drop = lines.length - kLogLineCap;
+            lines.removeRange(0, drop);
+            _firstIndex += drop;
+          }
+          _lines = lines;
+          _error = null;
+          _running = running;
+          _exitStatus = exit ?? _exitStatus;
+        });
+        if (fresh.isNotEmpty) {
+          _scrollToEnd();
+        }
+      }
       if (!running) {
         _timer?.cancel();
       }
@@ -135,6 +170,89 @@ class _TaskLogScreenState extends State<TaskLogScreen>
       _loading = false;
     }
   }
+
+  /// Reads pages from line [start] until a short page, at most [max] lines.
+  Future<List<TaskLogLine>> _readFrom(int start, int max) async {
+    final out = <TaskLogLine>[];
+    while (out.length < max) {
+      final want = max - out.length < _pageSize ? max - out.length : _pageSize;
+      final page = await widget.client.getTaskLog(
+        widget.node,
+        widget.task.upid,
+        start: start + out.length,
+        limit: want,
+      );
+      out.addAll(page);
+      if (page.length < want) {
+        break;
+      }
+    }
+    return out;
+  }
+
+  /// Number of lines in the log, given that it has at least [known]. The log
+  /// API answers an empty page past the end, so one-line probes at doubling
+  /// offsets and then a bisection find it without reading the whole log.
+  Future<int> _findTotal(int known) async {
+    Future<bool> exists(int index) async {
+      final page = await widget.client.getTaskLog(
+        widget.node,
+        widget.task.upid,
+        start: index,
+        limit: 1,
+      );
+      return page.isNotEmpty;
+    }
+
+    var low = known; // lines [0, low) exist
+    var high = low * 2;
+    while (await exists(high)) {
+      low = high + 1;
+      high *= 2;
+    }
+    // Index `low - 1` exists, index `high` does not.
+    while (low < high) {
+      final mid = (low + high) ~/ 2;
+      if (await exists(mid)) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
+  }
+
+  Future<void> _loadEarlier() async {
+    final lines = _lines;
+    if (lines == null || _firstIndex == 0 || _loadingEarlier || _loading) {
+      return;
+    }
+    _loadingEarlier = true;
+    try {
+      final start = _firstIndex > _pageSize ? _firstIndex - _pageSize : 0;
+      final page = await widget.client.getTaskLog(
+        widget.node,
+        widget.task.upid,
+        start: start,
+        limit: _firstIndex - start,
+      );
+      if (!mounted) return;
+      setState(() {
+        lines.insertAll(0, page);
+        _firstIndex = start;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+    } finally {
+      _loadingEarlier = false;
+    }
+  }
+
+  // Earlier pages are only offered while the whole log still fits the cap.
+  bool get _canLoadEarlier =>
+      _firstIndex > 0 &&
+      (_lines?.length ?? 0) + _pageSize <= kLogLineCap;
 
   void _scrollToEnd() {
     if (!_follow) {
@@ -216,14 +334,11 @@ class _TaskLogScreenState extends State<TaskLogScreen>
     } else if (lines.isEmpty) {
       body = Center(child: Text(l10n.taskLogEmpty));
     } else {
-      body = ListView.builder(
+      body = _LogView(
+        lines: lines,
         controller: _scroll,
-        padding: const EdgeInsets.all(12),
-        itemCount: lines.length,
-        itemBuilder: (_, i) => SelectableText(
-          lines[i].text,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-        ),
+        onLoadEarlier: _canLoadEarlier ? _loadEarlier : null,
+        loadEarlierText: l10n.loadMore,
       );
     }
     return Scaffold(
@@ -278,6 +393,55 @@ class _TaskLogScreenState extends State<TaskLogScreen>
         ],
       ),
       body: body,
+    );
+  }
+}
+
+/// The log lines: one mono [Text] per line in a lazy list, selectable through
+/// a single [SelectionArea] around the whole list.
+class _LogView extends StatelessWidget {
+  const _LogView({
+    required this.lines,
+    required this.controller,
+    required this.loadEarlierText,
+    this.onLoadEarlier,
+  });
+
+  final List<TaskLogLine> lines;
+  final ScrollController controller;
+  final VoidCallback? onLoadEarlier;
+  final String loadEarlierText;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.b;
+    final style = TextStyle(
+      fontFamily: kMonoFamily,
+      fontSize: 12,
+      height: 18 / 12,
+      color: b.fg2,
+    );
+    final offset = onLoadEarlier == null ? 0 : 1;
+    return SelectionArea(
+      child: ListView.builder(
+        key: const Key('taskLogList'),
+        controller: controller,
+        padding: const EdgeInsets.all(AppSpace.md),
+        itemCount: lines.length + offset,
+        itemBuilder: (_, i) {
+          if (offset == 1 && i == 0) {
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('taskLogLoadEarlier'),
+                onPressed: onLoadEarlier,
+                child: Text(loadEarlierText),
+              ),
+            );
+          }
+          return Text(lines[i - offset].text, style: style);
+        },
+      ),
     );
   }
 }
