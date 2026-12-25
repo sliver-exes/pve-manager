@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
 
 void main() {
   for (final b in Brightness.values) {
@@ -14,10 +14,7 @@ void main() {
       (a) => a != AccentChoice.dynamic,
     )) {
       test('AA contrast ${b.name} ${accent.name}', () {
-        final t = buildGlassTheme(
-          brightness: b,
-          accent: accent,
-        );
+        final t = buildBTheme(brightness: b, accent: accent.color);
         final s = t.colorScheme;
         expect(contrastRatio(s.primary, s.surface), greaterThanOrEqualTo(4.5));
         expect(contrastRatio(s.onPrimary, s.primary), greaterThanOrEqualTo(4.5));
@@ -45,10 +42,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildGlassTheme(
-          brightness: Brightness.light,
-          accent: AccentChoice.crimson,
-        ),
+        theme: buildBTheme(brightness: Brightness.light, accent: AccentChoice.crimson.color),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
@@ -66,7 +60,7 @@ void main() {
                 trailing: StatusPill(status: 'running'),
               ),
               const MenuRow(icon: Icons.edit_rounded, label: 'Edit'),
-              const StatusGlowChip(label: 'Stopped', color: AppPalette.stopped),
+              const StatusPill(status: 'stopped'),
             ],
           ),
         ),
@@ -78,10 +72,7 @@ void main() {
   });
 
   test('ListTile theme is compact', () {
-    final t = buildGlassTheme(
-      brightness: Brightness.dark,
-      accent: AccentChoice.cyan,
-    );
+    final t = buildBTheme(brightness: Brightness.dark, accent: AccentChoice.cyan.color);
     expect(t.listTileTheme.minTileHeight, 48);
     expect(t.visualDensity, VisualDensity.compact);
     expect(t.textTheme.bodyMedium?.fontFamily, 'Inter');

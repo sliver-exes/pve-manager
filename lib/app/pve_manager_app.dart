@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/theme/platform_dynamic_color.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/view/home/home_screen.dart';
 import 'package:pve_manager/view/lock/app_lock_gate.dart';
 
@@ -103,14 +104,19 @@ class _PveManagerAppState extends State<PveManagerApp> {
     super.dispose();
   }
 
-  // Both themes come from the cache in buildGlassTheme: the same arguments
-  // give the identical ThemeData, so a rebuild here never rebuilds the theme.
-  ThemeData _themeFor(Brightness brightness, ColorScheme? dynamicScheme) =>
-      buildGlassTheme(
+  // Both themes come from BThemeCache: the same arguments give the identical
+  // ThemeData, so a rebuild here never rebuilds the theme.
+  ThemeData _themeFor(Brightness brightness, ColorScheme? dynamicScheme) {
+    final scheme = _accent == AccentChoice.dynamic ? dynamicScheme : null;
+    return BThemeCache.instance.putIfAbsent(
+      (brightness, _accent, scheme),
+      () => buildBTheme(
         brightness: brightness,
-        accent: _accent,
-        dynamicScheme: dynamicScheme,
-      );
+        accent: _accent.color,
+        dynamicScheme: scheme,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

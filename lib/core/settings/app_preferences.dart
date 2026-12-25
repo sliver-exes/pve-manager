@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:pve_manager/core/settings/terminal_font.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart' show AccentChoice;
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 
 /// App-wide look settings that must apply live at the app root. Screens write

@@ -4,11 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/alerts/node_alert_store.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/widgets/hardware_alert_banner.dart';
 import 'package:pve_manager/data/models/node_hardware.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/services/node_hardware_probe.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
 import 'package:pve_manager/view/dashboard/widgets/node_grid.dart';
 
 NodeHardware hw({
@@ -245,6 +249,40 @@ void main() {
         expect(find.byKey(const Key('alertBannerAmber')), findsNothing);
       },
     );
+
+    testWidgets('banner uses the b.* status tokens in the light theme', (
+      tester,
+    ) async {
+      for (final (hot, key, token) in [
+        (90000, 'alertBannerRed', BPalette.light.bad),
+        (null, 'alertBannerAmber', BPalette.light.warn),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildBTheme(
+              brightness: Brightness.light,
+              accent: AccentChoice.crimson.color,
+            ),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: Scaffold(
+              body: HardwareAlertBanner(
+                alerts: evaluateHardware(
+                  hot == null ? hw(boardMilli: 75000) : hw(cpuMilli: hot),
+                  t,
+                ),
+                thresholds: t,
+              ),
+            ),
+          ),
+        );
+        expect(find.byKey(Key(key)), findsOneWidget);
+        expect(find.byType(BPanel), findsOneWidget);
+        expect(tester.widget<BPanel>(find.byType(BPanel)).color, token);
+        expect(tester.widget<Icon>(find.byType(Icon)).color, token);
+      }
+    });
 
     testWidgets('node list shows a badge from the latest result', (
       tester,

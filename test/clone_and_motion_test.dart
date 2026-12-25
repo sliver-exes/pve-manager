@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
 import 'package:pve_manager/data/models/guest_terminal_info.dart';
@@ -13,6 +13,7 @@ import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/view/dashboard/widgets/guest_panel.dart';
 import 'package:pve_manager/view/guest/guest_clone.dart';
 import 'package:pve_manager/view/guest/guest_detail_screen.dart';
@@ -25,10 +26,7 @@ Widget host(
   Brightness b = Brightness.dark,
   bool noAnim = false,
 }) => MaterialApp(
-  theme: buildGlassTheme(
-    brightness: b,
-    accent: AccentChoice.crimson,
-  ),
+  theme: buildBTheme(brightness: b, accent: AccentChoice.crimson.color),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   locale: const Locale('en'),
