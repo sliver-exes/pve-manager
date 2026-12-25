@@ -50,6 +50,40 @@ void main() {
     });
   });
 
+  group('Terminal.maxLines', () {
+    String text(Terminal t) => t.buffer.getText();
+
+    test('raising or lowering it keeps the lines already written', () {
+      final terminal = Terminal(maxLines: 50);
+      terminal.resize(20, 5);
+      for (var i = 0; i < 30; i++) {
+        terminal.write('line$i\r\n');
+      }
+      expect(terminal.buffer.height, greaterThan(30));
+
+      terminal.maxLines = 200;
+      expect(terminal.maxLines, 200);
+      expect(text(terminal), contains('line0'));
+      expect(text(terminal), contains('line29'));
+
+      terminal.maxLines = 10;
+      expect(terminal.buffer.height, 10);
+      expect(text(terminal), isNot(contains('line0\n')));
+      expect(text(terminal), contains('line29'));
+
+      // Writing still works after the change.
+      terminal.write('after\r\n');
+      expect(text(terminal), contains('after'));
+    });
+
+    test('never goes below the viewport height', () {
+      final terminal = Terminal(maxLines: 50);
+      terminal.resize(20, 5);
+      terminal.maxLines = 1;
+      expect(terminal.buffer.height, greaterThanOrEqualTo(5));
+    });
+  });
+
   group('Terminal scroll region', () {
     test('handles reverse index before line feed', () {
       final terminal = Terminal(maxLines: 10000);

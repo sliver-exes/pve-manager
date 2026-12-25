@@ -39,8 +39,13 @@ v0.118.3):
  1. terminal/TerminalSession.java: "final" removed from the class and
     mTranscriptRows made protected, so RemoteTerminalSession can extend it.
     Marked "PATCH (termux_terminal_view)" in the file.
- 2. view/TerminalRenderer.java: new static flag sBoldAsBright (default true,
-    as upstream) so bold-as-bright can be switched off. Marked "PATCH".
+ 2. terminal/TerminalColorScheme.java, TerminalColors.java, TerminalEmulator.java,
+    view/TerminalRenderer.java: the colour scheme and bold-as-bright are per view
+    instead of process-wide statics. TerminalColors takes the scheme it resets to,
+    TerminalEmulator has a constructor that takes a scheme, TerminalColorScheme
+    carries mBoldAsBright (default true, as upstream) and the renderer reads it
+    from the emulator. The static TerminalColors.COLOR_SCHEME stays as the default of
+    the old constructors only. Marked "PATCH".
  3. view/textselection/TextSelectionCursorController.java and
     TextSelectionHandleView.java: "import com.termux.view.R" became
     "import com.sliverexes.termux_terminal_view.R" (the resources now live in
@@ -51,7 +56,22 @@ v0.118.3):
  5. terminal/TerminalEmulator.java: OSC 52 (set clipboard) is ignored, so
     remote output cannot overwrite the device clipboard; the Base64 and
     StandardCharsets imports went with it. Marked "PATCH".
- 6. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+ 6. terminal/TerminalEmulator.java and view/TerminalView.java: the scroll position
+    (mTopRow) is kept per emulator and restored in updateSize(), so opening or
+    closing the soft keyboard, or showing a session again, no longer jumps to the
+    bottom (termux-app commit 74ab5126, agnostic-apollo, adapted to v0.118.3).
+    Beyond that commit, onScreenUpdated() no longer snaps to the bottom on output:
+    while scrolled up the viewport follows the rows that scrolled into history, and
+    typing (inputCodePoint, handleKeyCode, IME text) snaps to the bottom. Marked
+    "PATCH".
+ 7. view/TerminalView.java: a change of the column count (pinch zoom steps, rotation)
+    is applied 120 ms after the last one, so the scrollback reflow runs once; the
+    first size and a change of rows only (soft keyboard) are still immediate.
+    Marked "PATCH".
+ 8. Added (not Termux code, MIT): SessionRegistry (com.sliverexes.termux_terminal_view)
+    keeps a RemoteTerminalSession per console id while its view is gone, and
+    RemoteTerminalSession caps the output it holds before the emulator exists
+    at 1 MiB (oldest dropped, one log line). Also: terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

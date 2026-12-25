@@ -52,6 +52,27 @@ public class RemoteTerminalSessionTest {
     private static byte[] b(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 
     @Test
+    public void pendingOutputIsCappedAndKeepsTheNewestBytes() {
+        byte[] block = new byte[400 * 1024];
+        java.util.Arrays.fill(block, (byte) 'a');
+        for (int i = 0; i < 3; i++) session.appendOutput(block, 0, block.length);
+        session.appendOutput(b("TAIL"), 0, 4);
+        assertEquals(RemoteTerminalSession.MAX_PENDING_BYTES, session.getPendingBytes());
+        session.updateSize(40, 10, 8, 16);
+        assertEquals(0, session.getPendingBytes());
+        String text = session.getEmulator().getScreen().getTranscriptText();
+        assertTrue(text.contains("TAIL"));
+    }
+
+    @Test
+    public void oneHugeChunkKeepsOnlyItsTail() {
+        byte[] huge = new byte[3 * 1024 * 1024];
+        java.util.Arrays.fill(huge, (byte) 'z');
+        session.appendOutput(huge, 0, huge.length);
+        assertEquals(RemoteTerminalSession.MAX_PENDING_BYTES, session.getPendingBytes());
+    }
+
+    @Test
     public void outputAppendedBeforeSizeIsBufferedThenShown() {
         session.appendOutput(b("hello\r\nworld"), 0, 12);
         assertEquals(null, session.getEmulator());

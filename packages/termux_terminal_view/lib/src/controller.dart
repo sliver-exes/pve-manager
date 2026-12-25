@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'config.dart';
+import 'sessions.dart';
 
 /// Terminal size in character cells.
 @immutable
@@ -26,10 +27,23 @@ class TermuxTerminalSize {
 /// Drives one [TermuxTerminalView]: remote output in with [write], user input
 /// out through [onInput]. Create it before the view; it buffers until the
 /// native view exists.
+///
+/// With a [sessionId] the native emulator outlives the view: a view that is
+/// built again for the same controller (remount, re-parenting) shows the same
+/// screen and scrollback instead of an empty emulator, and output that arrives
+/// while no view exists goes to the kept session. [dispose] ends it.
 class TermuxTerminalController {
   TermuxTerminalController({
     TermuxTerminalConfig config = const TermuxTerminalConfig(),
+    this.sessionId,
   }) : _config = config;
+
+  /// Names the native session kept across views, or null for a view-bound one.
+  final String? sessionId;
+
+  /// Output held while no native view exists is capped at this many bytes; the
+  /// oldest bytes are dropped first.
+  static const int maxPendingBytes = 1024 * 1024;
 
   TermuxTerminalConfig _config;
   // What the native view was created with; changes made between creation and
@@ -38,6 +52,14 @@ class TermuxTerminalController {
   bool _inputEnabled = true;
   MethodChannel? _channel;
   final List<Uint8List> _pendingWrites = [];
+  int _pendingBytes = 0;
+  bool _pendingDropLogged = false;
+  // True once a native view existed, so the session named by [sessionId] exists.
+  bool _viewSeen = false;
+  // Writes that go through [_ordered] keep their order across the view channel
+  // and the sessions channel.
+  Future<void> _ordered = Future<void>.value();
+  int _orderedInFlight = 0;
   bool _disposed = false;
 
   final _input = StreamController<Uint8List>.broadcast();
@@ -91,12 +113,65 @@ class TermuxTerminalController {
     if (_disposed || data.isEmpty) {
       return;
     }
-    final channel = _channel;
-    if (channel == null) {
-      _pendingWrites.add(data);
+    final id = sessionId;
+    if ((_channel == null && id != null && _viewSeen) || _orderedInFlight > 0) {
+      _enqueueWrite(data);
+      return;
+    }
+    if (_channel == null) {
+      _addPending(data);
       return;
     }
     unawaited(_invoke<void>('write', data));
+  }
+
+  void _enqueueWrite(Uint8List data) {
+    _orderedInFlight++;
+    _ordered = _ordered.then((_) async {
+      try {
+        if (_disposed) {
+          return;
+        }
+        final id = sessionId;
+        if (_channel != null) {
+          await _invoke<void>('write', data);
+        } else if (id != null) {
+          // False when the session is gone (released): the output has no home.
+          await TermuxSessions.write(id, data);
+        }
+      } finally {
+        _orderedInFlight--;
+      }
+    });
+  }
+
+  void _addPending(Uint8List data) {
+    var chunk = data;
+    if (chunk.length > maxPendingBytes) {
+      chunk = Uint8List.sublistView(chunk, chunk.length - maxPendingBytes);
+    }
+    _pendingWrites.add(chunk);
+    _pendingBytes += chunk.length;
+    var dropped = chunk.length != data.length;
+    while (_pendingBytes > maxPendingBytes) {
+      final first = _pendingWrites.first;
+      final excess = _pendingBytes - maxPendingBytes;
+      if (first.length <= excess) {
+        _pendingWrites.removeAt(0);
+        _pendingBytes -= first.length;
+      } else {
+        _pendingWrites[0] = Uint8List.sublistView(first, excess);
+        _pendingBytes -= excess;
+      }
+      dropped = true;
+    }
+    if (dropped && !_pendingDropLogged) {
+      _pendingDropLogged = true;
+      debugPrint(
+        'termux_terminal_view: output before the view exists is over '
+        '$maxPendingBytes bytes; dropping the oldest',
+      );
+    }
   }
 
   // ----- Configuration -----
@@ -230,9 +305,11 @@ class TermuxTerminalController {
   void attachChannel(MethodChannel channel) {
     _channel?.setMethodCallHandler(null);
     _channel = channel;
+    _viewSeen = true;
     channel.setMethodCallHandler(_onNative);
     final pending = List<Uint8List>.of(_pendingWrites);
     _pendingWrites.clear();
+    _pendingBytes = 0;
     for (final data in pending) {
       write(data);
     }
@@ -305,6 +382,10 @@ class TermuxTerminalController {
 
   void dispose() {
     _disposed = true;
+    final id = sessionId;
+    if (id != null) {
+      unawaited(TermuxSessions.release(id));
+    }
     detachView();
     unawaited(_input.close());
     unawaited(_resize.close());

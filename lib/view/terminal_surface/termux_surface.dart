@@ -18,9 +18,13 @@ import 'package:xterm/xterm.dart' show TerminalTheme;
 ///
 /// Reference: Termiux's `lib/terminal/termux_glue.dart` (same package, same
 /// font and colour mapping).
-class TermuxSurface implements TerminalSurface {
-  TermuxSurface({int scrollback = terminalScrollbackDefault})
+class TermuxSurface implements TerminalSurface, TerminalBytesSink {
+  TermuxSurface({int scrollback = terminalScrollbackDefault, String? sessionId})
     : _controller = TermuxTerminalController(
+        // The native emulator is kept per console id, so building the view
+        // again (remount, re-parenting) re-attaches it instead of starting an
+        // empty one. Released in dispose.
+        sessionId: sessionId,
         // BEL flashes the view; vibration is opt-in (applyBell).
         config: TermuxTerminalConfig(
           scrollback: scrollback,
@@ -42,8 +46,8 @@ class TermuxSurface implements TerminalSurface {
   /// The platform view only exists on Android.
   static bool get isAvailable => !kIsWeb && Platform.isAndroid;
 
-  static TerminalSurface create({required int scrollback}) =>
-      TermuxSurface(scrollback: scrollback);
+  static TerminalSurface create({required int scrollback, String? sessionId}) =>
+      TermuxSurface(scrollback: scrollback, sessionId: sessionId);
 
   final TermuxTerminalController _controller;
   final List<StreamSubscription<Object?>> _subs = [];
@@ -66,6 +70,8 @@ class TermuxSurface implements TerminalSurface {
   TerminalThemeChoice _themeChoice = TerminalThemeChoice.terminalBlack;
   bool _applicationCursor = false;
   bool _bracketedPaste = false;
+  // From the last ESC of the previous chunk (at most 64 chars): the start of a
+  // sequence that may continue in the next chunk. Empty when there is none.
   String _scanTail = '';
 
   // Private-mode sets/resets (`ESC [ ? Pm h|l`), e.g. `ESC [ ? 1 h`.
@@ -75,6 +81,10 @@ class TermuxSurface implements TerminalSurface {
   /// it, so it is tracked here from the output stream. A tail of the previous
   /// chunk is rescanned so a sequence split between two chunks still counts.
   void _trackModes(String text) {
+    // Bulk output (cat, logs) has no escape sequences: skip the scan.
+    if (_scanTail.isEmpty && !text.contains('\x1b')) {
+      return;
+    }
     final window = _scanTail + text;
     // RIS (`ESC c`) and DECSTR (`ESC [ ! p`) reset both modes natively.
     final reset = math.max(window.lastIndexOf('\x1bc'), window.lastIndexOf('\x1b[!p'));
@@ -94,15 +104,24 @@ class TermuxSurface implements TerminalSurface {
         }
       }
     }
-    _scanTail = window.length > 64
-        ? window.substring(window.length - 64)
-        : window;
+    // Only a sequence that began near the end can still be incomplete.
+    final lastEsc = window.lastIndexOf('\x1b');
+    _scanTail = lastEsc >= 0 && window.length - lastEsc <= 64
+        ? window.substring(lastEsc)
+        : '';
   }
 
   @override
   void writeOutput(String text) {
     _trackModes(text);
-    _controller.write(Uint8List.fromList(utf8.encode(text)));
+    // utf8.encode already returns a fresh Uint8List: no second copy.
+    _controller.write(utf8.encode(text));
+  }
+
+  @override
+  void writeOutputBytes(Uint8List bytes, String text) {
+    _trackModes(text);
+    _controller.write(bytes);
   }
 
   @override

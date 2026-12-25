@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
 import 'package:pve_manager/data/services/terminal_prompt.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
@@ -17,7 +19,10 @@ const terminalModeReset =
 /// surface):
 ///
 ///   remote output -> [addOutputBytes]/[writeOutput] -> frame coalescing ->
+///     one UTF-8 decode (for the prompt logic only) ->
 ///     [PromptSetupSuppressor] / [UbuntuPromptInjector] -> `surface.writeOutput`
+///     (a [TerminalBytesSink] surface gets the raw bytes as well, so it does
+///     not encode the text again)
 ///   `surface.input` -> sticky Ctrl/Alt -> batching -> [sendFrame]
 ///
 /// [sendFrame] gets ready-to-send websocket frames (`0:<len>:<data>` input and
@@ -30,7 +35,7 @@ class TerminalIo {
     this.serial = false,
     this.onModifiersChanged,
     this.resizeDebounce = Duration.zero,
-    this.outputFlushDelay = const Duration(milliseconds: 16),
+    this.outputFlushDelay = const Duration(milliseconds: 8),
     this.suppressTimeout = const Duration(milliseconds: 2500),
     this.promptCap = const Duration(seconds: 20),
     StickyModifier? ctrl,
@@ -39,10 +44,6 @@ class TerminalIo {
        alt = alt ?? StickyModifier() {
     _inputSub = surface.input.listen(_onSurfaceInput);
     _resizeSub = surface.resizes.listen(_onSurfaceResize);
-    _outputBytes = StreamController<List<int>>();
-    _outputTextSub = _outputBytes.stream
-        .transform(const Utf8Decoder(allowMalformed: true))
-        .listen(writeOutput);
   }
 
   final TerminalSurface surface;
@@ -57,7 +58,13 @@ class TerminalIo {
   /// animation, pinch zoom) sends one frame with the final size.
   final Duration resizeDebounce;
 
+  /// Output that arrives within this time (or up to [outputFlushBytes]) is
+  /// handed to the surface in one write.
   final Duration outputFlushDelay;
+
+  /// Size at which pending output is written at once, without waiting for the
+  /// timer.
+  static const int outputFlushBytes = 64 * 1024;
   final Duration suppressTimeout;
   final Duration promptCap;
 
@@ -66,8 +73,6 @@ class TerminalIo {
 
   late final StreamSubscription<String> _inputSub;
   late final StreamSubscription<TerminalSurfaceSize> _resizeSub;
-  late final StreamController<List<int>> _outputBytes;
-  late final StreamSubscription<String> _outputTextSub;
 
   bool _disposed = false;
   // True while a special key's bytes pass through [_onSurfaceInput]: the
@@ -84,7 +89,11 @@ class TerminalIo {
   /// Last ~1 KiB drawn (used to tell if a shell prompt is showing).
   String get recentOutput => _recentOutput;
 
-  final StringBuffer _pendingOutput = StringBuffer();
+  final BytesBuilder _pendingOutput = BytesBuilder();
+  // The start of a multi-byte character cut off at the end of a frame, held
+  // back until the rest arrives (so text and bytes always break between
+  // characters).
+  Uint8List _carry = Uint8List(0);
   Timer? _outputFlushTimer;
   final StringBuffer _pendingInput = StringBuffer();
   bool _inputFlushScheduled = false;
@@ -113,17 +122,22 @@ class TerminalIo {
     _inputFlushScheduled = false;
     unawaited(_inputSub.cancel());
     unawaited(_resizeSub.cancel());
-    unawaited(_outputTextSub.cancel());
-    unawaited(_outputBytes.close());
+    _pendingOutput.clear();
   }
 
   // ---- output ----
 
   /// Raw websocket bytes (UTF-8, possibly split mid-character).
   void addOutputBytes(List<int> bytes) {
-    if (!_disposed) {
-      _outputBytes.add(bytes);
+    if (_disposed || bytes.isEmpty) {
+      return;
     }
+    _pendingOutput.add(bytes);
+    if (_pendingOutput.length >= outputFlushBytes) {
+      _flushOutput();
+      return;
+    }
+    _outputFlushTimer ??= Timer(outputFlushDelay, _flushOutput);
   }
 
   /// Starts watching the output for the first shell prompt. The Ubuntu-style
@@ -140,14 +154,7 @@ class TerminalIo {
   }
 
   /// All session output goes through here: draw it, and look for the prompt.
-  void writeOutput(String data) {
-    _pendingOutput.write(data);
-    if (_pendingOutput.length > 65536) {
-      _flushOutput();
-      return;
-    }
-    _outputFlushTimer ??= Timer(outputFlushDelay, _flushOutput);
-  }
+  void writeOutput(String data) => addOutputBytes(utf8.encode(data));
 
   /// Hands everything received since the last frame to the surface in one write.
   void _flushOutput() {
@@ -157,17 +164,35 @@ class TerminalIo {
       _pendingOutput.clear();
       return;
     }
-    final data = _pendingOutput.toString();
-    _pendingOutput.clear();
+    var bytes = _pendingOutput.takeBytes();
+    if (_carry.isNotEmpty) {
+      bytes = (BytesBuilder(copy: false)
+            ..add(_carry)
+            ..add(bytes))
+          .takeBytes();
+    }
+    final cut = incompleteUtf8Tail(bytes);
+    _carry = cut == 0
+        ? Uint8List(0)
+        : Uint8List.fromList(bytes.sublist(bytes.length - cut));
+    if (cut > 0) {
+      bytes = Uint8List.sublistView(bytes, 0, bytes.length - cut);
+    }
+    if (bytes.isEmpty) {
+      return;
+    }
+    // The one decode: the text is only for the prompt logic and the recent
+    // output; a bytes surface draws from the bytes.
+    final data = utf8.decode(bytes, allowMalformed: true);
     if (suppressor.active) {
       final out = suppressor.feed(data);
       if (out != null) {
         _suppressTimer?.cancel();
-        _render(out);
+        _render(out, bytes: out == data ? bytes : null);
       }
       return;
     }
-    _render(data);
+    _render(data, bytes: bytes);
     final injector = _promptInjector;
     if (injector == null) {
       return;
@@ -193,11 +218,16 @@ class TerminalIo {
     }
   }
 
-  void _render(String text) {
+  void _render(String text, {Uint8List? bytes}) {
     if (text.isEmpty) {
       return;
     }
-    surface.writeOutput(text);
+    final sink = surface;
+    if (bytes != null && sink is TerminalBytesSink) {
+      sink.writeOutputBytes(bytes, text);
+    } else {
+      surface.writeOutput(text);
+    }
     _recentOutput += text.length > 1024
         ? text.substring(text.length - 1024)
         : text;
@@ -288,4 +318,28 @@ class TerminalIo {
     final a = alt.consume();
     sendInput(applyModifiersToText(text, ctrl: c, alt: a));
   }
+}
+
+/// How many bytes at the end of [bytes] are the start of a UTF-8 character
+/// whose remaining bytes have not arrived (0 when the data ends on a character
+/// boundary or in bytes that can never complete).
+@visibleForTesting
+int incompleteUtf8Tail(Uint8List bytes) {
+  final n = bytes.length;
+  for (var i = 1; i <= 3 && i <= n; i++) {
+    final b = bytes[n - i];
+    if ((b & 0xC0) == 0x80) {
+      continue; // continuation byte: look for its lead
+    }
+    if (b < 0xC0) {
+      return 0; // ASCII
+    }
+    final needed = b >= 0xF0
+        ? 4
+        : b >= 0xE0
+        ? 3
+        : 2;
+    return needed > i ? i : 0;
+  }
+  return 0;
 }

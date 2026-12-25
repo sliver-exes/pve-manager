@@ -46,6 +46,28 @@ void main() {
       expect(cl.maxLength, 3000);
     });
 
+    test("lowering max value keeps the newest elements", () {
+      final cl = IndexAwareCircularBuffer<IndexedValue<int>>(10);
+      cl.pushAll(
+        List<int>.generate(15, (index) => index).map(IndexedValue.new),
+      );
+      final newest = cl[9];
+
+      cl.maxLength = 4;
+
+      expect(cl.maxLength, 4);
+      expect(cl.length, 4);
+      expect(cl[0], 11.indexed);
+      expect(cl[3], 14.indexed);
+      expect(cl[3].index, 3);
+      expect(identical(cl[3], newest), isTrue);
+
+      cl.push(IndexedValue(15));
+      expect(cl.length, 4);
+      expect(cl[0], 12.indexed);
+      expect(cl[3], 15.indexed);
+    });
+
     test("circle works", () {
       final cl = IndexAwareCircularBuffer<IndexedValue<int>>(10);
       expect(cl.maxLength, 10);

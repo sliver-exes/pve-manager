@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
@@ -32,6 +33,14 @@ class TerminalSurfaceSize {
   String toString() => 'TerminalSurfaceSize($cols x $rows)';
 }
 
+/// A surface whose renderer takes UTF-8 bytes (the Termux emulator): the
+/// session hands it the bytes it already has, so the text is not encoded again.
+abstract interface class TerminalBytesSink {
+  /// Draws [bytes], the UTF-8 form of [text]. [text] is for the surface's own
+  /// bookkeeping (mode tracking); [bytes] is not modified afterwards.
+  void writeOutputBytes(Uint8List bytes, String text);
+}
+
 /// The terminal renderer behind the terminal screen: emulator state, the view
 /// widget, selection, focus and the soft keyboard. The screen talks to the
 /// session only through this interface, so xterm.dart ([XtermSurface]) and the
@@ -60,7 +69,8 @@ abstract class TerminalSurface {
   /// (`ESC [ ? 1 h`), so arrows are `ESC O A` instead of `ESC [ A`.
   bool get applicationCursorKeys;
 
-  /// Scrollback lines. Only valid before the first [writeOutput].
+  /// Scrollback lines. [XtermSurface] applies it at any time and keeps the
+  /// lines already written; the Termux view reads it once, at creation.
   void setScrollback(int lines);
 
   void applyFont(TerminalFont font, double size);

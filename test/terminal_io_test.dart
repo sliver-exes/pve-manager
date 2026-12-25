@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,6 +95,18 @@ class FakeSurface implements TerminalSurface {
   void dispose() {}
 }
 
+/// A surface that takes the bytes itself, like the Termux one.
+class BytesSurface extends FakeSurface implements TerminalBytesSink {
+  final byteWrites = <List<int>>[];
+  final byteTexts = <String>[];
+
+  @override
+  void writeOutputBytes(Uint8List bytes, String text) {
+    byteWrites.add(bytes);
+    byteTexts.add(text);
+  }
+}
+
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 40));
 
 Future<void> quick() => Future<void>.delayed(const Duration(milliseconds: 8));
@@ -131,6 +144,74 @@ void main() {
     io.addOutputBytes(bytes.sublist(2));
     await settle();
     expect(surface.written.join(), 'héllo');
+  });
+
+  test('a bytes surface gets the raw bytes once, not the text', () async {
+    final bytesSurface = BytesSurface();
+    final bytesIo = TerminalIo(
+      surface: bytesSurface,
+      isConnected: () => true,
+      sendFrame: frames.add,
+      outputFlushDelay: const Duration(milliseconds: 1),
+    );
+    addTearDown(bytesIo.dispose);
+    bytesIo.addOutputBytes(utf8.encode('héllo '));
+    bytesIo.writeOutput('wörld');
+    await settle();
+    expect(bytesSurface.written, isEmpty);
+    expect(bytesSurface.byteWrites, hasLength(1));
+    expect(utf8.decode(bytesSurface.byteWrites.single), 'héllo wörld');
+    expect(bytesSurface.byteTexts.single, 'héllo wörld');
+    expect(bytesIo.recentOutput, 'héllo wörld');
+  });
+
+  test('a character cut between frames is held back, never split', () async {
+    final bytesSurface = BytesSurface();
+    final bytesIo = TerminalIo(
+      surface: bytesSurface,
+      isConnected: () => true,
+      sendFrame: frames.add,
+      outputFlushDelay: const Duration(milliseconds: 1),
+    );
+    addTearDown(bytesIo.dispose);
+    final bytes = utf8.encode('a€b'); // the euro sign is three bytes
+    bytesIo.addOutputBytes(bytes.sublist(0, 2)); // a + first byte of the euro
+    await settle();
+    bytesIo.addOutputBytes(bytes.sublist(2));
+    await settle();
+    expect(bytesSurface.byteWrites.map(utf8.decode).toList(), ['a', '€b']);
+    expect(bytesSurface.byteTexts, ['a', '€b']);
+  });
+
+  test('a surface without bytes support still gets the text', () async {
+    io.addOutputBytes(utf8.encode('plain'));
+    await settle();
+    expect(surface.written, ['plain']);
+  });
+
+  test('output of 64 KiB is written at once, before the timer', () async {
+    final slow = TerminalIo(
+      surface: surface,
+      isConnected: () => true,
+      sendFrame: frames.add,
+      outputFlushDelay: const Duration(seconds: 5),
+    );
+    addTearDown(slow.dispose);
+    slow.addOutputBytes(List<int>.filled(TerminalIo.outputFlushBytes, 0x61));
+    expect(surface.written, hasLength(1));
+    expect(surface.written.single.length, TerminalIo.outputFlushBytes);
+  });
+
+  test('incompleteUtf8Tail counts only a cut character', () {
+    int tail(List<int> b) => incompleteUtf8Tail(Uint8List.fromList(b));
+    expect(tail([]), 0);
+    expect(tail([0x61]), 0);
+    expect(tail(utf8.encode('é')), 0);
+    expect(tail([0x61, 0xC3]), 1);
+    expect(tail([0xE2, 0x82]), 2);
+    expect(tail([0xF0, 0x9F, 0x98]), 3);
+    expect(tail(utf8.encode('😀')), 0);
+    expect(tail([0x80, 0x80, 0x80, 0x80]), 0); // stray continuation bytes
   });
 
   test('chunks in one frame are written to the surface once', () async {
