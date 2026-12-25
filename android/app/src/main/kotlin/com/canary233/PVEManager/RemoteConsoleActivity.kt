@@ -362,7 +362,7 @@ class RemoteConsoleActivity : Activity() {
                             Intent(Intent.ACTION_VIEW, target)
                                 .addCategory(Intent.CATEGORY_BROWSABLE)
                         )
-                    } catch (_: Exception) {
+                    } catch (ignored: Exception) {
                         // No browser to hand the link to; drop it.
                     }
                 }
@@ -419,15 +419,18 @@ class RemoteConsoleActivity : Activity() {
         if (certificate == null) {
             return null
         }
-        val der = try {
+        val der: ByteArray? = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 certificate.x509Certificate?.encoded
             } else {
                 SslCertificate.saveState(certificate).getByteArray("x509-certificate")
             }
-        } catch (_: Exception) {
+        } catch (ignored: Exception) {
             null
-        } ?: return null
+        }
+        if (der == null) {
+            return null
+        }
         return MessageDigest.getInstance("SHA-256").digest(der)
             .joinToString(":") { "%02X".format(it) }
     }

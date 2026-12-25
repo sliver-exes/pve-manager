@@ -30,7 +30,7 @@ object ConsoleState {
         pendingResult = null
         try {
             result.success(null)
-        } catch (_: Exception) {
+        } catch (ignored: Exception) {
         }
     }
 
@@ -39,7 +39,7 @@ object ConsoleState {
         pendingResult = null
         try {
             result.error(code, message, null)
-        } catch (_: Exception) {
+        } catch (ignored: Exception) {
         }
     }
 
