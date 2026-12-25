@@ -29,6 +29,7 @@ class AppPreferences extends ChangeNotifier {
   double get displayScale => _displayScale;
 
   Future<void> load() async {
+    final before = (_displayScale, _accent, _reduceTransparency);
     try {
       _displayScale = await _repo.getDisplayScale();
       _accent = await _repo.getAccent();
@@ -36,7 +37,9 @@ class AppPreferences extends ChangeNotifier {
     } on Object {
       // Keep the defaults.
     }
-    notifyListeners();
+    if (before != (_displayScale, _accent, _reduceTransparency)) {
+      notifyListeners();
+    }
   }
 
   void setDisplayScale(double value) {

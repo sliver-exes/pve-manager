@@ -1,0 +1,34 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pve_manager/core/settings/app_preferences.dart';
+import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  test('load notifies only for a changed value', () async {
+    SharedPreferences.setMockInitialValues({
+      'display_scale': 1.2,
+      'accent_colour': AccentChoice.values.last.name,
+    });
+    final prefs = AppPreferences();
+    var notified = 0;
+    prefs.addListener(() => notified++);
+
+    await prefs.load();
+    expect(prefs.displayScale, 1.2);
+    expect(notified, 1);
+
+    await prefs.load();
+    expect(notified, 1);
+  });
+
+  test('load with nothing saved does not notify', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = AppPreferences();
+    var notified = 0;
+    prefs.addListener(() => notified++);
+
+    await prefs.load();
+    expect(prefs.displayScale, 1);
+    expect(notified, 0);
+  });
+}
