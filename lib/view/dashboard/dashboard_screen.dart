@@ -353,7 +353,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     final byName = {
       for (final resource in resources)
-        if (resource.type == 'node') resource.name: resource,
+        if (resource.type == 'node') resource.node: resource,
     };
     return [
       for (final node in nodes)

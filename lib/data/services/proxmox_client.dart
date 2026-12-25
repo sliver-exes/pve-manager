@@ -186,6 +186,7 @@ class ProxmoxClient {
         apiTokenId: apiTokenId,
         apiTokenSecret: apiTokenSecret,
         ignoreCertificateErrors: ignoreCertificateErrors,
+        serverId: serverId,
         certificatePin: _certificatePin,
         now: _now,
         ticketRenewAfter: ticketRenewAfter,

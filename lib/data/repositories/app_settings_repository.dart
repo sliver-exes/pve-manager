@@ -73,7 +73,7 @@ class AppSettingsRepository {
     final p = await _prefs();
     await p.remove('dashboard_prefs|$serverKey');
     final displayPrefix = 'prefer_display:$serverKey:';
-    for (final key in p.getKeys().where((k) => k.startsWith(displayPrefix))) {
+    for (final key in p.getKeys().where((k) => k.startsWith(displayPrefix)).toList()) {
       await p.remove(key);
     }
     if (alertOrigin == null) {
