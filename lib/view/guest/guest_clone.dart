@@ -48,13 +48,19 @@ bool isValidNewVmid(String text) {
   return n != null && n >= 100 && n <= 999999999;
 }
 
+/// True from the moment the clone request is sent until the server answers,
+/// so a second clone cannot be started while the first is still being asked.
+var _cloneRequestInFlight = false;
+
 /// Opens the Clone sheet, starts the clone and shows its task log. Returns
-/// true when a clone task was started.
+/// true when a clone task was started. While the request is on its way a
+/// snack bar says so, and a second clone is refused.
 Future<bool> startCloneFlow(
   BuildContext context,
   ProxmoxClient client,
   PveResource guest,
 ) async {
+  if (_cloneRequestInFlight) return false;
   final request = await showBSheet<CloneRequest>(
     context: context,
     isScrollControlled: true,
@@ -63,20 +69,37 @@ Future<bool> startCloneFlow(
     surfaceKey: const Key('glassSheetSurface'),
     builder: (_) => CloneSheet(client: client, guest: guest),
   );
-  if (request == null || !context.mounted) return false;
+  if (request == null || !context.mounted || _cloneRequestInFlight) {
+    return false;
+  }
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
   final l10n = context.l10n;
-  try {
-    final upid = await client.cloneGuest(
-      guest,
-      newVmid: request.newVmid,
-      name: request.name,
-      full: request.full,
-      storage: request.storage,
-      target: request.target,
-      pool: request.pool,
+  _cloneRequestInFlight = true;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(l10n.cloneStarting),
+        duration: const Duration(minutes: 5),
+      ),
     );
+  try {
+    final String upid;
+    try {
+      upid = await client.cloneGuest(
+        guest,
+        newVmid: request.newVmid,
+        name: request.name,
+        full: request.full,
+        storage: request.storage,
+        target: request.target,
+        pool: request.pool,
+      );
+    } finally {
+      _cloneRequestInFlight = false;
+      messenger.hideCurrentSnackBar();
+    }
     await navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => TaskLogScreen(
@@ -221,8 +244,7 @@ class _CloneSheetState extends State<CloneSheet> {
   }
 
   bool get _vmidOk => isValidNewVmid(_vmid.text);
-  bool get _nameOk =>
-      _name.text.trim().isEmpty || isValidCloneName(_name.text);
+  bool get _nameOk => _name.text.trim().isEmpty || isValidCloneName(_name.text);
 
   void _submit() {
     setState(() => _submitted = true);

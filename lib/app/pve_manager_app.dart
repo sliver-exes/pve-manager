@@ -20,7 +20,8 @@ class PveManagerApp extends StatefulWidget {
   State<PveManagerApp> createState() => _PveManagerAppState();
 }
 
-class _PveManagerAppState extends State<PveManagerApp> {
+class _PveManagerAppState extends State<PveManagerApp>
+    with WidgetsBindingObserver {
   final AppSettingsRepository _settingsRepository =
       AppSettingsRepository.instance;
 
@@ -37,6 +38,9 @@ class _PveManagerAppState extends State<PveManagerApp> {
   @override
   void initState() {
     super.initState();
+    // Registered here, before MaterialApp's own observer (a parent's
+    // initState runs first), so this one sees the system back first.
+    WidgetsBinding.instance.addObserver(this);
     _loadSettings();
     AppPreferences.instance.addListener(_onPrefs);
     unawaited(_loadDynamicColors());
@@ -97,8 +101,15 @@ class _PveManagerAppState extends State<PveManagerApp> {
     }
   }
 
+  /// Back while the lock screen is up is consumed here. The lock gate lives
+  /// above the Navigator, so without this the back press would pop a route
+  /// hidden underneath it.
+  @override
+  Future<bool> didPopRoute() async => AppLockGate.isLocked;
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     AppPreferences.instance.removeListener(_onPrefs);
     _autoRefreshInterval.dispose();
     super.dispose();

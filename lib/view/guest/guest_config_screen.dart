@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
@@ -102,6 +103,16 @@ const _lxcFeatureOptions = <_LxcFeatureOption>[
   _LxcFeatureOption(key: 'mknod', storageKey: 'mknod', experimental: true),
 ];
 
+final _networkKeyRe = RegExp(r'^net\d+$');
+final _diskKeyRe = RegExp(r'^(ide|sata|scsi|virtio|efidisk|tpmstate|mp)\d+$');
+final _pciKeyRe = RegExp(r'^hostpci\d+$');
+final _storageIconRe = RegExp(
+  r'^(scsi|sata|ide|virtio|rootfs|mp|unused|efidisk|tpmstate)',
+);
+final _bootDiskRe = RegExp(r'^(ide|sata|scsi|virtio)\d+$');
+final _devicePrefixRe = RegExp(r'^[a-z]+');
+final _trailingDigitsRe = RegExp(r'\d+$');
+
 class _LxcFeatureOption {
   const _LxcFeatureOption({
     required this.key,
@@ -137,12 +148,33 @@ class GuestConfigScreen extends StatefulWidget {
 class _GuestConfigScreenState extends State<GuestConfigScreen> {
   late Future<GuestConfig> _configFuture;
   GuestConfig? _lastConfig;
-  bool _isSaving = false;
+  final _saving = ValueNotifier<bool>(false);
+  bool get _isSaving => _saving.value;
+  set _isSaving(bool value) => _saving.value = value;
+
+  // The ordered rows depend only on the config object, so they are built once
+  // per load instead of on every rebuild.
+  GuestConfig? _entriesSource;
+  List<MapEntry<String, String>> _entries = const [];
+
+  List<MapEntry<String, String>> _entriesFor(GuestConfig config) {
+    if (!identical(_entriesSource, config)) {
+      _entriesSource = config;
+      _entries = _orderedEntries(config.values);
+    }
+    return _entries;
+  }
 
   @override
   void initState() {
     super.initState();
     _configFuture = _loadConfig();
+  }
+
+  @override
+  void dispose() {
+    _saving.dispose();
+    super.dispose();
   }
 
   Future<GuestConfig> _loadConfig() async {
@@ -206,9 +238,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    setState(() {
-      _isSaving = true;
-    });
+    _isSaving = true;
     try {
       await widget.client.updateGuestConfig(widget.guest, key, updatedValue);
       if (!mounted) {
@@ -227,9 +257,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
+        _isSaving = false;
       }
     }
   }
@@ -246,9 +274,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    setState(() {
-      _isSaving = true;
-    });
+    _isSaving = true;
     try {
       await widget.client.updateGuestConfig(widget.guest, key, result);
       if (!mounted) {
@@ -267,9 +293,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
+        _isSaving = false;
       }
     }
   }
@@ -288,9 +312,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    setState(() {
-      _isSaving = true;
-    });
+    _isSaving = true;
     try {
       await widget.client.updateGuestConfigValues(widget.guest, result);
       if (!mounted) {
@@ -309,9 +331,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
+        _isSaving = false;
       }
     }
   }
@@ -331,9 +351,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    setState(() {
-      _isSaving = true;
-    });
+    _isSaving = true;
     try {
       await widget.client.updateGuestConfig(widget.guest, 'boot', result);
       if (!mounted) {
@@ -352,9 +370,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
+        _isSaving = false;
       }
     }
   }
@@ -373,9 +389,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    setState(() {
-      _isSaving = true;
-    });
+    _isSaving = true;
     try {
       await widget.client.updateGuestConfigValues(widget.guest, result);
       if (!mounted) {
@@ -394,9 +408,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
+        _isSaving = false;
       }
     }
   }
@@ -416,9 +428,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       return;
     }
 
-    setState(() {
-      _isSaving = true;
-    });
+    _isSaving = true;
     try {
       await widget.client.updateGuestConfig(widget.guest, 'features', result);
       if (!mounted) {
@@ -437,9 +447,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
+        _isSaving = false;
       }
     }
   }
@@ -463,7 +471,11 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
               final guestConfig = snapshot.data ?? _lastConfig;
               if (snapshot.connectionState == ConnectionState.waiting &&
                   guestConfig == null) {
-                return const Center(child: CircularProgressIndicator());
+                return Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: l10n.progressLoading,
+                  ),
+                );
               }
 
               if (snapshot.hasError && guestConfig == null) {
@@ -473,7 +485,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
                 );
               }
 
-              final entries = _orderedEntries(guestConfig!.values);
+              final entries = _entriesFor(guestConfig!);
               if (entries.isEmpty) {
                 return Center(child: Text(l10n.noData));
               }
@@ -498,22 +510,20 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
                       trailing: _isAdminDiskKey(entry.key)
                           ? _diskMenu(entry.key, entry.value)
                           : null,
-                      onTap: _isSaving || !editable
+                      onTap: !editable
                           ? null
-                          : () => _editItem(entry.key, entry.value),
+                          : () {
+                              if (!_isSaving) {
+                                _editItem(entry.key, entry.value);
+                              }
+                            },
                     );
                   },
                 ),
               );
             },
           ),
-          if (_isSaving)
-            const Positioned.fill(
-              child: ColoredBox(
-                color: AppPalette.imageShade,
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ),
+          _SavingOverlay(saving: _saving),
         ],
       ),
     );
@@ -535,9 +545,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
     if (_isNetworkKey(key)) {
       return Icons.lan_rounded;
     }
-    if (RegExp(
-      r'^(scsi|sata|ide|virtio|rootfs|mp|unused|efidisk|tpmstate)',
-    ).hasMatch(key)) {
+    if (_storageIconRe.hasMatch(key)) {
       return Icons.storage_rounded;
     }
     return switch (key) {
@@ -896,11 +904,9 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
     return '';
   }
 
-  bool _isNetworkKey(String key) => RegExp(r'^net\d+$').hasMatch(key);
+  bool _isNetworkKey(String key) => _networkKeyRe.hasMatch(key);
   bool _isDiskKey(String key) {
-    return RegExp(
-      r'^(ide|sata|scsi|virtio|efidisk|tpmstate|mp)\d+$',
-    ).hasMatch(key);
+    return _diskKeyRe.hasMatch(key);
   }
 
   bool _isAdminDiskKey(String key) =>
@@ -914,8 +920,11 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
     return PopupMenuButton<String>(
       key: Key('diskMenu-$key'),
       tooltip: l10n.diskActions,
-      enabled: !_isSaving,
-      onSelected: (action) => _runDiskAction(action, key, value),
+      onSelected: (action) {
+        if (!_isSaving) {
+          _runDiskAction(action, key, value);
+        }
+      },
       itemBuilder: (_) => [
         if (cdrom) ...[
           PopupMenuItem(
@@ -964,7 +973,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
     }
   }
 
-  bool _isPciKey(String key) => RegExp(r'^hostpci\d+$').hasMatch(key);
+  bool _isPciKey(String key) => _pciKeyRe.hasMatch(key);
 
   int _compareDeviceKeys(String a, String b) {
     final prefixCompare = _devicePrefix(a).compareTo(_devicePrefix(b));
@@ -975,16 +984,47 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
   }
 
   String _devicePrefix(String key) {
-    return RegExp(r'^[a-z]+').firstMatch(key)?.group(0) ?? key;
+    return _devicePrefixRe.firstMatch(key)?.group(0) ?? key;
   }
 
   int _deviceIndex(String key) {
-    return int.tryParse(RegExp(r'\d+$').firstMatch(key)?.group(0) ?? '') ?? 0;
+    return int.tryParse(_trailingDigitsRe.firstMatch(key)?.group(0) ?? '') ?? 0;
+  }
+}
+
+/// The dimmed spinner layer while a change is being saved. Listens to the
+/// flag itself, so starting and ending a save does not rebuild the list.
+class _SavingOverlay extends StatelessWidget {
+  const _SavingOverlay({required this.saving});
+
+  final ValueListenable<bool> saving;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: saving,
+      builder: (context, isSaving, _) {
+        if (!isSaving) {
+          return const SizedBox.shrink();
+        }
+        return Positioned.fill(
+          child: ColoredBox(
+            color: AppPalette.imageShade,
+            child: Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: context.l10n.progressSaving,
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
 /// One hairline row of the configuration list: icon, label, value, and a lock
-/// or disk menu on the right. Disabled rows keep their text but ignore taps.
+/// or disk menu on the right. Editable rows show a chevron and the row
+/// highlight on press; read-only rows are dimmed and ignore taps.
 class _ConfigRow extends StatelessWidget {
   const _ConfigRow({
     required this.icon,
@@ -1005,21 +1045,39 @@ class _ConfigRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = context.b;
+    final text = Theme.of(context).textTheme;
+    // Read-only rows are dimmed with the muted text colour (not Opacity, which
+    // would also fade the contrast of the lock icon) and announced as disabled.
+    final titleStyle = editable ? null : TextStyle(color: b.fg3Text);
     final row = BRow(
-      leading: Icon(icon),
-      title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(value, maxLines: 3, overflow: TextOverflow.ellipsis),
+      leading: Icon(icon, color: editable ? null : b.fg3Text),
+      title: Text(
+        label,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: titleStyle,
+      ),
+      subtitle: Text(
+        value,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: text.bodySmall?.copyWith(
+          color: b.fg3Text,
+          fontSize: 13,
+          height: 18 / 13,
+        ),
+      ),
       trailing:
           trailing ??
           (editable
-              ? null
+              ? Icon(Icons.chevron_right_rounded, color: b.fg3Text)
               : Tooltip(
                   message: context.l10n.notEditable,
                   child: Icon(Icons.lock_outline_rounded, color: b.fg3Text),
                 )),
       onTap: onTap,
     );
-    return row;
+    return Semantics(enabled: editable, child: row);
   }
 }
 
@@ -1058,9 +1116,7 @@ class _ConfigOptionDialog extends StatelessWidget {
               divider: false,
               leading: Icon(
                 selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                color: selected
-                    ? Theme.of(context).colorScheme.primary
-                    : b.fg2,
+                color: selected ? Theme.of(context).colorScheme.primary : b.fg2,
               ),
               title: Text(_optionLabel(context, option)),
               onTap: () => Navigator.of(context).pop(option),
@@ -1336,9 +1392,14 @@ class _BootOrderDialogState extends State<_BootOrderDialog> {
       title: Text(l10n.selectBootDevices),
       content: SizedBox(
         width: dialogWidth,
-        height: _devices.isEmpty ? 64 : listHeight,
+        // The empty message may wrap at large text sizes, so it only has a
+        // minimum height; the list keeps its fixed one.
+        height: _devices.isEmpty ? null : listHeight,
         child: _devices.isEmpty
-            ? Center(child: Text(l10n.noBootDevices))
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
+                child: Center(child: Text(l10n.noBootDevices)),
+              )
             : ReorderableListView.builder(
                 buildDefaultDragHandles: false,
                 itemCount: _devices.length,
@@ -1430,10 +1491,10 @@ class _BootOrderDialogState extends State<_BootOrderDialog> {
   }
 
   bool _isBootDevice(String key, String value) {
-    if (RegExp(r'^(ide|sata|scsi|virtio)\d+$').hasMatch(key)) {
+    if (_bootDiskRe.hasMatch(key)) {
       return true;
     }
-    if (RegExp(r'^net\d+$').hasMatch(key)) {
+    if (_networkKeyRe.hasMatch(key)) {
       return true;
     }
     return key.startsWith('efidisk') && value.isNotEmpty;
@@ -1470,7 +1531,7 @@ class _BootOrderDialogState extends State<_BootOrderDialog> {
   }
 
   int _deviceIndex(String key) {
-    return int.tryParse(RegExp(r'\d+$').firstMatch(key)?.group(0) ?? '') ?? 0;
+    return int.tryParse(_trailingDigitsRe.firstMatch(key)?.group(0) ?? '') ?? 0;
   }
 }
 

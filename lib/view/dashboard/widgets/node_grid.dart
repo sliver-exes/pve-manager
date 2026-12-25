@@ -98,51 +98,54 @@ class _NodeCard extends StatelessWidget {
     final b = context.b;
     final theme = Theme.of(context);
 
-    return BPanel(
-      color: selected ? b.accent : null,
-      padding: const EdgeInsets.all(AppSpace.md),
-      onTap: hasPermission ? onTap : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  node.name,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontFamily: ui.kMonoFamily,
-                    fontWeight: FontWeight.w600,
+    return Semantics(
+      selected: selected ? true : null,
+      child: BPanel(
+        color: selected ? b.accent : null,
+        padding: const EdgeInsets.all(AppSpace.md),
+        onTap: hasPermission ? onTap : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    node.name,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontFamily: ui.kMonoFamily,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              if (serverOrigin != null)
-                _AlertBadge(serverOrigin: serverOrigin!, node: node.name),
-              StatusPill(
-                status: hasPermission ? node.status : 'permissionDenied',
-              ),
-              if (hasPermission) ...[
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right_rounded, color: b.fg3Text),
+                if (serverOrigin != null)
+                  _AlertBadge(serverOrigin: serverOrigin!, node: node.name),
+                StatusPill(
+                  status: hasPermission ? node.status : 'permissionDenied',
+                ),
+                if (hasPermission) ...[
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right_rounded, color: b.fg3Text),
+                ],
               ],
-            ],
-          ),
-          const Spacer(),
-          UsageLine(
-            label: 'CPU',
-            value: node.cpu,
-            text: hasPermission ? percent(node.cpu) : l10n.noPermission,
-          ),
-          const SizedBox(height: 8),
-          UsageLine(
-            label: l10n.memory,
-            value: node.memoryRatio,
-            text: hasPermission
-                ? '${bytes(node.memoryUsed)} / ${bytes(node.memoryTotal)}'
-                : l10n.noPermission,
-          ),
-        ],
+            ),
+            const Spacer(),
+            UsageLine(
+              label: 'CPU',
+              value: node.cpu,
+              text: hasPermission ? percent(node.cpu) : l10n.noPermission,
+            ),
+            const SizedBox(height: 8),
+            UsageLine(
+              label: l10n.memory,
+              value: node.memoryRatio,
+              text: hasPermission
+                  ? '${bytes(node.memoryUsed)} / ${bytes(node.memoryTotal)}'
+                  : l10n.noPermission,
+            ),
+          ],
+        ),
       ),
     );
   }

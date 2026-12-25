@@ -141,8 +141,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Handles a shared address or a tapped alert once the list is loaded.
+  /// The link is only taken when it can be handled now: during a connect or
+  /// while the server form is open it stays in the inbox, and the action that
+  /// was in the way runs this again when it finishes.
   Future<void> _onLink() async {
-    if (!mounted || _isInitializing) {
+    if (!mounted || _isInitializing || _isLoading || _formOpen) {
+      return;
+    }
+    if (_links.value == null) {
       return;
     }
     final link = _links.take();
@@ -161,7 +167,34 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  var _formOpen = false;
+
+  /// Runs the server form flow; a link that arrived meanwhile is handled
+  /// afterwards (see [_onLink]).
   Future<void> _openServerForm({
+    PveServerConfig? server,
+    int? index,
+    String? initialOrigin,
+  }) async {
+    if (_formOpen) {
+      return;
+    }
+    _formOpen = true;
+    try {
+      await _runServerForm(
+        server: server,
+        index: index,
+        initialOrigin: initialOrigin,
+      );
+    } finally {
+      _formOpen = false;
+      if (mounted) {
+        unawaited(_onLink());
+      }
+    }
+  }
+
+  Future<void> _runServerForm({
     PveServerConfig? server,
     int? index,
     String? initialOrigin,
@@ -205,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
       if (choice == _DuplicateChoice.editExisting && mounted) {
-        await _openServerForm(
+        await _runServerForm(
           server: duplicate,
           index: _servers.indexWhere((s) => s.id == duplicate.id),
         );
@@ -513,6 +546,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _isLoading = false;
       if (mounted) {
         _connecting.value = null;
+        unawaited(_onLink());
       }
     }
   }

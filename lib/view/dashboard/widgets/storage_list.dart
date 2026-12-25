@@ -71,55 +71,58 @@ class _StorageRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = context.b;
     final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      splashFactory: NoSplash.splashFactory,
-      highlightColor: b.surf2,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: selected ? b.accentSoft : null,
-          border: Border(bottom: BorderSide(color: b.line)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: ui.AppSpace.md,
-            vertical: ui.AppSpace.md,
+    return Semantics(
+      selected: selected ? true : null,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: b.surf2,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: selected ? b.accentSoft : null,
+            border: Border(bottom: BorderSide(color: b.line)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.storage_rounded, color: b.fg2),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      storage.name,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontFamily: ui.kMonoFamily,
-                        fontWeight: FontWeight.w500,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: ui.AppSpace.md,
+              vertical: ui.AppSpace.md,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.storage_rounded, color: b.fg2),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        storage.name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontFamily: ui.kMonoFamily,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  Text(
-                    storage.node,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: b.fg3Text,
+                    Text(
+                      storage.node,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: b.fg3Text,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.chevron_right_rounded, color: b.fg3Text),
-                ],
-              ),
-              const SizedBox(height: 8),
-              UsageLine(
-                label: context.l10n.capacity,
-                value: storage.diskRatio,
-                text:
-                    '${bytes(storage.diskUsed)} / ${bytes(storage.diskTotal)}',
-              ),
-            ],
+                    const SizedBox(width: 4),
+                    Icon(Icons.chevron_right_rounded, color: b.fg3Text),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                UsageLine(
+                  label: context.l10n.capacity,
+                  value: storage.diskRatio,
+                  text:
+                      '${bytes(storage.diskUsed)} / ${bytes(storage.diskTotal)}',
+                ),
+              ],
+            ),
           ),
         ),
       ),
