@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
+import 'package:pve_manager/core/security/certificate_pin.dart';
 import 'package:pve_manager/data/models/guest_action.dart';
 import 'package:pve_manager/data/models/guest_config.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
@@ -55,10 +56,12 @@ class ProxmoxClient {
     this.apiTokenId = '',
     this.apiTokenSecret = '',
     this.ignoreCertificateErrors = false,
+    String? certificatePin,
     this.telemetryCacheDuration = const Duration(seconds: 30),
     this.ticketRenewAfter = const Duration(minutes: 90),
     DateTime Function()? now,
   }) : _httpClient = HttpClient(),
+       _certificatePin = certificatePin,
        _now = now ?? DateTime.now {
     _httpClient.connectionTimeout = const Duration(seconds: 15);
     // One keep-alive client per server: connections stay open between the
@@ -66,7 +69,7 @@ class ProxmoxClient {
     _httpClient.idleTimeout = const Duration(seconds: 90);
     _httpClient.badCertificateCallback =
         (X509Certificate cert, String host, int port) =>
-            ignoreCertificateErrors;
+            acceptCertificate(cert);
   }
 
   final String origin;
@@ -77,6 +80,17 @@ class ProxmoxClient {
   final String apiTokenId;
   final String apiTokenSecret;
   final bool ignoreCertificateErrors;
+
+  /// SHA-256 fingerprint of the one self-signed certificate this server may
+  /// present. Empty means the next certificate is trusted and pinned.
+  String? _certificatePin;
+  String? get certificatePin => _certificatePin;
+
+  /// Fingerprint of the last certificate refused for not matching the pin.
+  String? rejectedFingerprint;
+
+  /// Fingerprint pinned during this session, for the caller to persist.
+  String? adoptedFingerprint;
 
   /// How long guest disk usage and node thermal data count as fresh. Older
   /// entries are still used for instant paint but get refetched.
@@ -156,6 +170,7 @@ class ProxmoxClient {
         apiTokenId: apiTokenId,
         apiTokenSecret: apiTokenSecret,
         ignoreCertificateErrors: ignoreCertificateErrors,
+        certificatePin: _certificatePin,
         now: _now,
         ticketRenewAfter: ticketRenewAfter,
       )
@@ -1827,7 +1842,28 @@ class ProxmoxClient {
       ..connectionTimeout = const Duration(seconds: 15)
       ..badCertificateCallback =
           (X509Certificate cert, String host, int port) =>
-              ignoreCertificateErrors;
+              acceptCertificate(cert);
+  }
+
+  /// Decides on a certificate the system does not trust: only the pinned
+  /// one passes, and only when the server allows self-signed certificates.
+  bool acceptCertificate(X509Certificate cert) {
+    final fingerprint = certificateFingerprint(cert.der);
+    switch (judgeCertificate(
+      ignoreErrors: ignoreCertificateErrors,
+      pin: _certificatePin,
+      fingerprint: fingerprint,
+    )) {
+      case CertificateVerdict.accept:
+        return true;
+      case CertificateVerdict.adopt:
+        _certificatePin = fingerprint;
+        adoptedFingerprint = fingerprint;
+        return true;
+      case CertificateVerdict.reject:
+        rejectedFingerprint = fingerprint;
+        return false;
+    }
   }
 
   static int _typeRank(String type) {

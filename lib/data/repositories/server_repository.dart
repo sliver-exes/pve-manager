@@ -167,7 +167,7 @@ class ServerRepository {
         p.join(await sqflite.getDatabasesPath(), 'pve_manager.db');
     final database = await sqflite.openDatabase(
       path,
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE servers (
@@ -182,6 +182,7 @@ class ServerRepository {
             api_token_id TEXT NOT NULL DEFAULT '',
             api_token_secret TEXT NOT NULL DEFAULT '',
             last_connected_at INTEGER,
+            cert_sha256 TEXT,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
           )
@@ -202,6 +203,15 @@ class ServerRepository {
           );
           await db.execute(
             "ALTER TABLE servers ADD COLUMN api_token_secret TEXT NOT NULL DEFAULT ''",
+          );
+        }
+        if (oldVersion < 4) {
+          await db.execute('ALTER TABLE servers ADD COLUMN cert_sha256 TEXT');
+          // Servers that already ignore certificate errors pin whatever
+          // certificate they present on the next successful connect.
+          await db.execute(
+            "UPDATE servers SET cert_sha256 = '' "
+            'WHERE ignore_certificate_errors = 1',
           );
         }
       },

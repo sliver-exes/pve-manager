@@ -709,7 +709,7 @@ abstract class AppLocalizations {
   /// No description provided for @selfSignedCertificateWarning.
   ///
   /// In en, this message translates to:
-  /// **'This disables certificate verification and may expose credentials to man-in-the-middle attacks. Enable it only for a trusted PVE host.'**
+  /// **'The first certificate you accept is pinned and any other one is refused until you confirm it. Enable it only for a PVE host you control.'**
   String get selfSignedCertificateWarning;
 
   /// No description provided for @twoFactorTitle.
@@ -2781,6 +2781,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit existing'**
   String get editExisting;
+
+  /// No description provided for @trustCertificateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust this certificate?'**
+  String get trustCertificateTitle;
+
+  /// No description provided for @trustCertificateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} presented a certificate that is not signed by a trusted authority. Compare the fingerprint with your server before you continue.'**
+  String trustCertificateBody(String host);
+
+  /// No description provided for @certificateChangedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate changed'**
+  String get certificateChangedTitle;
+
+  /// No description provided for @certificateChangedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate of {host} is not the one you trusted before. The server may have renewed it, or someone may be intercepting the connection.'**
+  String certificateChangedBody(String host);
+
+  /// No description provided for @certificateFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'SHA-256 fingerprint'**
+  String get certificateFingerprint;
+
+  /// No description provided for @certificatePinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted before'**
+  String get certificatePinned;
+
+  /// No description provided for @certificatePresented.
+  ///
+  /// In en, this message translates to:
+  /// **'Presented now'**
+  String get certificatePresented;
+
+  /// No description provided for @trustCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust'**
+  String get trustCertificate;
+
+  /// No description provided for @plainHttpPasswordWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This server uses http://, so its password is sent unencrypted. Use https:// if you can.'**
+  String get plainHttpPasswordWarning;
 
   /// No description provided for @showSecret.
   ///
