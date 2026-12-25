@@ -497,6 +497,16 @@ void main() {
       );
     });
 
+    testWidgets('banner is at least 48 dp high', (tester) async {
+      await tester.pumpWidget(
+        _host(Scaffold(body: StaleBanner(onRetry: () {}))),
+      );
+      expect(
+        tester.getSize(find.byKey(const Key('staleBanner'))).height,
+        greaterThanOrEqualTo(48),
+      );
+    });
+
     testWidgets('dashboard shows a skeleton, not a spinner, on first load', (
       tester,
     ) async {
