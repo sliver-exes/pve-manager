@@ -348,7 +348,7 @@ class _AsyncList<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
+    if (isLoading && items == null) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
