@@ -19,6 +19,7 @@ class _FakeController extends AppLockController {
 
   bool available;
   bool authResult;
+  bool availabilityThrows = false;
   int prompts = 0;
 
   @override
@@ -28,7 +29,12 @@ class _FakeController extends AppLockController {
   }
 
   @override
-  Future<bool> isAuthAvailable() async => available;
+  Future<bool> isAuthAvailable() async {
+    if (availabilityThrows) {
+      throw StateError('plugin error');
+    }
+    return available;
+  }
 
   @override
   Future<bool> authenticate(String reason) async {
@@ -191,6 +197,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.prompts, 0);
       expect(find.text('secret content'), findsOneWidget);
+    });
+
+    testWidgets('a failing availability check keeps the app locked', (
+      tester,
+    ) async {
+      final c = _FakeController()..availabilityThrows = true;
+      await tester.pumpWidget(host(c, DateTime.now));
+      await tester.pumpAndSettle();
+      expect(c.prompts, 0);
+      expect(find.text('PVE Manager is locked'), findsOneWidget);
+      expect(find.text('Authentication did not succeed.'), findsOneWidget);
     });
   });
 }
