@@ -348,7 +348,9 @@ class _AsyncList<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
+    // Pages already on screen stay put while more are loading; the footer
+    // shows the progress.
+    if (isLoading && (items == null || items!.isEmpty)) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
