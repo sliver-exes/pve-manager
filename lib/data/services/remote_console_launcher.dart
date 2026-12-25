@@ -42,6 +42,10 @@ class RemoteConsoleLauncher {
           'authCookieName': proxy.authCookieName,
           'terminalMode': terminalMode,
           'ignoreCertificateErrors': false,
+          // Native side proceeds on a certificate error only for this host
+          // and this pinned SHA-256 (see RemoteConsoleActivity).
+          'certificatePin': client.certificatePin,
+          'consoleHost': consoleUri.host,
           'fallbackTitle': l10n.consoleFallbackTitle,
           'invalidArgumentsMessage': l10n.consoleInvalidArguments,
           'loadFailedTemplate': l10n.consoleLoadFailed('{description}'),

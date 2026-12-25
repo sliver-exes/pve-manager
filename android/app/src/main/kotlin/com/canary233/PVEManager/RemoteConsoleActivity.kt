@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.net.http.SslCertificate
 import android.net.http.SslError
 import android.os.Bundle
 import android.os.Build
@@ -30,6 +31,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import java.security.MessageDigest
 
 class RemoteConsoleActivity : Activity() {
     private val webViews = mutableListOf<WebView>()
@@ -39,6 +41,8 @@ class RemoteConsoleActivity : Activity() {
     private lateinit var errorText: TextView
     private lateinit var cookieDomain: String
     private var ignoreCertificateErrors = false
+    private var certificatePin = ""
+    private var consoleHost = ""
     private var terminalMode = false
     private var ctrlLatch = false
     private var altLatch = false
@@ -82,6 +86,8 @@ class RemoteConsoleActivity : Activity() {
                 ?: "Tap the title bar to return, or use the system back button."
         ignoreCertificateErrors =
             intent.getBooleanExtra(EXTRA_IGNORE_CERTIFICATE_ERRORS, false)
+        certificatePin = intent.getStringExtra(EXTRA_CERTIFICATE_PIN) ?: ""
+        consoleHost = intent.getStringExtra(EXTRA_CONSOLE_HOST) ?: ""
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -325,7 +331,7 @@ class RemoteConsoleActivity : Activity() {
                 handler: SslErrorHandler?,
                 error: SslError?
             ) {
-                if (ignoreCertificateErrors) {
+                if (trustedCertificate(error)) {
                     handler?.proceed()
                     return
                 }
@@ -334,6 +340,41 @@ class RemoteConsoleActivity : Activity() {
                 showError(certificateErrorMessage)
             }
         }
+    }
+
+    // A certificate error is accepted only for the console host and only when
+    // the certificate is the one the user pinned. Anything else (another host
+    // reached by redirect or popup, or a swapped certificate) is cancelled.
+    private fun trustedCertificate(error: SslError?): Boolean {
+        if (!ignoreCertificateErrors || error == null) {
+            return false
+        }
+        if (certificatePin.isEmpty() || consoleHost.isEmpty()) {
+            return false
+        }
+        val host = Uri.parse(error.url ?: return false).host ?: return false
+        if (!host.equals(consoleHost, ignoreCase = true)) {
+            return false
+        }
+        val digest = certificateDigest(error.certificate) ?: return false
+        return digest.equals(certificatePin, ignoreCase = true)
+    }
+
+    private fun certificateDigest(certificate: SslCertificate?): String? {
+        if (certificate == null) {
+            return null
+        }
+        val der = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                certificate.x509Certificate?.encoded
+            } else {
+                SslCertificate.saveState(certificate).getByteArray("x509-certificate")
+            }
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        return MessageDigest.getInstance("SHA-256").digest(der)
+            .joinToString(":") { "%02X".format(it) }
     }
 
     private fun createTerminalShortcutBar(): LinearLayout {
@@ -577,6 +618,8 @@ class RemoteConsoleActivity : Activity() {
         const val EXTRA_TERMINAL_MODE = "terminalMode"
         const val EXTRA_SECURE = "secure"
         const val EXTRA_IGNORE_CERTIFICATE_ERRORS = "ignoreCertificateErrors"
+        const val EXTRA_CERTIFICATE_PIN = "certificatePin"
+        const val EXTRA_CONSOLE_HOST = "consoleHost"
         const val EXTRA_LOAD_FAILED_TEMPLATE = "loadFailedTemplate"
         const val EXTRA_UNKNOWN_ERROR_MESSAGE = "unknownErrorMessage"
         const val EXTRA_CERTIFICATE_ERROR_MESSAGE = "certificateErrorMessage"

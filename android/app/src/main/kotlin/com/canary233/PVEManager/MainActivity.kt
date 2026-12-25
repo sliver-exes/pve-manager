@@ -173,6 +173,14 @@ class MainActivity : FlutterFragmentActivity() {
                     RemoteConsoleActivity.EXTRA_IGNORE_CERTIFICATE_ERRORS,
                     ignoreCertificateErrors
                 )
+                putExtra(
+                    RemoteConsoleActivity.EXTRA_CERTIFICATE_PIN,
+                    call.argument<String>("certificatePin")
+                )
+                putExtra(
+                    RemoteConsoleActivity.EXTRA_CONSOLE_HOST,
+                    call.argument<String>("consoleHost")
+                )
             }
             consoleResult = result
             try {
