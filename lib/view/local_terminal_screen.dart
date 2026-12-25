@@ -104,6 +104,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       _reconnecting.value = value;
     }
   }
+
   int _connectGeneration = 0;
   Timer? _handshakeTimer;
   int _toastRequestId = 0;
@@ -471,6 +472,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
         return;
       }
       _lastStty = null;
+      _io.resetSession();
       _io.writeLocal(terminalModeReset);
       _io.writeLocal('\r\n');
       await _connect();
@@ -696,6 +698,146 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _surface.inputEnabled = state == _TerminalConnectionState.connected;
   }
 
+  /// Below this width the app bar keeps only Reconnect and one overflow menu:
+  /// five 48 dp actions left a serial console's title about 32 dp.
+  static const double _narrowAppBarWidth = 400;
+
+  List<Widget> _wideActions() {
+    return [
+      ValueListenableBuilder<_TerminalStatus>(
+        valueListenable: _status,
+        builder: (context, _, _) => PopupMenuButton<String>(
+          key: const Key('terminalQuickCommands'),
+          tooltip: context.l10n.quickCommands,
+          enabled: _isInputEnabled,
+          icon: const Icon(Icons.bolt_rounded),
+          onSelected: _insertQuickCommand,
+          itemBuilder: (_) => [
+            for (final command in kTerminalQuickCommands)
+              PopupMenuItem<String>(
+                value: command,
+                child: MenuRow(
+                  icon: Icons.chevron_right_rounded,
+                  label: command,
+                ),
+              ),
+          ],
+        ),
+      ),
+      AnimatedBuilder(
+        animation: _surface.selectionChanges,
+        builder: (context, _) {
+          return IconButton(
+            tooltip: MaterialLocalizations.of(context).copyButtonLabel,
+            onPressed: _hasSelection ? _copySelection : null,
+            icon: const Icon(Icons.copy_rounded),
+          );
+        },
+      ),
+      IconButton(
+        tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
+        onPressed: _pasteClipboard,
+        icon: const Icon(Icons.content_paste_rounded),
+      ),
+      if (widget.serialPort != null)
+        ValueListenableBuilder<_TerminalStatus>(
+          valueListenable: _status,
+          builder: (context, status, _) => IconButton(
+            tooltip: context.l10n.fitSize,
+            onPressed: status.state == _TerminalConnectionState.connected
+                ? _fitSerialSize
+                : null,
+            icon: const Icon(Icons.fit_screen_rounded),
+          ),
+        ),
+    ];
+  }
+
+  Widget _reconnectAction() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: _reconnecting,
+      builder: (context, inFlight, _) => IconButton(
+        tooltip: context.l10n.reconnect,
+        // Stays enabled while connecting so a stalled attempt can be
+        // retried; only an in-flight reconnect locks it.
+        onPressed: inFlight ? null : () => unawaited(_reconnect()),
+        icon: const Icon(Icons.refresh_rounded),
+      ),
+    );
+  }
+
+  /// Copy, paste, fit and the quick commands in one menu.
+  List<Widget> _narrowActions() {
+    return [
+      ValueListenableBuilder<_TerminalStatus>(
+        valueListenable: _status,
+        builder: (context, status, _) => AnimatedBuilder(
+          animation: _surface.selectionChanges,
+          builder: (context, _) {
+            final l10n = context.l10n;
+            final material = MaterialLocalizations.of(context);
+            final connected =
+                status.state == _TerminalConnectionState.connected;
+            return PopupMenuButton<String>(
+              key: const Key('terminalOverflow'),
+              tooltip: l10n.terminalMoreActions,
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (value) {
+                switch (value) {
+                  case '_copy':
+                    unawaited(_copySelection());
+                  case '_paste':
+                    unawaited(_pasteClipboard());
+                  case '_fit':
+                    _fitSerialSize();
+                  default:
+                    _insertQuickCommand(value);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem<String>(
+                  value: '_copy',
+                  enabled: _hasSelection,
+                  child: MenuRow(
+                    icon: Icons.copy_rounded,
+                    label: material.copyButtonLabel,
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: '_paste',
+                  child: MenuRow(
+                    icon: Icons.content_paste_rounded,
+                    label: material.pasteButtonLabel,
+                  ),
+                ),
+                if (widget.serialPort != null)
+                  PopupMenuItem<String>(
+                    value: '_fit',
+                    enabled: connected,
+                    child: MenuRow(
+                      icon: Icons.fit_screen_rounded,
+                      label: l10n.fitSize,
+                    ),
+                  ),
+                const PopupMenuDivider(),
+                for (final command in kTerminalQuickCommands)
+                  PopupMenuItem<String>(
+                    value: command,
+                    enabled: _isInputEnabled,
+                    child: MenuRow(
+                      icon: Icons.chevron_right_rounded,
+                      label: command,
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+      _reconnectAction(),
+    ];
+  }
+
   /// xterm has no pinch zoom of its own; a surface that does opts out.
   Widget _withPinchZoom(Widget view) => _surface.handlesPinchZoom
       ? view
@@ -719,64 +861,9 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       appBar: BAppBar(
         backgroundColor: backgroundColor,
         title: Text(widget.title),
-        actions: [
-          ValueListenableBuilder<_TerminalStatus>(
-            valueListenable: _status,
-            builder: (context, _, _) => PopupMenuButton<String>(
-              key: const Key('terminalQuickCommands'),
-              tooltip: context.l10n.quickCommands,
-              enabled: _isInputEnabled,
-              icon: const Icon(Icons.bolt_rounded),
-              onSelected: _insertQuickCommand,
-              itemBuilder: (_) => [
-                for (final command in kTerminalQuickCommands)
-                  PopupMenuItem<String>(
-                    value: command,
-                    child: MenuRow(
-                      icon: Icons.chevron_right_rounded,
-                      label: command,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          AnimatedBuilder(
-            animation: _surface.selectionChanges,
-            builder: (context, _) {
-              return IconButton(
-                tooltip: MaterialLocalizations.of(context).copyButtonLabel,
-                onPressed: _hasSelection ? _copySelection : null,
-                icon: const Icon(Icons.copy_rounded),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
-            onPressed: _pasteClipboard,
-            icon: const Icon(Icons.content_paste_rounded),
-          ),
-          if (widget.serialPort != null)
-            ValueListenableBuilder<_TerminalStatus>(
-              valueListenable: _status,
-              builder: (context, status, _) => IconButton(
-                tooltip: context.l10n.fitSize,
-                onPressed: status.state == _TerminalConnectionState.connected
-                    ? _fitSerialSize
-                    : null,
-                icon: const Icon(Icons.fit_screen_rounded),
-              ),
-            ),
-          ValueListenableBuilder<bool>(
-            valueListenable: _reconnecting,
-            builder: (context, inFlight, _) => IconButton(
-              tooltip: context.l10n.reconnect,
-              // Stays enabled while connecting so a stalled attempt can be
-              // retried; only an in-flight reconnect locks it.
-              onPressed: inFlight ? null : () => unawaited(_reconnect()),
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-          ),
-        ],
+        actions: MediaQuery.sizeOf(context).width < _narrowAppBarWidth
+            ? _narrowActions()
+            : [..._wideActions(), _reconnectAction()],
       ),
       body: SettledKeyboardInset(
         builder: (context, raw, settled) {
@@ -851,21 +938,22 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                       child: ExtraKeysBarGate(
                         mode: _extraKeysMode,
                         keyboardInset: raw,
-                        child: ValueListenableBuilder<(StickyState, StickyState)>(
-                          valueListenable: _modifiers,
-                          builder: (context, mods, _) {
-                            return TerminalExtraKeysBar(
-                              ctrl: mods.$1,
-                              alt: mods.$2,
-                              onKey: _sendSpecialKey,
-                              onText: _sendShortcutText,
-                              onToggleCtrl: _tapCtrl,
-                              onToggleAlt: _tapAlt,
-                              onFocusKeyboard: _focusKeyboard,
-                              onToggleKeyboard: _toggleKeyboard,
-                            );
-                          },
-                        ),
+                        child:
+                            ValueListenableBuilder<(StickyState, StickyState)>(
+                              valueListenable: _modifiers,
+                              builder: (context, mods, _) {
+                                return TerminalExtraKeysBar(
+                                  ctrl: mods.$1,
+                                  alt: mods.$2,
+                                  onKey: _sendSpecialKey,
+                                  onText: _sendShortcutText,
+                                  onToggleCtrl: _tapCtrl,
+                                  onToggleAlt: _tapAlt,
+                                  onFocusKeyboard: _focusKeyboard,
+                                  onToggleKeyboard: _toggleKeyboard,
+                                );
+                              },
+                            ),
                       ),
                     ),
                 ],
@@ -1018,15 +1106,18 @@ class TerminalExtraKeysBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    Widget key(String label, TerminalSpecialKey k) =>
+    final l10n = context.l10n;
+    Widget key(String label, TerminalSpecialKey k, [String? spoken]) =>
         TerminalShortcutTile.button(
           key: Key('extraKey_$label'),
           label: label,
+          semanticLabel: spoken,
           onPressed: () => onKey(k),
         );
-    Widget text(String label) => TerminalShortcutTile.button(
+    Widget text(String label, [String? spoken]) => TerminalShortcutTile.button(
       key: Key('extraKey_$label'),
       label: label,
+      semanticLabel: spoken,
       onPressed: () => onText(label),
     );
     Widget sticky(String label, StickyState state, VoidCallback onTap) =>
@@ -1034,6 +1125,7 @@ class TerminalExtraKeysBar extends StatelessWidget {
           key: Key('extraKey_$label'),
           label: label,
           active: state != StickyState.off,
+          toggle: true,
           onPressed: onTap,
         );
 
@@ -1042,43 +1134,49 @@ class TerminalExtraKeysBar extends StatelessWidget {
         color: terminalShortcutBarBackgroundColor(colorScheme),
         border: Border(top: BorderSide(color: context.b.line)),
       ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _TerminalShortcutRow(
-              children: [
-                key('ESC', TerminalSpecialKey.escape),
-                text('/'),
-                text('|'),
-                key('HOME', TerminalSpecialKey.home),
-                key('↑', TerminalSpecialKey.arrowUp),
-                key('END', TerminalSpecialKey.end),
-                key('PGUP', TerminalSpecialKey.pageUp),
-                TerminalShortcutTile.button(
-                  label: 'FN',
-                  onPressed: onFocusKeyboard,
-                ),
-              ],
-            ),
-            _TerminalShortcutRow(
-              children: [
-                key('TAB', TerminalSpecialKey.tab),
-                sticky('CTRL', ctrl, onToggleCtrl),
-                sticky('ALT', alt, onToggleAlt),
-                key('←', TerminalSpecialKey.arrowLeft),
-                key('↓', TerminalSpecialKey.arrowDown),
-                key('→', TerminalSpecialKey.arrowRight),
-                key('PGDN', TerminalSpecialKey.pageDown),
-                TerminalShortcutTile.icon(
-                  icon: Icons.keyboard_alt_rounded,
-                  onPressed: onToggleKeyboard,
-                ),
-              ],
-            ),
-          ],
-        ),
+      // No SafeArea: the screen already seats the bar above the navigation
+      // bar (Positioned bottom = max(keyboard, nav inset)); padding again
+      // here doubled the inset.
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _TerminalShortcutRow(
+            children: [
+              key('ESC', TerminalSpecialKey.escape),
+              text('/', l10n.terminalKeySlash),
+              text('|', l10n.terminalKeyPipe),
+              key('HOME', TerminalSpecialKey.home, l10n.terminalKeyHome),
+              key('↑', TerminalSpecialKey.arrowUp, l10n.terminalKeyUp),
+              key('END', TerminalSpecialKey.end, l10n.terminalKeyEnd),
+              key('PGUP', TerminalSpecialKey.pageUp, l10n.terminalKeyPageUp),
+              TerminalShortcutTile.button(
+                label: 'FN',
+                semanticLabel: l10n.terminalKeyFocusKeyboard,
+                onPressed: onFocusKeyboard,
+              ),
+            ],
+          ),
+          _TerminalShortcutRow(
+            children: [
+              key('TAB', TerminalSpecialKey.tab),
+              sticky('CTRL', ctrl, onToggleCtrl),
+              sticky('ALT', alt, onToggleAlt),
+              key('←', TerminalSpecialKey.arrowLeft, l10n.terminalKeyLeft),
+              key('↓', TerminalSpecialKey.arrowDown, l10n.terminalKeyDown),
+              key('→', TerminalSpecialKey.arrowRight, l10n.terminalKeyRight),
+              key(
+                'PGDN',
+                TerminalSpecialKey.pageDown,
+                l10n.terminalKeyPageDown,
+              ),
+              TerminalShortcutTile.icon(
+                icon: Icons.keyboard_alt_rounded,
+                semanticLabel: l10n.terminalKeyToggleKeyboard,
+                onPressed: onToggleKeyboard,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

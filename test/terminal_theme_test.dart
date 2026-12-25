@@ -2,8 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/terminal_prompt.dart';
+import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance() + 0.05;
+  final lb = b.computeLuminance() + 0.05;
+  return la > lb ? la / lb : lb / la;
+}
 
 void main() {
   promptSuppressorTests();
@@ -31,10 +38,16 @@ void main() {
       expect(t.brightRed, const Color(0xFFEF2929));
     });
 
-    test('App theme follows the colour scheme', () {
-      final t = buildTerminalThemeFor(TerminalThemeChoice.app, scheme);
-      expect(t.background, scheme.surfaceContainerLowest);
-      expect(t.foreground, scheme.onSurface);
+    test('App theme is always the dark palette, even in a light scheme', () {
+      for (final b in Brightness.values) {
+        final s = ColorScheme.fromSeed(seedColor: Colors.teal, brightness: b);
+        final t = buildTerminalThemeFor(TerminalThemeChoice.app, s);
+        expect(t.background, BPalette.dark.bg, reason: '$b');
+        expect(t.foreground, BPalette.dark.fg, reason: '$b');
+        // ANSI black is a visible grey on the dark background.
+        expect(_contrast(t.black, t.background), greaterThan(1.5), reason: '$b');
+        expect(_contrast(t.brightBlack, t.background), greaterThan(3));
+      }
     });
 
     test('Terminal (black): black, #D3D7CF text and cursor, 30% white selection',

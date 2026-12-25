@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 
 void main() {
@@ -187,11 +188,62 @@ class _Recorder {
 }
 
 void _widgetTests() {
+  testWidgets('extra keys expose button semantics, labels and toggled state', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: TerminalExtraKeysBar(
+              ctrl: StickyState.once,
+              alt: StickyState.off,
+              onKey: (_) {},
+              onText: (_) {},
+              onToggleCtrl: () {},
+              onToggleAlt: () {},
+              onFocusKeyboard: () {},
+              onToggleKeyboard: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Show or hide keyboard')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Vertical bar')),
+      isSemantics(isButton: true),
+    );
+    expect(find.bySemanticsLabel('Up arrow'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('CTRL')),
+      isSemantics(isButton: true, hasToggledState: true, isToggled: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('ALT')),
+      isSemantics(
+        isButton: true,
+        hasToggledState: true,
+        isToggled: false,
+      ),
+    );
+    handle.dispose();
+  });
+
   Widget host(
     _Recorder r, {
     StickyState ctrl = StickyState.off,
     StickyState alt = StickyState.off,
   }) => MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
       body: Align(
         alignment: Alignment.bottomCenter,

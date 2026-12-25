@@ -253,6 +253,35 @@ void main() {
     expect(frames.last, '1:100:30:');
   });
 
+  group('resetSession (reconnect)', () {
+    test('drops a cut-off character and pending output of the old session',
+        () async {
+      final bytes = utf8.encode('é');
+      io.addOutputBytes([...utf8.encode('a'), bytes.first]);
+      await settle();
+      expect(surface.written.join(), 'a'); // lead byte carried
+      io.addOutputBytes(utf8.encode('stale'));
+      io.resetSession();
+      await settle();
+      io.addOutputBytes(utf8.encode('new'));
+      await settle();
+      expect(surface.written.join(), 'anew');
+    });
+
+    test('an active suppressor does not swallow the new session', () async {
+      io.startPromptWatch(enabled: true);
+      io.writeOutput('root@pve:~# ');
+      await settle();
+      expect(io.suppressor.active, isTrue);
+      io.resetSession();
+      expect(io.suppressor.active, isFalse);
+      surface.written.clear();
+      io.writeOutput('fresh login\r\n');
+      await settle();
+      expect(surface.written.join(), 'fresh login\r\n');
+    });
+  });
+
   group('prompt injector and suppressor', () {
     test('first shell prompt types the setup line and hides its echo', () async {
       io.startPromptWatch(enabled: true);
