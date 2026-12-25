@@ -37,15 +37,10 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   const GlassTokens({
     required this.brightness,
     required this.accent,
-    required this.reduceTransparency,
   });
 
   final Brightness brightness;
   final Color accent;
-
-  /// Kept as a setting. B has no translucency or blur, so it only makes the
-  /// modal scrim denser.
-  final bool reduceTransparency;
 
   bool get dark => brightness == Brightness.dark;
 
@@ -66,18 +61,16 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
   double get blurSigma => 0;
   double get overlayBlurSigma => 0;
   Color get scrim => AppPalette.black.withValues(
-    alpha: reduceTransparency ? 0.8 : (dark ? 0.6 : 0.4),
+    alpha: dark ? 0.6 : 0.4,
   );
 
   @override
   GlassTokens copyWith({
     Brightness? brightness,
     Color? accent,
-    bool? reduceTransparency,
   }) => GlassTokens(
     brightness: brightness ?? this.brightness,
     accent: accent ?? this.accent,
-    reduceTransparency: reduceTransparency ?? this.reduceTransparency,
   );
 
   @override
@@ -96,23 +89,21 @@ extension GlassContext on BuildContext {
         GlassTokens(
           brightness: theme.brightness,
           accent: theme.colorScheme.primary,
-          reduceTransparency: false,
         );
   }
 }
 
 /// The app theme (direction B). Cached per (brightness, accent, dynamic
-/// scheme, reduce transparency): calling this again with the same arguments
+/// scheme): calling this again with the same arguments
 /// returns the identical [ThemeData].
 ThemeData buildGlassTheme({
   required Brightness brightness,
   required AccentChoice accent,
-  required bool reduceTransparency,
   ColorScheme? dynamicScheme,
 }) {
   final scheme = accent == AccentChoice.dynamic ? dynamicScheme : null;
   return BThemeCache.instance.putIfAbsent(
-    (brightness, accent, scheme, reduceTransparency),
+    (brightness, accent, scheme),
     () {
       final built = buildBTheme(
         brightness: brightness,
@@ -125,7 +116,6 @@ ThemeData buildGlassTheme({
           GlassTokens(
             brightness: brightness,
             accent: built.colorScheme.primary,
-            reduceTransparency: reduceTransparency,
           ),
         ],
       );

@@ -72,14 +72,6 @@ class _AppearanceSettingsSectionState extends State<AppearanceSettingsSection> {
                 ),
               ),
             ),
-            SettingsSwitchRow(
-              key: const Key('reduceTransparencySwitch'),
-              icon: Icons.blur_off_rounded,
-              title: l10n.reduceTransparencySetting,
-              subtitle: l10n.reduceTransparencySettingSubtitle,
-              value: prefs.reduceTransparency,
-              onChanged: prefs.setReduceTransparency,
-            ),
             SettingsControlRow(
               icon: Icons.zoom_in_rounded,
               title: l10n.displaySizeSetting,

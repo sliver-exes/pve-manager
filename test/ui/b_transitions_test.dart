@@ -25,7 +25,6 @@ void main() {
     final theme = buildGlassTheme(
       brightness: Brightness.dark,
       accent: AccentChoice.crimson,
-      reduceTransparency: false,
     ).copyWith(platform: TargetPlatform.linux);
     final key = GlobalKey<NavigatorState>();
     await t.pumpWidget(

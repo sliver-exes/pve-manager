@@ -344,7 +344,6 @@ class AppSettingsRepository {
 
   // Appearance.
   static const _accentKey = 'accent_colour';
-  static const _reduceTransparencyKey = 'reduce_transparency';
 
   Future<AccentChoice> getAccent() async => AccentChoice.fromName(
     (await _prefs()).getString(_accentKey),
@@ -352,16 +351,6 @@ class AppSettingsRepository {
 
   Future<void> setAccent(AccentChoice value) async =>
       (await _prefs()).setString(_accentKey, value.name);
-
-  Future<bool> getReduceTransparency() async =>
-      (await _prefs()).getBool(_reduceTransparencyKey) ??
-      false;
-
-  Future<void> setReduceTransparency(bool value) async =>
-      (await _prefs()).setBool(
-        _reduceTransparencyKey,
-        value,
-      );
 
   static const _displayScaleKey = 'display_scale';
 

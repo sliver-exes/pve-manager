@@ -8,7 +8,6 @@ Widget _host(Widget child, {bool reduceMotion = false}) => MaterialApp(
   theme: buildGlassTheme(
     brightness: Brightness.dark,
     accent: AccentChoice.crimson,
-    reduceTransparency: false,
   ),
   home: MediaQuery(
     data: MediaQueryData(disableAnimations: reduceMotion),

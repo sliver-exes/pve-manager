@@ -23,12 +23,8 @@ class AppPreferences extends ChangeNotifier {
   /// scale listens to this; nothing else rebuilds per drag tick.
   final ValueNotifier<double> _previewScale = ValueNotifier<double>(1);
   AccentChoice _accent = AccentChoice.defaultChoice;
-  bool _reduceTransparency = false;
 
   AccentChoice get accent => _accent;
-
-  /// Swaps blur and translucency for solid tinted surfaces.
-  bool get reduceTransparency => _reduceTransparency;
 
   /// UI scale, 0.85 to 1.30. Does not affect the terminal font size.
   double get displayScale => _displayScale;
@@ -37,22 +33,20 @@ class AppPreferences extends ChangeNotifier {
   ValueListenable<double> get displayScaleListenable => _previewScale;
 
   Future<void> load() async {
-    final before = (_displayScale, _accent, _reduceTransparency);
+    final before = (_displayScale, _accent);
     try {
       await _repo.migrateLegacyDefaults();
       final values = await Future.wait<Object>([
         _repo.getDisplayScale(),
         _repo.getAccent(),
-        _repo.getReduceTransparency(),
       ]);
       _displayScale = values[0] as double;
       _previewScale.value = _displayScale;
       _accent = values[1] as AccentChoice;
-      _reduceTransparency = values[2] as bool;
     } on Object {
       // Keep the defaults.
     }
-    if (before != (_displayScale, _accent, _reduceTransparency)) {
+    if (before != (_displayScale, _accent)) {
       notifyListeners();
     }
   }
@@ -92,14 +86,5 @@ class AppPreferences extends ChangeNotifier {
   void dispose() {
     _previewScale.dispose();
     super.dispose();
-  }
-
-  void setReduceTransparency(bool value) {
-    if (value == _reduceTransparency) {
-      return;
-    }
-    _reduceTransparency = value;
-    notifyListeners();
-    unawaited(_repo.setReduceTransparency(value).catchError((Object _) {}));
   }
 }
