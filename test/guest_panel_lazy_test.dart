@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/view/dashboard/widgets/guest_panel.dart';
 
 PveResource _guest(int vmid) => PveResource.fromJson({
@@ -28,7 +29,7 @@ void main() {
 
   testWidgets('builds only the rows near the viewport', (tester) async {
     await tester.pumpWidget(_host(guests));
-    final built = find.byType(ListTile).evaluate().length;
+    final built = find.byType(BRow).evaluate().length;
     expect(built, greaterThan(0));
     expect(built, lessThan(guests.length ~/ 4));
   });
@@ -44,7 +45,7 @@ void main() {
 
     await tester.pump(kGuestSearchDebounce);
     expect(find.text('vm100'), findsNothing);
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.byType(BRow), findsOneWidget);
   });
 
   testWidgets('a filter change swaps the rows without a crossfade', (
@@ -55,7 +56,7 @@ void main() {
     await tester.pump(kGuestSearchDebounce);
     await tester.pump();
 
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.byType(BRow), findsOneWidget);
     expect(find.text('vm100'), findsNothing);
   });
 }

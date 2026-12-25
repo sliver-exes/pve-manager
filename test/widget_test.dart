@@ -238,10 +238,14 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('en'),
         home: Scaffold(
-          body: StorageList(
-            storages: const [storage],
-            permissionDenied: false,
-            onStorageTap: (value) => tappedStorage = value,
+          body: CustomScrollView(
+            slivers: [
+              StorageList(
+                storages: const [storage],
+                permissionDenied: false,
+                onStorageTap: (value) => tappedStorage = value,
+              ),
+            ],
           ),
         ),
       ),
