@@ -586,6 +586,10 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   Future<void> _onMoreSelected(String value) async {
     final guest = widget.guest;
     switch (value) {
+      case 'snapshots':
+        await _openSnapshots();
+      case 'config':
+        await _openConfig();
       case 'backup':
         await startBackupFlow(context, widget.client, guest);
       case 'restore':
@@ -838,19 +842,27 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       builder: (context, _) {
         final guest = _view.value.guest;
         final canClone = _canClone.value;
+        // Four actions need about 192 dp: on a narrow screen or at a large
+        // text scale the less-used two move into the overflow menu so the
+        // title keeps room.
+        final narrow =
+            MediaQuery.sizeOf(context).width < 400 ||
+            MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(
-              tooltip: l10n.snapshots,
-              onPressed: _openSnapshots,
-              icon: const Icon(Icons.photo_camera_back_rounded),
-            ),
-            IconButton(
-              tooltip: l10n.hardwareConfig,
-              onPressed: _openConfig,
-              icon: const Icon(Icons.tune_rounded),
-            ),
+            if (!narrow) ...[
+              IconButton(
+                tooltip: l10n.snapshots,
+                onPressed: _openSnapshots,
+                icon: const Icon(Icons.photo_camera_back_rounded),
+              ),
+              IconButton(
+                tooltip: l10n.hardwareConfig,
+                onPressed: _openConfig,
+                icon: const Icon(Icons.tune_rounded),
+              ),
+            ],
             if (!guest.template)
               IconButton(
                 tooltip: l10n.powerActions,
@@ -863,6 +875,22 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               enabled: _pending.value == null,
               onSelected: _onMoreSelected,
               itemBuilder: (_) => [
+                if (narrow) ...[
+                  PopupMenuItem(
+                    value: 'snapshots',
+                    child: MenuRow(
+                      icon: Icons.photo_camera_back_rounded,
+                      label: l10n.snapshots,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'config',
+                    child: MenuRow(
+                      icon: Icons.tune_rounded,
+                      label: l10n.hardwareConfig,
+                    ),
+                  ),
+                ],
                 if (canClone && !guest.template)
                   PopupMenuItem(
                     value: 'clone',
@@ -930,7 +958,11 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         compact: widget.embedded,
         title: ValueListenableBuilder<_GuestView>(
           valueListenable: _view,
-          builder: (context, view, _) => Text(view.guest.name),
+          builder: (context, view, _) => Text(
+            view.guest.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         actions: [_buildAppBarActions(context)],
       ),
