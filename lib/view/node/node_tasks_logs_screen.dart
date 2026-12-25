@@ -3,9 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
-import 'package:pve_manager/core/utils/formatters.dart';
-import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/data/models/node_log_entry.dart';
 import 'package:pve_manager/data/models/node_task.dart';
@@ -17,8 +14,6 @@ import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_app_bar.dart';
-import 'package:pve_manager/ui/widgets/b_row.dart';
-import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
 import 'package:pve_manager/view/node/task_row.dart';
 
@@ -592,7 +587,7 @@ class _LogList extends StatelessWidget {
     final base = Theme.of(context).textTheme.bodySmall!.copyWith(
       fontFamily: kMonoFamily,
     );
-    final p = context.b;
+    final p = context.b.p;
     return SelectionArea(
       child: ListView.builder(
         padding: pageScrollPadding(context),

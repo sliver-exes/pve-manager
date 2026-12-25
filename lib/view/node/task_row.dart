@@ -18,7 +18,7 @@ class TaskRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = task.isRunning ? 'running' : task.status;
-    final p = context.b;
+    final p = context.b.p;
     final color = switch (status) {
       'running' || 'OK' => p.ok,
       final String w when w.startsWith('WARNINGS') => p.warn,
