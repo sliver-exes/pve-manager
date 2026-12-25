@@ -188,27 +188,63 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
                   label: l10n.authMethod,
                   child: SizedBox(
                     width: double.infinity,
-                    child: SegmentedButton<ProxmoxAuthMode>(
-                      segments: [
-                        ButtonSegment<ProxmoxAuthMode>(
-                          value: ProxmoxAuthMode.password,
-                          icon: const Icon(Icons.password_rounded),
-                          label: Text(l10n.passwordLogin),
-                        ),
-                        ButtonSegment<ProxmoxAuthMode>(
-                          value: ProxmoxAuthMode.apiToken,
-                          icon: const Icon(Icons.key_rounded),
-                          label: Text(l10n.apiTokenLogin),
-                        ),
-                      ],
-                      selected: {_authMode},
-                      onSelectionChanged: (selection) {
-                        setState(() {
-                          _authMode = selection.first;
-                        });
-                      },
-                      showSelectedIcon: false,
-                    ),
+                    child: MediaQuery.textScalerOf(context).scale(1) > 1.3
+                        // Two icon + label segments no longer fit side by
+                        // side; chips wrap onto their own lines instead.
+                        ? Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final (mode, icon, label) in [
+                                (
+                                  ProxmoxAuthMode.password,
+                                  Icons.password_rounded,
+                                  l10n.passwordLogin,
+                                ),
+                                (
+                                  ProxmoxAuthMode.apiToken,
+                                  Icons.key_rounded,
+                                  l10n.apiTokenLogin,
+                                ),
+                              ])
+                                ChoiceChip(
+                                  avatar: Icon(icon),
+                                  label: Text(label),
+                                  selected: _authMode == mode,
+                                  onSelected: (_) =>
+                                      setState(() => _authMode = mode),
+                                ),
+                            ],
+                          )
+                        : SegmentedButton<ProxmoxAuthMode>(
+                            segments: [
+                              ButtonSegment<ProxmoxAuthMode>(
+                                value: ProxmoxAuthMode.password,
+                                icon: const Icon(Icons.password_rounded),
+                                label: Text(
+                                  l10n.passwordLogin,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              ButtonSegment<ProxmoxAuthMode>(
+                                value: ProxmoxAuthMode.apiToken,
+                                icon: const Icon(Icons.key_rounded),
+                                label: Text(
+                                  l10n.apiTokenLogin,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                            selected: {_authMode},
+                            onSelectionChanged: (selection) {
+                              setState(() {
+                                _authMode = selection.first;
+                              });
+                            },
+                            showSelectedIcon: false,
+                          ),
                   ),
                 ),
                 const SizedBox(height: 12),
