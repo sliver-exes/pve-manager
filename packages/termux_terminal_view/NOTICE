@@ -48,7 +48,10 @@ v0.118.3):
  4. Not vendored: terminal-emulator/src/main/jni (termux.c, Android.mk). The
     remote session has no pty, so the native library is not built or loaded.
     terminal/JNI.java is kept so TerminalSession compiles; it is never reached.
- 5. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+ 5. terminal/TerminalEmulator.java: OSC 52 (set clipboard) is ignored, so
+    remote output cannot overwrite the device clipboard; the Base64 and
+    StandardCharsets imports went with it. Marked "PATCH".
+ 6. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

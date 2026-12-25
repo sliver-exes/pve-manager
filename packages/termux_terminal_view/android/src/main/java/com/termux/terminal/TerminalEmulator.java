@@ -2099,6 +2099,7 @@ public final class TerminalEmulator {
                 }
                 break;
             case 52: // Manipulate Selection Data.
+                // PATCH (termux_terminal_view): OSC 52 is ignored.
                 // Ignored on purpose: remote output must not be able to overwrite the
                 // device clipboard. Selection copy goes through the client directly.
                 break;
