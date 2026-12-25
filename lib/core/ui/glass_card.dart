@@ -41,12 +41,7 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glass = context.glass;
     final borderRadius = BorderRadius.circular(radius);
-    var fill = glass.cardFill;
-    if (color != null) {
-      fill = Color.alphaBlend(color!.withValues(alpha: 0.16), fill);
-    }
     Widget content = child;
     if (padding != null) {
       content = Padding(padding: padding!, child: content);
@@ -66,38 +61,77 @@ class GlassCard extends StatelessWidget {
     }
     return Container(
       margin: margin,
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: borderRadius,
-        border: Border.all(
-          color: color == null
-              ? glass.cardBorder
-              : Color.alphaBlend(
-                  color!.withValues(alpha: 0.35),
-                  glass.cardBorder,
-                ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: glass.shadow,
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: borderRadius,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: const Alignment(0, -0.4),
-          colors: [glass.cardHighlight, Colors.transparent],
-        ),
-      ),
+      decoration: glassCardDecoration(context, color: color, radius: radius),
+      foregroundDecoration: glassCardHighlight(context, radius: radius),
       child: Material(
         type: MaterialType.transparency,
         clipBehavior: clipBehavior,
         borderRadius: borderRadius,
         child: content,
+      ),
+    );
+  }
+}
+
+/// Fill, border and shadow of a [GlassCard].
+BoxDecoration glassCardDecoration(
+  BuildContext context, {
+  Color? color,
+  double radius = AppRadius.card,
+}) {
+  final glass = context.glass;
+  var fill = glass.cardFill;
+  if (color != null) {
+    fill = Color.alphaBlend(color.withValues(alpha: 0.16), fill);
+  }
+  return BoxDecoration(
+    color: fill,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(
+      color: color == null
+          ? glass.cardBorder
+          : Color.alphaBlend(color.withValues(alpha: 0.35), glass.cardBorder),
+    ),
+    boxShadow: [
+      BoxShadow(
+        color: glass.shadow,
+        blurRadius: 18,
+        offset: const Offset(0, 6),
+      ),
+    ],
+  );
+}
+
+/// The soft highlight a [GlassCard] paints over its content.
+BoxDecoration glassCardHighlight(
+  BuildContext context, {
+  double radius = AppRadius.card,
+}) {
+  return BoxDecoration(
+    borderRadius: BorderRadius.circular(radius),
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: const Alignment(0, -0.4),
+      colors: [context.glass.cardHighlight, Colors.transparent],
+    ),
+  );
+}
+
+/// A [GlassCard] look around a sliver, so a long list inside it builds its
+/// rows lazily. Rows touching the card edge round their own corners.
+class SliverGlassCard extends StatelessWidget {
+  const SliverGlassCard({required this.sliver, super.key});
+
+  final Widget sliver;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedSliver(
+      decoration: glassCardDecoration(context),
+      sliver: DecoratedSliver(
+        decoration: glassCardHighlight(context),
+        position: DecorationPosition.foreground,
+        sliver: sliver,
       ),
     );
   }

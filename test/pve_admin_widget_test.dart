@@ -188,8 +188,8 @@ void main() {
     await tester.pumpWidget(
       _host(
         Scaffold(
-          body: SingleChildScrollView(
-            child: GuestPanel(guests: guests, onSelect: (_) {}),
+          body: CustomScrollView(
+            slivers: [GuestPanel(guests: guests, onSelect: (_) {})],
           ),
         ),
       ),
@@ -198,15 +198,18 @@ void main() {
     expect(find.text('lab'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('guestSearchField')), 'la');
+    await tester.pump(kGuestSearchDebounce);
     await tester.pumpAndSettle();
     expect(find.text('lab'), findsOneWidget);
     expect(find.text('web'), findsNothing);
 
     await tester.enterText(find.byKey(const Key('guestSearchField')), 'zzz');
+    await tester.pump(kGuestSearchDebounce);
     await tester.pumpAndSettle();
     expect(find.text('Nothing matches the filter.'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('guestSearchField')), '');
+    await tester.pump(kGuestSearchDebounce);
     await tester.tap(find.byKey(const Key('guestFilterButton')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guestPoolChip-prod')));
