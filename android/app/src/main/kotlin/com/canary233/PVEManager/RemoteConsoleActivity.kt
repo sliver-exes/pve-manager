@@ -586,6 +586,26 @@ class RemoteConsoleActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        for (view in webViews) {
+            view.onPause()
+        }
+        if (webViews.isNotEmpty()) {
+            webViews.first().pauseTimers()
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (webViews.isNotEmpty()) {
+            webViews.first().resumeTimers()
+        }
+        for (view in webViews) {
+            view.onResume()
+        }
+    }
+
     override fun onDestroy() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             backCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
