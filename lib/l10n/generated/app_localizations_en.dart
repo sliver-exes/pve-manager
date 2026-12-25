@@ -1501,6 +1501,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskFollow => 'Follow';
 
   @override
+  String get taskFollowPause => 'Pause following';
+
+  @override
+  String get taskMoreActions => 'More actions';
+
+  @override
   String get taskCopyLog => 'Copy log';
 
   @override
