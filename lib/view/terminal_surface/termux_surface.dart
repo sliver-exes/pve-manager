@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -75,7 +76,14 @@ class TermuxSurface implements TerminalSurface {
   /// chunk is rescanned so a sequence split between two chunks still counts.
   void _trackModes(String text) {
     final window = _scanTail + text;
+    // RIS (`ESC c`) and DECSTR (`ESC [ ! p`) reset both modes natively.
+    final reset = math.max(window.lastIndexOf('\x1bc'), window.lastIndexOf('\x1b[!p'));
+    if (reset >= 0) {
+      _applicationCursor = false;
+      _bracketedPaste = false;
+    }
     for (final m in _privateMode.allMatches(window)) {
+      if (m.start < reset) continue;
       final on = m.group(2) == 'h';
       for (final p in m.group(1)!.split(';')) {
         if (p == '1') {
@@ -85,8 +93,8 @@ class TermuxSurface implements TerminalSurface {
         }
       }
     }
-    _scanTail = window.length > 16
-        ? window.substring(window.length - 16)
+    _scanTail = window.length > 64
+        ? window.substring(window.length - 64)
         : window;
   }
 

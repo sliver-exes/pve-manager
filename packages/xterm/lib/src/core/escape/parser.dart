@@ -1083,9 +1083,13 @@ class EscapeParser {
 
   final _osc = <String>[];
 
+  // PATCH (pve-manager): cap the payload like Termux (MAX_OSC_STRING_LENGTH).
+  static const _maxOscLength = 8192;
+
   bool _consumeOsc() {
     _osc.clear();
     final param = StringBuffer();
+    var length = 0;
 
     while (true) {
       if (_queue.isEmpty) {
@@ -1108,6 +1112,10 @@ class EscapeParser {
 
         if (_queue.consume() == Ascii.backslash) {
           _osc.add(param.toString());
+        } else {
+          // PATCH (pve-manager): not ST; the ESC starts a new sequence, so give both bytes back.
+          _queue.rollback(2);
+          _osc.clear();
         }
 
         return true;
@@ -1118,6 +1126,12 @@ class EscapeParser {
         _osc.add(param.toString());
         param.clear();
         continue;
+      }
+
+      if (++length > _maxOscLength) {
+        // Unterminated or oversized: drop it and resync instead of stalling.
+        _osc.clear();
+        return true;
       }
 
       param.writeCharCode(char);
