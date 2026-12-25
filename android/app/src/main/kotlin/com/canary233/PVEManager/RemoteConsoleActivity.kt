@@ -236,14 +236,20 @@ class RemoteConsoleActivity : Activity() {
                 javaScriptCanOpenWindowsAutomatically = true
                 setSupportMultipleWindows(true)
                 domStorageEnabled = true
-                databaseEnabled = true
+                databaseEnabled = false
+                allowFileAccess = false
+                allowContentAccess = false
+                @Suppress("DEPRECATION")
+                allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION")
+                allowUniversalAccessFromFileURLs = false
                 loadsImagesAutomatically = true
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 builtInZoomControls = true
                 displayZoomControls = false
                 cacheMode = WebSettings.LOAD_DEFAULT
-                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 textZoom = 100
             }
             isFocusable = true
