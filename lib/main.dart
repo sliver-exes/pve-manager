@@ -13,11 +13,15 @@ void main() {
   runApp(const PveManagerApp());
   // Addresses shared to the app or opened as links add a server.
   unawaited(AppLinkBridge.start());
+  // Notification taps (including the one that started the app) are handled as
+  // soon as the first frame is up.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    AlertNotifications.listenForTaps().catchError((Object _) {});
+  });
   // Keeps the periodic check scheduled after app updates (a no-op while the
   // setting is off). Deferred until the first screen is up, so WorkManager
   // setup never competes with startup.
   Future<void>.delayed(const Duration(seconds: 3), () {
     BackgroundAlertScheduler.restore().catchError((Object _) {});
-    AlertNotifications.listenForTaps().catchError((Object _) {});
   });
 }
