@@ -8,6 +8,8 @@ import android.net.http.SslError
 import android.os.Bundle
 import android.os.Build
 import android.os.Message
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -46,6 +48,7 @@ class RemoteConsoleActivity : Activity() {
     private lateinit var unknownErrorMessage: String
     private lateinit var certificateErrorMessage: String
     private lateinit var errorHint: String
+    private var backCallback: OnBackInvokedCallback? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -171,6 +174,7 @@ class RemoteConsoleActivity : Activity() {
             )
         }
         setContentView(root)
+        registerBackCallback()
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -451,17 +455,48 @@ class RemoteConsoleActivity : Activity() {
         }
     }
 
-    override fun onBackPressed() {
+    // Android 16 stops calling onBackPressed for apps targeting it, so the same
+    // logic is also registered as an OnBackInvokedCallback on API 33+.
+    private fun handleBack(): Boolean {
         if (this::webView.isInitialized && webView.canGoBack()) {
             webView.goBack()
-        } else if (webViews.size > 1) {
+            return true
+        }
+        if (webViews.size > 1) {
             detachWebView(webView)
-        } else {
+            return true
+        }
+        return false
+    }
+
+    private fun registerBackCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return
+        }
+        val callback = OnBackInvokedCallback {
+            if (!handleBack()) {
+                finish()
+            }
+        }
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            callback
+        )
+        backCallback = callback
+    }
+
+    @Deprecated("Used below API 33 and when predictive back is off")
+    override fun onBackPressed() {
+        if (!handleBack()) {
             super.onBackPressed()
         }
     }
 
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        }
+        backCallback = null
         for (view in webViews.toList()) {
             content.removeView(view)
             view.destroy()
