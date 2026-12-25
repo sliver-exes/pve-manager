@@ -74,13 +74,24 @@ class IndexAwareCircularBuffer<T extends IndexedItem> {
 
     if (value == _array.length) return;
 
+    // PATCH (pve-manager): shrinking below the current length keeps the newest
+    // [value] elements (the oldest are dropped, as when the list overflows);
+    // upstream kept a stale length and read past the new array.
+    final drop = _length > value ? _length - value : 0;
+    for (var i = 0; i < drop; i++) {
+      _dropChild(i);
+    }
+
     // Reconstruct array, starting at index 0. Only transfer values from the
-    // indexes 0 to length.
+    // indexes [drop] to length.
+    final kept = _length - drop;
     final newArray = List<T?>.generate(
       value,
-      (index) => index < _length ? _getChild(index) : null,
+      (index) => index < kept ? _getChild(index + drop) : null,
     );
 
+    _absoluteStartIndex += drop;
+    _length = kept;
     _startIndex = 0;
     _array = newArray;
   }

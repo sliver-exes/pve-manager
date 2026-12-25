@@ -14,5 +14,12 @@ lines safely"), version 4.0.0, MIT licence (see `LICENSE`).
   variant 8-15, like xterm. Default is off, as upstream.
   Files: `lib/src/ui/painter.dart`, `lib/src/ui/render.dart`,
   `lib/src/terminal_view.dart`.
+- Patch in this copy (pve-manager, marked `PATCH (pve-manager)`): the
+  scrollback limit can change after creation. `Terminal.maxLines` has a
+  setter that resizes both buffers in place and keeps the lines already
+  written; `IndexAwareCircularBuffer.maxLength` now keeps the newest elements
+  when it is lowered below the current length (upstream left a stale length).
+  Files: `lib/src/terminal.dart`, `lib/src/core/buffer/buffer.dart`,
+  `lib/src/utils/circular_buffer.dart`.
 
 Everything else is unchanged.

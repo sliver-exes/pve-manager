@@ -60,7 +60,8 @@ abstract class TerminalSurface {
   /// (`ESC [ ? 1 h`), so arrows are `ESC O A` instead of `ESC [ A`.
   bool get applicationCursorKeys;
 
-  /// Scrollback lines. Only valid before the first [writeOutput].
+  /// Scrollback lines. [XtermSurface] applies it at any time and keeps the
+  /// lines already written; the Termux view reads it once, at creation.
   void setScrollback(int lines);
 
   void applyFont(TerminalFont font, double size);
