@@ -64,7 +64,11 @@ v0.118.3):
     while scrolled up the viewport follows the rows that scrolled into history, and
     typing (inputCodePoint, handleKeyCode, IME text) snaps to the bottom. Marked
     "PATCH".
- 7. Added (not Termux code, MIT): SessionRegistry (com.sliverexes.termux_terminal_view)
+ 7. view/TerminalView.java: a change of the column count (pinch zoom steps, rotation)
+    is applied 120 ms after the last one, so the scrollback reflow runs once; the
+    first size and a change of rows only (soft keyboard) are still immediate.
+    Marked "PATCH".
+ 8. Added (not Termux code, MIT): SessionRegistry (com.sliverexes.termux_terminal_view)
     keeps a RemoteTerminalSession per console id while its view is gone, and
     RemoteTerminalSession caps the output it holds before the emulator exists
     at 1 MiB (oldest dropped, one log line). Also: terminal/RemoteTerminalSession.java, the

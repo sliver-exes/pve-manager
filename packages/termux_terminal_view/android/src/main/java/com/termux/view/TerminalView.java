@@ -285,6 +285,7 @@ public final class TerminalView extends View {
         if (session == mTermSession) return false;
         // PATCH (termux-app 74ab5126): the emulator's saved scroll position is read in updateSize().
         mTopRow = 0;
+        removeCallbacks(mDeferredSizeUpdate);
 
         mTermSession = session;
         mEmulator = null;
@@ -968,8 +969,38 @@ public final class TerminalView extends View {
         updateSize();
     }
 
+    /**
+     * PATCH (pve-manager): a change of the column count (pinch zoom steps, rotation) reflows the whole
+     * scrollback, which is slow; steps that follow each other within this time are applied once, with the
+     * final size. A first size and a change of rows only (soft keyboard) are applied at once.
+     */
+    static final long COLUMN_CHANGE_DEBOUNCE_MS = 120;
+
+    private final Runnable mDeferredSizeUpdate = new Runnable() {
+        @Override
+        public void run() {
+            updateSizeNow();
+        }
+    };
+
     /** Check if the terminal size in rows and columns should be updated. */
     public void updateSize() {
+        int viewWidth = getWidth();
+        int viewHeight = getHeight();
+        if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) return;
+        if (mEmulator != null && mRenderer != null) {
+            int newColumns = Math.max(4, (int) (viewWidth / mRenderer.mFontWidth));
+            if (newColumns != mEmulator.mColumns) {
+                removeCallbacks(mDeferredSizeUpdate);
+                postDelayed(mDeferredSizeUpdate, COLUMN_CHANGE_DEBOUNCE_MS);
+                return;
+            }
+        }
+        removeCallbacks(mDeferredSizeUpdate);
+        updateSizeNow();
+    }
+
+    private void updateSizeNow() {
         int viewWidth = getWidth();
         int viewHeight = getHeight();
         if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) return;
@@ -1440,6 +1471,7 @@ public final class TerminalView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        removeCallbacks(mDeferredSizeUpdate); // PATCH (pve-manager)
 
         if (mTextSelectionCursorController != null) {
             // Might solve the following exception
