@@ -29,11 +29,18 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration)
       ..addStatusListener((status) {
-        if (status == AnimationStatus.completed && !_fired) {
-          _fired = true;
-          widget.onConfirmed();
+        if (status == AnimationStatus.completed) {
+          _confirm();
         }
       });
+  }
+
+  void _confirm() {
+    if (_fired) {
+      return;
+    }
+    _fired = true;
+    widget.onConfirmed();
   }
 
   @override
@@ -54,6 +61,9 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
     return Semantics(
       button: true,
       label: widget.label,
+      // Assistive technology cannot hold a pointer down, so it gets the
+      // deliberate long-press action instead.
+      onLongPress: _confirm,
       child: Listener(
         onPointerDown: (_) => _controller.forward(),
         onPointerUp: (_) => _release(),
