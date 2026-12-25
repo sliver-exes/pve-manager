@@ -60,12 +60,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _setHardwareProbe(bool value) async {
+    final previous = _hardwareProbeEnabled;
     setState(() => _hardwareProbeEnabled = value);
-    try {
-      await AppSettingsRepository.instance.setHardwareProbeEnabled(value);
-    } on Object {
-      // The choice stays in memory for this session.
-    }
+    await guardedSave(
+      context,
+      () => AppSettingsRepository.instance.setHardwareProbeEnabled(value),
+      revert: () => setState(() => _hardwareProbeEnabled = previous),
+    );
   }
 
   @override
