@@ -32,6 +32,7 @@ class FakeClient extends ProxmoxClient {
     const PveNodeStorage(storage: 'local', type: 'dir', content: ['backup']),
   ];
   List<PveStorageContent> contents = [];
+  String? failStorage;
   List<TaskLogLine> log = const [
     TaskLogLine(number: 1, text: 'starting backup'),
     TaskLogLine(number: 2, text: 'transferred 50%'),
@@ -54,6 +55,9 @@ class FakeClient extends ProxmoxClient {
     String? content,
   }) async {
     calls.add('content:$storage:$content');
+    if (storage == failStorage) {
+      throw StateError('storage offline');
+    }
     return contents;
   }
 
@@ -442,6 +446,44 @@ void main() {
     await tester.tap(find.byKey(const Key('resizeConfirmButton')));
     await tester.pumpAndSettle();
     expect(find.text('Enter a size such as +10G.'), findsOneWidget);
+  });
+
+  testWidgets('mount ISO still lists the reachable storages', (tester) async {
+    final client = FakeClient()
+      ..storages = const [
+        PveNodeStorage(storage: 'local', type: 'dir', content: ['iso']),
+        PveNodeStorage(storage: 'cifs', type: 'cifs', content: ['iso']),
+      ]
+      ..failStorage = 'cifs'
+      ..contents = const [
+        PveStorageContent(
+          volumeId: 'local:iso/debian.iso',
+          contentType: 'iso',
+          format: 'iso',
+          size: 1,
+          used: 0,
+        ),
+      ];
+    await tester.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => startMountIsoFlow(context, client, _guest('w'), 'ide2'),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('isoField')), findsOneWidget);
+    expect(find.text('local:iso/debian.iso'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('isoConfirmButton')))
+          .onPressed,
+      isNotNull,
+    );
   });
 
   testWidgets('eject asks for confirmation', (tester) async {
