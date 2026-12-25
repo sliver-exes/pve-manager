@@ -9,6 +9,7 @@ import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
 import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/view/settings/alert_settings_section.dart';
 import 'package:pve_manager/view/settings/appearance_settings_section.dart';
@@ -113,6 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               bottom: MediaQuery.viewPaddingOf(context).bottom + AppSpace.lg,
             ),
             children: [
+              BSectionHeader(l10n.settingsGeneral),
               SettingsNavRow(
                 icon: Icons.sync_rounded,
                 title: l10n.autoRefreshInterval,
@@ -126,12 +128,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 value: _hardwareProbeEnabled,
                 onChanged: _setHardwareProbe,
               ),
+              BSectionHeader(l10n.settingsAppearance),
               const AppearanceSettingsSection(),
+              BSectionHeader(l10n.terminal),
               const TerminalSettingsSection(),
               const AlertSettingsSection(),
+              BSectionHeader(l10n.settingsSecurity),
               const SecuritySettingsSection(),
+              BSectionHeader(l10n.settingsData),
               const CacheSettingsSection(),
               const DiagnosticsSettingsSection(),
+              BSectionHeader(l10n.settingsAbout),
               SettingsNavRow(
                 icon: Icons.description_outlined,
                 title: 'Open source licences',

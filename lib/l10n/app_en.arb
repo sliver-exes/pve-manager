@@ -471,6 +471,11 @@
     }
   },
   "alertsSection": "Alerts",
+  "settingsGeneral": "General",
+  "settingsAppearance": "Appearance",
+  "settingsSecurity": "Security",
+  "settingsData": "Data",
+  "settingsAbout": "About",
   "alertCpuWarn": "CPU warning temperature",
   "alertBoardWarn": "Board / other sensor warning",
   "alertTempValue": "{value} °C",

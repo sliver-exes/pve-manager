@@ -906,6 +906,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alertsSection => 'Alerts';
 
   @override
+  String get settingsGeneral => 'General';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsSecurity => 'Security';
+
+  @override
+  String get settingsData => 'Data';
+
+  @override
+  String get settingsAbout => 'About';
+
+  @override
   String get alertCpuWarn => 'CPU warning temperature';
 
   @override
