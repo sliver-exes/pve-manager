@@ -70,6 +70,10 @@ abstract class TerminalSurface {
 
   void applyCursor(TerminalSurfaceCursor cursor);
 
+  /// What BEL does: a short flash (and a vibration when [vibrate]). Surfaces
+  /// without a bell ignore it.
+  void applyBell({required bool vibrate});
+
   /// Emits the bytes of [key] on [input]. Synchronous: listeners run before
   /// this returns.
   void sendSpecialKey(
@@ -81,9 +85,15 @@ abstract class TerminalSurface {
   /// Pastes [text] (bracketed paste when the remote enabled it) into [input].
   void paste(String text);
 
-  /// Selected text, or null when nothing is selected.
+  /// Selected text, or null when nothing is selected or the surface only
+  /// hands it over asynchronously (see [copySelection]).
   String? get selectedText;
   bool get hasSelection;
+
+  /// The selected text, or null when nothing is selected. A surface whose
+  /// selection lives in a native view copies it to the clipboard and ends the
+  /// selection here.
+  Future<String?> copySelection();
   void clearSelection();
 
   /// Notifies when the selection changes (drives the copy button).

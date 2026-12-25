@@ -32,6 +32,10 @@ class TermuxTerminalController {
   }) : _config = config;
 
   TermuxTerminalConfig _config;
+  // What the native view was created with; changes made between creation and
+  // attach are sent as one configure call when the channel opens.
+  TermuxTerminalConfig? _createdWith;
+  bool _inputEnabled = true;
   MethodChannel? _channel;
   final List<Uint8List> _pendingWrites = [];
   bool _disposed = false;
@@ -96,6 +100,13 @@ class TermuxTerminalController {
   }
 
   // ----- Configuration -----
+
+  /// The creation params of the native view (the current config), remembered
+  /// so that later changes that miss the attach can still be replayed.
+  Map<String, Object?> creationParams() {
+    _createdWith = _config;
+    return _config.toMap();
+  }
 
   /// Applies [config]; only the changed settings reach the native view.
   /// (`scrollback` only counts before the view is created.)
@@ -180,6 +191,14 @@ class TermuxTerminalController {
   /// Tells the native session the remote ended; later input is dropped.
   Future<void> markFinished() => _invoke<void>('finish');
 
+  /// While false the native view takes no focus and never opens the soft
+  /// keyboard (a dead session); selecting text still works. Remembered and
+  /// replayed when the native view attaches.
+  Future<void> setInputEnabled(bool enabled) {
+    _inputEnabled = enabled;
+    return _invoke<void>('inputEnabled', enabled);
+  }
+
   Future<void> showKeyboard() => _invoke<void>('showKeyboard');
 
   Future<void> hideKeyboard() => _invoke<void>('hideKeyboard');
@@ -219,6 +238,17 @@ class TermuxTerminalController {
     }
     if (_ctrl != TermuxModifier.off || _alt != TermuxModifier.off) {
       unawaited(setModifiers());
+    }
+    final created = _createdWith;
+    _createdWith = null;
+    if (created != null) {
+      final missed = _config.diffFrom(created);
+      if (missed.isNotEmpty) {
+        unawaited(_invoke<void>('configure', missed));
+      }
+    }
+    if (!_inputEnabled) {
+      unawaited(_invoke<void>('inputEnabled', false));
     }
   }
 

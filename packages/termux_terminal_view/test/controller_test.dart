@@ -114,6 +114,44 @@ void main() {
     expect(calls[2].arguments, {'cursorStyle': 2});
   });
 
+  test('config changed after creation but before attach is replayed', () async {
+    controller.creationParams();
+    await controller.setFontSize(18);
+    await controller.updateConfig(
+      controller.config.copyWith(scrollback: 9000),
+    );
+    expect(calls, isEmpty);
+    controller.attachChannel(channel);
+    await pumpEventQueue();
+    expect(calls.map((c) => c.method), ['configure']);
+    // Scrollback is creation-only and never sent.
+    expect(calls.single.arguments, {'fontSize': 18.0});
+  });
+
+  test('nothing is replayed when the config did not change', () async {
+    controller.creationParams();
+    controller.attachChannel(channel);
+    await pumpEventQueue();
+    expect(calls, isEmpty);
+  });
+
+  test('input disabled before attach is replayed, and sent live', () async {
+    await controller.setInputEnabled(false);
+    controller.attachChannel(channel);
+    await pumpEventQueue();
+    expect(calls.map((c) => c.method), ['inputEnabled']);
+    expect(calls.single.arguments, false);
+    await controller.setInputEnabled(true);
+    expect(calls.last.method, 'inputEnabled');
+    expect(calls.last.arguments, true);
+  });
+
+  test('input stays enabled by default: no inputEnabled call on attach', () async {
+    controller.attachChannel(channel);
+    await pumpEventQueue();
+    expect(calls, isEmpty);
+  });
+
   test('colours are sent as ARGB ints', () async {
     controller.attachChannel(channel);
     final colors = TermuxTerminalColors(

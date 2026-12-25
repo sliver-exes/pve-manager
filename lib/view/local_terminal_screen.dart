@@ -79,6 +79,9 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   Timer? _handshakeTimer;
   int _toastRequestId = 0;
   bool _ubuntuPrompt = true;
+  // The native Termux view reads scrollback only once, at creation, so the
+  // view is not built before the saved settings are applied.
+  bool _settingsLoaded = false;
   ExtraKeysBarMode _extraKeysMode = ExtraKeysBarMode.always;
   double _fontSize = terminalFontSizeDefault;
   StreamSubscription<double>? _fontSizeSub;
@@ -144,11 +147,13 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       final font = await settings.getTerminalFont();
       final fontSize = await settings.getTerminalFontSize();
       final scrollback = await settings.getTerminalScrollback();
+      final bellVibrate = await settings.getBellVibrate();
       if (mounted) {
         setState(() {
           _surface
             ..applyTheme(choice, boldAsBright: brightBold)
             ..applyFont(font, fontSize)
+            ..applyBell(vibrate: bellVibrate)
             // Nothing has been written yet (still connecting), so the buffer
             // can be rebuilt with the chosen scrollback.
             ..setScrollback(scrollback);
@@ -160,6 +165,9 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       }
     } on Object {
       // Keep the defaults.
+    }
+    if (mounted && !_settingsLoaded) {
+      setState(() => _settingsLoaded = true);
     }
   }
 
@@ -447,7 +455,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   }
 
   Future<void> _copySelection() async {
-    final text = _surface.selectedText;
+    final text = await _surface.copySelection();
     if (text == null || text.isEmpty) {
       return;
     }
@@ -750,13 +758,15 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                             _connectionState ==
                             _TerminalConnectionState.connecting,
                         child: RepaintBoundary(
-                          child: _withPinchZoom(
-                            _surface.buildView(
-                              context,
-                              autofocus: _isInputEnabled,
-                              onKeyEvent: _handleTerminalKeyEvent,
-                            ),
-                          ),
+                          child: _settingsLoaded
+                              ? _withPinchZoom(
+                                  _surface.buildView(
+                                    context,
+                                    autofocus: _isInputEnabled,
+                                    onKeyEvent: _handleTerminalKeyEvent,
+                                  ),
+                                )
+                              : const SizedBox.expand(),
                         ),
                       ),
                       if (_connectionState ==
