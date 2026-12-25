@@ -72,27 +72,47 @@ class AppLockController extends ChangeNotifier {
     } on Object {
       return false;
     }
+    // Persist first: when the write fails the lock stays off in memory too,
+    // so the screen never claims a lock that would be gone after a restart.
+    try {
+      await _settings.setAppLockEnabled(true);
+    } on Object {
+      return false;
+    }
     enabled = true;
-    await _settings.setAppLockEnabled(true);
     notifyListeners();
     return true;
   }
 
+  // The setters below persist before touching memory; a failed write keeps
+  // the old, still-stored value instead of letting state and storage diverge.
   Future<void> disable() async {
+    try {
+      await _settings.setAppLockEnabled(false);
+    } on Object {
+      return;
+    }
     enabled = false;
-    await _settings.setAppLockEnabled(false);
     notifyListeners();
   }
 
   Future<void> setTimeout(AppLockTimeout value) async {
+    try {
+      await _settings.setAppLockTimeout(value);
+    } on Object {
+      return;
+    }
     timeout = value;
-    await _settings.setAppLockTimeout(value);
     notifyListeners();
   }
 
   Future<void> setHideInRecents(bool value) async {
+    try {
+      await _settings.setHideInRecents(value);
+    } on Object {
+      return;
+    }
     hideInRecents = value;
-    await _settings.setHideInRecents(value);
     await _applySecureFlag();
     notifyListeners();
   }
