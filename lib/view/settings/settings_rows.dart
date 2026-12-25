@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
@@ -169,4 +171,42 @@ Future<T?> showChoiceDialog<T>({
       ),
     ),
   );
+}
+
+/// Runs a settings write; on failure calls [revert] and shows a snackbar with
+/// the localized error, so the UI never shows a value that was not saved.
+Future<void> guardedSave(
+  BuildContext context,
+  Future<void> Function() write, {
+  VoidCallback? revert,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
+  try {
+    await write();
+  } on Object catch (error) {
+    if (context.mounted) {
+      revert?.call();
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text(localizedError(l10n, error))),
+    );
+  }
+}
+
+/// A [SegmentedButton] that shrinks to the row width instead of overflowing
+/// at large text scales.
+class FittedSegments extends StatelessWidget {
+  const FittedSegments({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: child,
+    );
+  }
 }

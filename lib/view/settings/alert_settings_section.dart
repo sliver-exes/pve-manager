@@ -57,15 +57,20 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
     required Future<void> Function(int) save,
     required void Function(int) apply,
   }) async {
+    final previous = current;
     final value = await showBDialog<int>(
       context: context,
       builder: (_) => _ThresholdDialog(title: title, initial: current),
     );
-    if (value == null || value == current) {
+    if (value == null || value == current || !mounted) {
       return;
     }
     apply(value);
-    await save(value);
+    await guardedSave(
+      context,
+      () => save(value),
+      revert: () => apply(previous),
+    );
   }
 
   Future<void> _setBackground(bool value) async {
@@ -78,9 +83,16 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
     if (!mounted) {
       return;
     }
+    final previous = _backgroundEnabled;
     setState(() => _backgroundEnabled = value);
-    await _repo.setBackgroundChecksEnabled(value);
-    await _reschedule();
+    await guardedSave(
+      context,
+      () => _repo.setBackgroundChecksEnabled(value),
+      revert: () => setState(() => _backgroundEnabled = previous),
+    );
+    if (mounted && _backgroundEnabled == value) {
+      await _reschedule();
+    }
   }
 
   Future<void> _pickInterval() async {
@@ -94,12 +106,19 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
           ChoiceOption(value: m, title: l10n.minutesInterval(m)),
       ],
     );
-    if (picked == null || picked == _intervalMinutes) {
+    if (picked == null || picked == _intervalMinutes || !mounted) {
       return;
     }
+    final previous = _intervalMinutes;
     setState(() => _intervalMinutes = picked);
-    await _repo.setBackgroundIntervalMinutes(picked);
-    await _reschedule();
+    await guardedSave(
+      context,
+      () => _repo.setBackgroundIntervalMinutes(picked),
+      revert: () => setState(() => _intervalMinutes = previous),
+    );
+    if (mounted && _intervalMinutes == picked) {
+      await _reschedule();
+    }
   }
 
   Future<void> _reschedule() async {
@@ -165,6 +184,7 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
           subtitle: l10n.alertFanStallSubtitle,
           value: _thresholds.fanStallEnabled,
           onChanged: (v) {
+            final previous = _thresholds;
             setState(
               () => _thresholds = AlertThresholds(
                 cpuWarnC: _thresholds.cpuWarnC,
@@ -172,7 +192,13 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
                 fanStallEnabled: v,
               ),
             );
-            unawaited(_repo.setFanStallEnabled(v));
+            unawaited(
+              guardedSave(
+                context,
+                () => _repo.setFanStallEnabled(v),
+                revert: () => setState(() => _thresholds = previous),
+              ),
+            );
           },
         ),
         SettingsSwitchRow(

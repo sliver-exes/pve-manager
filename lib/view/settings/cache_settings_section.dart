@@ -59,12 +59,17 @@ class _CacheSettingsSectionState extends State<CacheSettingsSection> {
       key: const Key('cacheRow'),
       leading: const Icon(Icons.cloud_download_rounded),
       title: Text(l10n.offlineCache),
-      subtitle: Text(size == null ? '-' : bytes(size)),
-      trailing: TextButton.icon(
-        key: const Key('clearCache'),
-        onPressed: size == null || size == 0 ? null : _clear,
-        icon: const Icon(Icons.delete_sweep_rounded),
-        label: Text(l10n.clearCache),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(size == null ? '-' : bytes(size)),
+          TextButton.icon(
+            key: const Key('clearCache'),
+            onPressed: size == null || size == 0 ? null : _clear,
+            icon: const Icon(Icons.delete_sweep_rounded),
+            label: Text(l10n.clearCache),
+          ),
+        ],
       ),
     );
   }
