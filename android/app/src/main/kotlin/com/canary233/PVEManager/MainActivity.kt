@@ -66,9 +66,15 @@ class MainActivity : FlutterFragmentActivity() {
                         if (text.isNullOrEmpty()) {
                             result.error("INVALID_ARGUMENT", "Text is required.", null)
                         } else {
+                            // Keep the tail of long logs; binder limits intents to ~1 MB.
+                            val shared = if (text.length > MAX_SHARE_CHARS) {
+                                text.takeLast(MAX_SHARE_CHARS)
+                            } else {
+                                text
+                            }
                             val send = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, text)
+                                putExtra(Intent.EXTRA_TEXT, shared)
                                 call.argument<String>("subject")?.let {
                                     putExtra(Intent.EXTRA_SUBJECT, it)
                                 }
@@ -275,5 +281,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         private const val CONSOLE_REQUEST_CODE = 401
+        private const val MAX_SHARE_CHARS = 100_000
     }
 }

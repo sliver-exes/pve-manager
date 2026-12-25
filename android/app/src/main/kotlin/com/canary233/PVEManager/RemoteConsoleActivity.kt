@@ -49,6 +49,8 @@ class RemoteConsoleActivity : Activity() {
     private lateinit var certificateErrorMessage: String
     private lateinit var errorHint: String
     private var backCallback: OnBackInvokedCallback? = null
+    private var cookieUrls: List<String> = emptyList()
+    private var cookieName = "PVEAuthCookie"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -176,6 +178,15 @@ class RemoteConsoleActivity : Activity() {
         setContentView(root)
         registerBackCallback()
 
+        val unsafeCookie = Regex("[;,\\s\\u0000-\\u001f\\u007f]")
+        if (authCookie.isEmpty() || unsafeCookie.containsMatchIn(authCookie) ||
+            authCookieName.isEmpty() || unsafeCookie.containsMatchIn(authCookieName)
+        ) {
+            showError(unknownErrorMessage)
+            return
+        }
+        cookieName = authCookieName
+
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
@@ -187,6 +198,7 @@ class RemoteConsoleActivity : Activity() {
             val cookie = "$authCookieName=$authCookie; Path=/; HttpOnly; SameSite=Strict$secureAttribute"
             val originUrl = consoleOrigin(url)
             val domainUrl = consoleDomainUrl(url, cookieDomain)
+            cookieUrls = listOf(originUrl, domainUrl).distinct()
             val loadConsole = {
                 flush()
                 runOnUiThread {
@@ -502,6 +514,13 @@ class RemoteConsoleActivity : Activity() {
             view.destroy()
         }
         webViews.clear()
+        // Do not leave the login ticket in the shared WebView cookie store.
+        CookieManager.getInstance().apply {
+            for (cookieUrl in cookieUrls) {
+                setCookie(cookieUrl, "$cookieName=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
+            }
+            flush()
+        }
         super.onDestroy()
     }
 
