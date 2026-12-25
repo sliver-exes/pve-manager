@@ -477,7 +477,10 @@ class ProxmoxClient {
     for (final node in uniqueNodes) {
       final attemptedAt = _nodeThermalAttemptedAt[node];
       final cached = _nodeThermalStateCache[node];
+      // A cached state is refreshed at most every _thermalRefreshAfter, not
+      // on every 30 s cache expiry: the SMART reads are costly on the node.
       if (cached?.isFresh(telemetryCacheDuration) == true ||
+          (cached != null && !isNodeThermalStateStale(node)) ||
           _nodeThermalStateRequests.containsKey(node) ||
           (cached == null &&
               attemptedAt != null &&
@@ -703,7 +706,6 @@ class ProxmoxClient {
     final agentDiskUsage =
         await _getQemuGuestAgentDiskUsage(
           currentStatus,
-          useCached: false,
         ).timeout(
           _guestAgentStatusTimeout,
           onTimeout: () => _cachedGuestDiskUsage(currentStatus),
@@ -1173,10 +1175,15 @@ class ProxmoxClient {
     Duration interval = const Duration(seconds: 2),
     Duration timeout = const Duration(minutes: 10),
     void Function(TaskStatus status)? onStatus,
+    bool Function()? isCancelled,
   }) async {
     final deadline = DateTime.now().add(timeout);
     var failedPolls = 0;
     while (true) {
+      if (isCancelled?.call() ?? false) {
+        // The caller is gone; the task keeps running on the server.
+        return const TaskStatus(status: 'running');
+      }
       final TaskStatus status;
       try {
         status = await getTaskStatus(node, upid);
