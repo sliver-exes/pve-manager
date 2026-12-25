@@ -215,20 +215,20 @@ void _widgetTests() {
     );
     expect(
       tester.getSemantics(find.bySemanticsLabel('Show or hide keyboard')),
-      containsSemantics(isButton: true, hasTapAction: true),
+      isSemantics(isButton: true, hasTapAction: true),
     );
     expect(
       tester.getSemantics(find.bySemanticsLabel('Vertical bar')),
-      containsSemantics(isButton: true),
+      isSemantics(isButton: true),
     );
     expect(find.bySemanticsLabel('Up arrow'), findsOneWidget);
     expect(
       tester.getSemantics(find.bySemanticsLabel('CTRL')),
-      containsSemantics(isButton: true, hasToggledState: true, isToggled: true),
+      isSemantics(isButton: true, hasToggledState: true, isToggled: true),
     );
     expect(
       tester.getSemantics(find.bySemanticsLabel('ALT')),
-      containsSemantics(
+      isSemantics(
         isButton: true,
         hasToggledState: true,
         isToggled: false,

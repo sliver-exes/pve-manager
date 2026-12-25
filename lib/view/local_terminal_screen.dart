@@ -698,6 +698,146 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   }
 
   /// xterm has no pinch zoom of its own; a surface that does opts out.
+  /// Below this width the app bar keeps only Reconnect and one overflow menu:
+  /// five 48 dp actions left a serial console's title about 32 dp.
+  static const double _narrowAppBarWidth = 400;
+
+  List<Widget> _wideActions() {
+    return [
+      ValueListenableBuilder<_TerminalStatus>(
+        valueListenable: _status,
+        builder: (context, _, _) => PopupMenuButton<String>(
+          key: const Key('terminalQuickCommands'),
+          tooltip: context.l10n.quickCommands,
+          enabled: _isInputEnabled,
+          icon: const Icon(Icons.bolt_rounded),
+          onSelected: _insertQuickCommand,
+          itemBuilder: (_) => [
+            for (final command in kTerminalQuickCommands)
+              PopupMenuItem<String>(
+                value: command,
+                child: MenuRow(
+                  icon: Icons.chevron_right_rounded,
+                  label: command,
+                ),
+              ),
+          ],
+        ),
+      ),
+      AnimatedBuilder(
+        animation: _surface.selectionChanges,
+        builder: (context, _) {
+          return IconButton(
+            tooltip: MaterialLocalizations.of(context).copyButtonLabel,
+            onPressed: _hasSelection ? _copySelection : null,
+            icon: const Icon(Icons.copy_rounded),
+          );
+        },
+      ),
+      IconButton(
+        tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
+        onPressed: _pasteClipboard,
+        icon: const Icon(Icons.content_paste_rounded),
+      ),
+      if (widget.serialPort != null)
+        ValueListenableBuilder<_TerminalStatus>(
+          valueListenable: _status,
+          builder: (context, status, _) => IconButton(
+            tooltip: context.l10n.fitSize,
+            onPressed: status.state == _TerminalConnectionState.connected
+                ? _fitSerialSize
+                : null,
+            icon: const Icon(Icons.fit_screen_rounded),
+          ),
+        ),
+    ];
+  }
+
+  Widget _reconnectAction() {
+    return ValueListenableBuilder<bool>(
+        valueListenable: _reconnecting,
+        builder: (context, inFlight, _) => IconButton(
+          tooltip: context.l10n.reconnect,
+          // Stays enabled while connecting so a stalled attempt can be
+          // retried; only an in-flight reconnect locks it.
+          onPressed: inFlight ? null : () => unawaited(_reconnect()),
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      );
+  }
+
+  /// Copy, paste, fit and the quick commands in one menu.
+  List<Widget> _narrowActions() {
+    return [
+      ValueListenableBuilder<_TerminalStatus>(
+        valueListenable: _status,
+        builder: (context, status, _) => AnimatedBuilder(
+          animation: _surface.selectionChanges,
+          builder: (context, _) {
+            final l10n = context.l10n;
+            final material = MaterialLocalizations.of(context);
+            final connected =
+                status.state == _TerminalConnectionState.connected;
+            return PopupMenuButton<String>(
+              key: const Key('terminalOverflow'),
+              tooltip: l10n.terminalMoreActions,
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (value) {
+                switch (value) {
+                  case '_copy':
+                    unawaited(_copySelection());
+                  case '_paste':
+                    unawaited(_pasteClipboard());
+                  case '_fit':
+                    _fitSerialSize();
+                  default:
+                    _insertQuickCommand(value);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem<String>(
+                  value: '_copy',
+                  enabled: _hasSelection,
+                  child: MenuRow(
+                    icon: Icons.copy_rounded,
+                    label: material.copyButtonLabel,
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: '_paste',
+                  child: MenuRow(
+                    icon: Icons.content_paste_rounded,
+                    label: material.pasteButtonLabel,
+                  ),
+                ),
+                if (widget.serialPort != null)
+                  PopupMenuItem<String>(
+                    value: '_fit',
+                    enabled: connected,
+                    child: MenuRow(
+                      icon: Icons.fit_screen_rounded,
+                      label: l10n.fitSize,
+                    ),
+                  ),
+                const PopupMenuDivider(),
+                for (final command in kTerminalQuickCommands)
+                  PopupMenuItem<String>(
+                    value: command,
+                    enabled: _isInputEnabled,
+                    child: MenuRow(
+                      icon: Icons.chevron_right_rounded,
+                      label: command,
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+      _reconnectAction(),
+    ];
+  }
+
   Widget _withPinchZoom(Widget view) => _surface.handlesPinchZoom
       ? view
       : PinchZoomDetector(
@@ -720,64 +860,9 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       appBar: BAppBar(
         backgroundColor: backgroundColor,
         title: Text(widget.title),
-        actions: [
-          ValueListenableBuilder<_TerminalStatus>(
-            valueListenable: _status,
-            builder: (context, _, _) => PopupMenuButton<String>(
-              key: const Key('terminalQuickCommands'),
-              tooltip: context.l10n.quickCommands,
-              enabled: _isInputEnabled,
-              icon: const Icon(Icons.bolt_rounded),
-              onSelected: _insertQuickCommand,
-              itemBuilder: (_) => [
-                for (final command in kTerminalQuickCommands)
-                  PopupMenuItem<String>(
-                    value: command,
-                    child: MenuRow(
-                      icon: Icons.chevron_right_rounded,
-                      label: command,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          AnimatedBuilder(
-            animation: _surface.selectionChanges,
-            builder: (context, _) {
-              return IconButton(
-                tooltip: MaterialLocalizations.of(context).copyButtonLabel,
-                onPressed: _hasSelection ? _copySelection : null,
-                icon: const Icon(Icons.copy_rounded),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
-            onPressed: _pasteClipboard,
-            icon: const Icon(Icons.content_paste_rounded),
-          ),
-          if (widget.serialPort != null)
-            ValueListenableBuilder<_TerminalStatus>(
-              valueListenable: _status,
-              builder: (context, status, _) => IconButton(
-                tooltip: context.l10n.fitSize,
-                onPressed: status.state == _TerminalConnectionState.connected
-                    ? _fitSerialSize
-                    : null,
-                icon: const Icon(Icons.fit_screen_rounded),
-              ),
-            ),
-          ValueListenableBuilder<bool>(
-            valueListenable: _reconnecting,
-            builder: (context, inFlight, _) => IconButton(
-              tooltip: context.l10n.reconnect,
-              // Stays enabled while connecting so a stalled attempt can be
-              // retried; only an in-flight reconnect locks it.
-              onPressed: inFlight ? null : () => unawaited(_reconnect()),
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-          ),
-        ],
+        actions: MediaQuery.sizeOf(context).width < _narrowAppBarWidth
+            ? _narrowActions()
+            : [..._wideActions(), _reconnectAction()],
       ),
       body: SettledKeyboardInset(
         builder: (context, raw, settled) {
