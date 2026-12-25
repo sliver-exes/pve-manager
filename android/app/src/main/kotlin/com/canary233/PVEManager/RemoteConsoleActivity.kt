@@ -3,6 +3,7 @@ package com.canary233.PVEManager
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.net.http.SslCertificate
 import android.net.http.SslError
@@ -43,6 +44,7 @@ class RemoteConsoleActivity : Activity() {
     private var ignoreCertificateErrors = false
     private var certificatePin = ""
     private var consoleHost = ""
+    private var consoleUrl = ""
     private var terminalMode = false
     private var ctrlLatch = false
     private var altLatch = false
@@ -69,6 +71,7 @@ class RemoteConsoleActivity : Activity() {
 
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "Console"
         val url = intent.getStringExtra(EXTRA_URL) ?: ""
+        consoleUrl = url
         val authCookie = intent.getStringExtra(EXTRA_AUTH_COOKIE) ?: ""
         val authCookieName = intent.getStringExtra(EXTRA_AUTH_COOKIE_NAME) ?: "PVEAuthCookie"
         cookieDomain = intent.getStringExtra(EXTRA_COOKIE_DOMAIN) ?: ""
@@ -286,6 +289,9 @@ class RemoteConsoleActivity : Activity() {
                 if (isFinishing || isDestroyed) {
                     return false
                 }
+                if (!isUserGesture || webViews.size > MAX_POPUPS) {
+                    return false
+                }
                 val transport = resultMsg?.obj as? WebView.WebViewTransport
                     ?: return false
                 val popup = createConsoleWebView()
@@ -312,6 +318,27 @@ class RemoteConsoleActivity : Activity() {
                 if (terminalMode) {
                     view?.setBackgroundColor(TERMINAL_BACKGROUND)
                 }
+            }
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                val target = request?.url ?: return true
+                if (sameOrigin(target)) {
+                    return false
+                }
+                if (target.scheme.equals("http", true) || target.scheme.equals("https", true)) {
+                    try {
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW, target)
+                                .addCategory(Intent.CATEGORY_BROWSABLE)
+                        )
+                    } catch (_: Exception) {
+                        // No browser to hand the link to; drop it.
+                    }
+                }
+                return true
             }
 
             override fun onReceivedError(
@@ -589,6 +616,20 @@ class RemoteConsoleActivity : Activity() {
         return (value * resources.displayMetrics.density).toInt()
     }
 
+    private fun sameOrigin(target: Uri): Boolean {
+        val console = Uri.parse(consoleUrl)
+        return target.scheme.equals(console.scheme, true) &&
+            target.host.equals(console.host, true) &&
+            effectivePort(target) == effectivePort(console)
+    }
+
+    private fun effectivePort(uri: Uri): Int {
+        if (uri.port != -1) {
+            return uri.port
+        }
+        return if (uri.scheme.equals("https", true)) 443 else 80
+    }
+
     private fun consoleOrigin(url: String): String {
         val uri = Uri.parse(url)
         if (uri.scheme.isNullOrBlank() || uri.authority.isNullOrBlank()) {
@@ -624,6 +665,8 @@ class RemoteConsoleActivity : Activity() {
         const val EXTRA_UNKNOWN_ERROR_MESSAGE = "unknownErrorMessage"
         const val EXTRA_CERTIFICATE_ERROR_MESSAGE = "certificateErrorMessage"
         const val EXTRA_ERROR_HINT = "errorHint"
+        // Popups allowed on top of the console view.
+        private const val MAX_POPUPS = 3
         private val TERMINAL_BACKGROUND = 0xff063f49.toInt()
         private val TERMINAL_SHORTCUT_BACKGROUND = 0xff174f59.toInt()
     }
