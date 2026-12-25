@@ -122,6 +122,57 @@ void main() {
     });
   }
 
+  test('relays a burst in order and closes both sides together', () async {
+    final fixture = await _Fixture.create(ProxmoxAuthMode.password);
+    final upstreamClosed = Completer<void>();
+    fixture.handle = (request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.listen(socket.add, onDone: upstreamClosed.complete);
+    };
+    final socket = await WebSocket.connect(
+      fixture.proxy.origin
+          .replace(scheme: 'ws', path: '/api2/json/vncwebsocket')
+          .toString(),
+      headers: {HttpHeaders.cookieHeader: fixture.cookie},
+    );
+    addTearDown(socket.close);
+    final received = <int>[];
+    final all = Completer<void>();
+    const count = 200;
+    socket.listen((message) {
+      received.add((message as List<int>).first);
+      if (received.length == count && !all.isCompleted) {
+        all.complete();
+      }
+    });
+    for (var i = 0; i < count; i++) {
+      socket.add(List<int>.filled(16 * 1024, i % 256));
+    }
+    await all.future.timeout(const Duration(seconds: 10));
+    expect(received, [for (var i = 0; i < count; i++) i % 256]);
+
+    // The WebView side going away closes the upstream socket.
+    await socket.close();
+    await upstreamClosed.future.timeout(const Duration(seconds: 5));
+  });
+
+  test('closes the WebView side when the server drops the socket', () async {
+    final fixture = await _Fixture.create(ProxmoxAuthMode.password);
+    fixture.handle = (request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.add('hello');
+      await socket.close();
+    };
+    final socket = await WebSocket.connect(
+      fixture.proxy.origin
+          .replace(scheme: 'ws', path: '/api2/json/vncwebsocket')
+          .toString(),
+      headers: {HttpHeaders.cookieHeader: fixture.cookie},
+    );
+    final messages = await socket.toList().timeout(const Duration(seconds: 5));
+    expect(messages, ['hello']);
+  });
+
   test('does not start a proxy without an active session', () async {
     final client = ProxmoxClient(
       origin: 'https://pve.example:8006',

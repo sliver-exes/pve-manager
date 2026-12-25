@@ -258,6 +258,7 @@ class ProxmoxConsoleProxy {
     _sockets.add(upstream);
     WebSocket? downstream;
     final subscriptions = <StreamSubscription<dynamic>>[];
+    final writes = <Future<void>>{};
     try {
       if (_closed) {
         return;
@@ -268,18 +269,35 @@ class ProxmoxConsoleProxy {
             offered.contains(upstream.protocol) ? upstream.protocol : null,
       );
       _sockets.add(downstream);
+      // Each message is handed to the target with addStream, which only
+      // completes once the target's socket has taken it. The source stays
+      // paused until then, so a slow WebView stops the upstream read (and TCP
+      // pushes back on the server) instead of letting frames pile up here.
       void pipe(WebSocket source, WebSocket target) {
-        subscriptions.add(
-          source.listen(
-            (message) {
-              if (target.readyState == WebSocket.open) {
-                target.add(message);
-              }
-            },
-            onDone: () => unawaited(_closeSocket(target)),
-            onError: (Object error) => unawaited(_closeSocket(target)),
-          ),
+        late final StreamSubscription<dynamic> subscription;
+        subscription = source.listen(
+          (message) {
+            if (target.readyState != WebSocket.open) {
+              return;
+            }
+            subscription.pause();
+            final Future<void> write = target.addStream(
+              Stream<dynamic>.value(message),
+            );
+            writes.add(write);
+            unawaited(
+              write
+                  .catchError((Object error) => _closeSocket(target))
+                  .whenComplete(() {
+                    writes.remove(write);
+                    subscription.resume();
+                  }),
+            );
+          },
+          onDone: () => unawaited(_closeSocket(target)),
+          onError: (Object error) => unawaited(_closeSocket(target)),
         );
+        subscriptions.add(subscription);
       }
 
       pipe(upstream, downstream);
@@ -288,6 +306,14 @@ class ProxmoxConsoleProxy {
     } finally {
       for (final subscription in subscriptions) {
         await subscription.cancel();
+      }
+      // A socket cannot be closed while a write is still bound to it.
+      for (final write in writes.toList()) {
+        try {
+          await write.timeout(_timeout);
+        } on Object {
+          // The socket is being dropped anyway.
+        }
       }
       _sockets.remove(upstream);
       await _closeSocket(upstream);
