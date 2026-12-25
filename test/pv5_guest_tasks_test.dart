@@ -43,6 +43,34 @@ void main() {
     expect(find.text('vzdump'), findsNothing);
   });
 
+  testWidgets('guest task row survives a long failure status at 2x text', (
+    tester,
+  ) async {
+    final client = _Fake(longStatus: true);
+    final guest = PveResource.fromJson({
+      'type': 'qemu',
+      'vmid': 101,
+      'node': 'pve',
+      'name': 'web',
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(2),
+          ),
+          child: child!,
+        ),
+        home: GuestTasksScreen(client: client, guest: guest),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('qmstart'), findsOneWidget);
+  });
+
   testWidgets('task log polls one at a time and shows only the tail of a long log', (
     tester,
   ) async {
@@ -135,7 +163,7 @@ class _LongLogClient extends ProxmoxClient {
 }
 
 class _Fake extends ProxmoxClient {
-  _Fake()
+  _Fake({this.longStatus = false})
     : super(
         origin: 'http://127.0.0.1:1',
         username: 'root',
@@ -145,6 +173,7 @@ class _Fake extends ProxmoxClient {
         apiTokenSecret: 's',
       );
 
+  final bool longStatus;
   int? vmid;
 
   @override
@@ -157,7 +186,7 @@ class _Fake extends ProxmoxClient {
     this.vmid = vmid;
     return PagedResult<NodeTask>(
       items: [
-        NodeTask.fromJson({'upid': _a, 'type': 'qmstart', 'user': 'r', 'status': 'OK', 'starttime': 1, 'endtime': 2}),
+        NodeTask.fromJson({'upid': _a, 'type': 'qmstart', 'user': 'r', 'status': longStatus ? 'command failed: ${'x' * 200}' : 'OK', 'starttime': 1, 'endtime': 2}),
         NodeTask.fromJson({'upid': _b, 'type': 'vzdump', 'user': 'r', 'status': 'OK', 'starttime': 1, 'endtime': 2}),
       ],
       hasMore: false,
