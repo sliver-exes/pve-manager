@@ -83,7 +83,7 @@ class MainActivity : FlutterFragmentActivity() {
                                 startActivity(Intent.createChooser(send, null))
                                 result.success(null)
                             } catch (error: Exception) {
-                                result.error("SHARE_FAILED", error.message, null)
+                                result.error("SHARE_FAILED", error.javaClass.simpleName, null)
                             }
                         }
                     }
