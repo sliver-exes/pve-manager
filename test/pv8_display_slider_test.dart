@@ -46,4 +46,25 @@ void main() {
     await tester.pump(Duration.zero);
     expect(store.getDouble('display_scale'), prefs.displayScale);
   });
+
+  testWidgets('a keyboard step on the slider is saved without a drag end',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = AppPreferences.instance;
+    await prefs.load();
+    addTearDown(() => prefs.setDisplayScale(1));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: SingleChildScrollView(child: AppearanceSettingsSection()),
+        ),
+      ),
+    );
+    final slider = tester.widget<Slider>(find.byKey(const Key('displaySizeSlider')));
+    slider.onChanged!(1.2);
+    await tester.pump(Duration.zero);
+    expect(prefs.displayScale, 1.2);
+  });
 }

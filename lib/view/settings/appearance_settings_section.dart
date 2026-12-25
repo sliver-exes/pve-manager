@@ -97,6 +97,12 @@ class _AppearanceSettingsSectionState extends State<AppearanceSettingsSection> {
                   _dragValue = v;
                 },
                 onChanged: (v) {
+                  if (!_dragging) {
+                    // Keyboard and accessibility steps send onChanged without
+                    // a drag, so there is no release to wait for.
+                    prefs.commitDisplayScale(v);
+                    return;
+                  }
                   setState(() => _dragValue = v);
                   prefs.previewDisplayScale(v);
                 },
