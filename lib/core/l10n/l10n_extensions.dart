@@ -77,5 +77,5 @@ String _localizedError(AppLocalizations l10n, Object error) {
   if (error is FormatException) {
     return l10n.formatError;
   }
-  return error.toString();
+  return DiagnosticsLog.redact(error.toString());
 }

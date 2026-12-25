@@ -23,8 +23,12 @@ class DiagnosticsLog {
     caseSensitive: false,
   );
 
+  /// Hides tickets, tokens and passwords in [message].
+  static String redact(String message) =>
+      message.replaceAllMapped(_secret, (m) => '${m[1]}=[hidden]');
+
   void recordError(String message) {
-    lastError = message.replaceAllMapped(_secret, (m) => '${m[1]}=[hidden]');
+    lastError = redact(message);
     lastErrorAt = DateTime.now();
   }
 
