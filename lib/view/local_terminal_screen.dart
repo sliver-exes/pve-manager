@@ -420,6 +420,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       if (_disposed) {
         return;
       }
+      _io.writeLocal(terminalModeReset);
       _io.writeLocal('\r\n');
       await _connect();
     } on Object catch (error) {
