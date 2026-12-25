@@ -213,6 +213,9 @@ void main() {
       tester,
     ) async {
       final c = _FakeController();
+      // WidgetsApp ignores navigation notifications until it knows the app
+      // lifecycle (app.dart:1443-1446); a real app is resumed here.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(app(c, DateTime.now));
       await tester.pumpAndSettle();
       expect(find.text('PVE Manager is locked'), findsNothing);

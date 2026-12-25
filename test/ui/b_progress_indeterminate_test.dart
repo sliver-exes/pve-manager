@@ -53,7 +53,7 @@ void main() {
       _host(const Scaffold(appBar: BAppBar(title: Text('Node'), compact: true))),
     );
     expect(find.text('Node'), findsOneWidget);
-    expect(const BAppBar(compact: true).preferredSize.height, 44);
+    expect(const BAppBar(compact: true).preferredSize.height, 48);
     expect(
       const BAppBar().preferredSize.height,
       greaterThan(const BAppBar(compact: true).preferredSize.height),
