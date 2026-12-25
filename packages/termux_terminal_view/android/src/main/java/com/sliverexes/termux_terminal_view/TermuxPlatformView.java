@@ -449,7 +449,8 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
                     vib.vibrate(50);
                 }
             }
-        } else if (bellMode == BELL_VISUAL) {
+        }
+        if (bellMode != BELL_NONE) {
             view.setAlpha(0.6f);
             view.animate().alpha(1f).setDuration(150).start();
         }
