@@ -1,6 +1,5 @@
 package com.termux.terminal;
 
-
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
