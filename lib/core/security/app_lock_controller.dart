@@ -72,21 +72,25 @@ class AppLockController extends ChangeNotifier {
     } on Object {
       return false;
     }
+    try {
+      await _settings.setAppLockEnabled(true);
+    } on Object {
+      return false;
+    }
     enabled = true;
-    await _settings.setAppLockEnabled(true);
     notifyListeners();
     return true;
   }
 
   Future<void> disable() async {
-    enabled = false;
     await _settings.setAppLockEnabled(false);
+    enabled = false;
     notifyListeners();
   }
 
   Future<void> setTimeout(AppLockTimeout value) async {
-    timeout = value;
     await _settings.setAppLockTimeout(value);
+    timeout = value;
     notifyListeners();
   }
 

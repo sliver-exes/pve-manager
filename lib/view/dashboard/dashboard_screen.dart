@@ -227,17 +227,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
       nodePermissionDenied: snapshot.nodePermissionDenied,
       storagePermissionDenied: snapshot.storagePermissionDenied,
     );
+    final previous = _lastSnapshot;
     _lastSnapshot = snapshotWithNodeUsage;
     _lastUpdated = DateTime.now();
-    unawaited(
-      SnapshotCache.instance
-          .save(
-            widget.client.origin,
-            widget.client.username,
-            snapshotWithNodeUsage,
-          )
-          .catchError((Object _) {}),
-    );
+    if (previous == null ||
+        previous.fingerprint != snapshotWithNodeUsage.fingerprint) {
+      unawaited(
+        SnapshotCache.instance
+            .save(
+              widget.client.origin,
+              widget.client.username,
+              snapshotWithNodeUsage,
+            )
+            .catchError((Object _) {}),
+      );
+    }
     return snapshotWithNodeUsage;
   }
 

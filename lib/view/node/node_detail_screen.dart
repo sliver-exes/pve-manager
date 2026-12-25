@@ -174,6 +174,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   }
 
   Future<_NodeDetailData> _loadDetail() async {
+    final requestedTimeframe = _timeframe;
     final results = await Future.wait<Object>([
       widget.client.getNodeStatus(widget.node.name),
       widget.client.getNodeRrdData(widget.node.name, timeframe: _timeframe),
@@ -195,7 +196,10 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       thermalState: thermalState,
       rrdPoints: results[1] as List<NodeRrdPoint>,
     );
-    _lastDetailData = detail;
+    if (requestedTimeframe == _timeframe) {
+      // A slower load for a previous timeframe must not become the baseline.
+      _lastDetailData = detail;
+    }
     _loadExtendedThermalStateInBackground();
     return detail;
   }

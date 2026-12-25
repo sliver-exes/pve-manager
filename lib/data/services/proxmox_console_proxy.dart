@@ -99,7 +99,9 @@ class ProxmoxConsoleProxy {
     try {
       final requestOrigin = request.headers.value('origin');
       final authorized = request.cookies.any(
-        (cookie) => cookie.name == authCookieName && cookie.value == authCookie,
+        (cookie) =>
+            cookie.name == authCookieName &&
+            _constantTimeEquals(cookie.value, authCookie),
       );
       if (_closed ||
           !authorized ||
@@ -349,4 +351,15 @@ class ProxmoxConsoleProxy {
         .encode(List.generate(32, (_) => random.nextInt(256)))
         .replaceAll('=', '');
   }
+}
+
+bool _constantTimeEquals(String a, String b) {
+  if (a.length != b.length) {
+    return false;
+  }
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) {
+    diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+  }
+  return diff == 0;
 }

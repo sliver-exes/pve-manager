@@ -63,6 +63,8 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
       _contentFutures.clear();
       _lastContent.clear();
       _section = _StorageSection.overview;
+      _lastDetail = null;
+      _isRefreshing = false;
       _detailFuture = _loadDetail();
     }
     if (oldWidget.autoRefreshIntervalListenable !=
@@ -92,11 +94,16 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   }
 
   Future<PveStorageDetail> _loadDetail() async {
+    final requestedNode = widget.storage.node;
+    final requestedName = widget.storage.name;
     final detail = await widget.client.getNodeStorageDetail(
-      widget.storage.node,
-      widget.storage.name,
+      requestedNode,
+      requestedName,
     );
-    _lastDetail = detail;
+    if (requestedNode == widget.storage.node &&
+        requestedName == widget.storage.name) {
+      _lastDetail = detail;
+    }
     return detail;
   }
 
