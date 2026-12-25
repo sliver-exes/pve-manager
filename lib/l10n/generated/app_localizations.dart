@@ -1558,6 +1558,30 @@ abstract class AppLocalizations {
   /// **'The response is not valid JSON. Check that the address points to the Proxmox API.'**
   String get formatError;
 
+  /// No description provided for @httpError.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent a malformed HTTP response. Check that the address points to the Proxmox API.'**
+  String get httpError;
+
+  /// No description provided for @webSocketError.
+  ///
+  /// In en, this message translates to:
+  /// **'The console connection was interrupted. Close the console and open it again.'**
+  String get webSocketError;
+
+  /// No description provided for @tlsError.
+  ///
+  /// In en, this message translates to:
+  /// **'A secure connection could not be established. Check the certificate settings and retry.'**
+  String get tlsError;
+
+  /// No description provided for @responseTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The server response is too large to load (over 32 MiB).'**
+  String get responseTooLarge;
+
   /// No description provided for @sessionExpired.
   ///
   /// In en, this message translates to:
