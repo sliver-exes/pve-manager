@@ -120,7 +120,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   bool _forceQueued = false;
   bool _isGuestStatusRefreshing = false;
   // True once a power action was sent: the dashboard refreshes on the way back.
-  bool _changed = false;
+  final _changed = ValueNotifier<bool>(false);
   int _guestStatusGeneration = 0;
   int _historyGeneration = 0;
   String? _historySignatureShown;
@@ -204,6 +204,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     _timeframe.dispose();
     _pending.dispose();
     _canClone.dispose();
+    _changed.dispose();
     super.dispose();
   }
 
@@ -586,12 +587,12 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         }
       case 'clone':
         if (await startCloneFlow(context, widget.client, guest) && mounted) {
-          _changed = true;
+          _changed.value = true;
           widget.onActionCompleted?.call();
         }
       case 'template':
         if (await startConvertFlow(context, widget.client, guest) && mounted) {
-          _changed = true;
+          _changed.value = true;
           await _refreshData(force: true);
           widget.onActionCompleted?.call();
         }
@@ -693,7 +694,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       if (!mounted) {
         return;
       }
-      _changed = true;
+      _changed.value = true;
       final settled = await _waitForSettled(action);
       if (!mounted) {
         return;
@@ -983,16 +984,23 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     if (widget.embedded) {
       return scaffold;
     }
-    // Backing out hands the dashboard a result so it refreshes after a power
-    // action; the screen itself stays open while the action settles.
-    return PopScope<Object?>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) {
-          Navigator.of(context).pop(_changed);
-        }
-      },
+    // After a power action the dashboard needs a `true` result to refresh,
+    // which only a manual pop can hand back: back is intercepted only then
+    // (that is the state to unwind). Until then the system pops the route, so
+    // predictive back keeps working; the dashboard treats the null result as
+    // "nothing changed".
+    return ValueListenableBuilder<bool>(
+      valueListenable: _changed,
       child: scaffold,
+      builder: (context, changed, child) => PopScope<Object?>(
+        canPop: !changed,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) {
+            Navigator.of(context).pop(true);
+          }
+        },
+        child: child!,
+      ),
     );
   }
 
