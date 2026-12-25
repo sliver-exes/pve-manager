@@ -39,8 +39,13 @@ v0.118.3):
  1. terminal/TerminalSession.java: "final" removed from the class and
     mTranscriptRows made protected, so RemoteTerminalSession can extend it.
     Marked "PATCH (termux_terminal_view)" in the file.
- 2. view/TerminalRenderer.java: new static flag sBoldAsBright (default true,
-    as upstream) so bold-as-bright can be switched off. Marked "PATCH".
+ 2. terminal/TerminalColorScheme.java, TerminalColors.java, TerminalEmulator.java,
+    view/TerminalRenderer.java: the colour scheme and bold-as-bright are per view
+    instead of process-wide statics. TerminalColors takes the scheme it resets to,
+    TerminalEmulator has a constructor that takes a scheme, TerminalColorScheme
+    carries mBoldAsBright (default true, as upstream) and the renderer reads it
+    from the emulator. The static TerminalColors.COLOR_SCHEME stays as the default of
+    the old constructors only. Marked "PATCH".
  3. view/textselection/TextSelectionCursorController.java and
     TextSelectionHandleView.java: "import com.termux.view.R" became
     "import com.sliverexes.termux_terminal_view.R" (the resources now live in

@@ -22,6 +22,8 @@ public final class RemoteTerminalSession extends TerminalSession {
     }
 
     private final Listener mListener;
+    /** Colours and bold-as-bright of this session's view; nothing is shared between sessions. */
+    private final TerminalColorScheme mColorScheme = new TerminalColorScheme();
     private boolean mAlive = true;
     /** Output that arrived before the view measured itself (the emulator needs a size first). */
     private ByteArrayOutputStream mPending = new ByteArrayOutputStream();
@@ -29,6 +31,10 @@ public final class RemoteTerminalSession extends TerminalSession {
     public RemoteTerminalSession(Integer transcriptRows, TerminalSessionClient client, Listener listener) {
         super(null, null, new String[0], new String[0], transcriptRows, client);
         mListener = listener;
+    }
+
+    public TerminalColorScheme getColorScheme() {
+        return mColorScheme;
     }
 
     /** Remote output into the emulator; buffered until the emulator exists. */
@@ -54,7 +60,7 @@ public final class RemoteTerminalSession extends TerminalSession {
 
     @Override
     public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
-        mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+        mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient, mColorScheme);
         mListener.onResize(columns, rows);
         if (mPending != null) {
             byte[] pending = mPending.toByteArray();

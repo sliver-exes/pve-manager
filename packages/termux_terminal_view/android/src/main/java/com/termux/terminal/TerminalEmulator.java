@@ -266,7 +266,7 @@ public final class TerminalEmulator {
     private final byte[] mUtf8InputBuffer = new byte[4];
     private int mLastEmittedCodePoint = -1;
 
-    public final TerminalColors mColors = new TerminalColors();
+    public final TerminalColors mColors;
 
     private static final String LOG_TAG = "TerminalEmulator";
 
@@ -323,6 +323,13 @@ public final class TerminalEmulator {
     }
 
     public TerminalEmulator(TerminalOutput session, int columns, int rows, int cellWidthPixels, int cellHeightPixels, Integer transcriptRows, TerminalSessionClient client) {
+        this(session, columns, rows, cellWidthPixels, cellHeightPixels, transcriptRows, client, TerminalColors.COLOR_SCHEME);
+    }
+
+    /** PATCH (pve-manager): the colour scheme belongs to the caller (one per view) instead of a static. */
+    public TerminalEmulator(TerminalOutput session, int columns, int rows, int cellWidthPixels, int cellHeightPixels, Integer transcriptRows, TerminalSessionClient client,
+                            TerminalColorScheme colorScheme) {
+        mColors = new TerminalColors(colorScheme);
         mSession = session;
         mScreen = mMainBuffer = new TerminalBuffer(columns, getTerminalTranscriptRows(transcriptRows), rows);
         mAltBuffer = new TerminalBuffer(columns, rows, rows);

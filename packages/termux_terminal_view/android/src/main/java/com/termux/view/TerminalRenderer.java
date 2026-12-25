@@ -18,9 +18,6 @@ import com.termux.terminal.WcWidth;
  */
 public final class TerminalRenderer {
 
-    // PATCH (termux_terminal_view): bold-as-bright is optional (upstream: always on).
-    public static volatile boolean sBoldAsBright = true;
-
     final int mTextSize;
     final Typeface mTypeface;
     private final Paint mTextPaint = new Paint();
@@ -67,6 +64,8 @@ public final class TerminalRenderer {
         final boolean cursorVisible = mEmulator.shouldCursorBeVisible();
         final TerminalBuffer screen = mEmulator.getScreen();
         final int[] palette = mEmulator.mColors.mCurrentColors;
+        // PATCH (termux_terminal_view): bold-as-bright is optional (upstream: always on), set per view.
+        final boolean boldAsBright = mEmulator.mColors.mScheme.mBoldAsBright;
         final int cursorShape = mEmulator.getCursorStyle();
 
         if (reverseVideo)
@@ -125,7 +124,7 @@ public final class TerminalRenderer {
                         if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
                             invertCursorTextColor = true;
                         }
-                        drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun,
+                        drawTextRun(canvas, line, palette, boldAsBright, heightOffset, lastRunStartColumn, columnWidthSinceLastRun,
                             lastRunStartIndex, charsSinceLastRun, measuredWidthForRun,
                             cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
                     }
@@ -154,12 +153,12 @@ public final class TerminalRenderer {
             if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
                 invertCursorTextColor = true;
             }
-            drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
+            drawTextRun(canvas, line, palette, boldAsBright, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
                 measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
         }
     }
 
-    private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn, int runWidthColumns,
+    private void drawTextRun(Canvas canvas, char[] text, int[] palette, boolean boldAsBright, float y, int startColumn, int runWidthColumns,
                              int startCharIndex, int runWidthChars, float mes, int cursor, int cursorStyle,
                              long textStyle, boolean reverseVideo) {
         int foreColor = TextStyle.decodeForeColor(textStyle);
@@ -173,7 +172,7 @@ public final class TerminalRenderer {
 
         if ((foreColor & 0xff000000) != 0xff000000) {
             // Let bold have bright colors if applicable (one of the first 8):
-            if (sBoldAsBright && bold && foreColor >= 0 && foreColor < 8) foreColor += 8;
+            if (boldAsBright && bold && foreColor >= 0 && foreColor < 8) foreColor += 8;
             foreColor = palette[foreColor];
         }
 

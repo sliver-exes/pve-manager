@@ -27,8 +27,6 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 import com.termux.terminal.TextStyle;
-import com.termux.terminal.TerminalColors;
-import com.termux.view.TerminalRenderer;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
@@ -108,7 +106,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         if (p.get("colors") instanceof Map) setColors(asMap(p.get("colors")));
         if (p.get("cursorStyle") instanceof Number) setCursorStyle(((Number) p.get("cursorStyle")).intValue());
         if (p.get("cursorBlinkRate") instanceof Number) cursorBlinkRate = ((Number) p.get("cursorBlinkRate")).intValue();
-        if (p.get("boldAsBright") instanceof Boolean) TerminalRenderer.sBoldAsBright = (Boolean) p.get("boldAsBright");
+        if (p.get("boldAsBright") instanceof Boolean) setBoldAsBright((Boolean) p.get("boldAsBright"));
         if (p.get("bell") instanceof Number) bellMode = ((Number) p.get("bell")).intValue();
         if (p.get("charBasedInput") instanceof Boolean) charBasedInput = (Boolean) p.get("charBasedInput");
     }
@@ -137,7 +135,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     }
 
     private void setColors(Map<String, Object> c) {
-        int[] scheme = TerminalColors.COLOR_SCHEME.mDefaultColors;
+        int[] scheme = session.getColorScheme().mDefaultColors;
         Object palette = c.get("palette");
         if (palette instanceof List) {
             List<?> l = (List<?>) palette;
@@ -151,6 +149,11 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
             emulator.mColors.reset();
             view.onScreenUpdated();
         }
+    }
+
+    private void setBoldAsBright(boolean value) {
+        session.getColorScheme().mBoldAsBright = value;
+        view.invalidate();
     }
 
     private void setCursorStyle(int style) {
