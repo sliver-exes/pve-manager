@@ -34,17 +34,21 @@ Color terminalShortcutTileForegroundColor(
   return active ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant;
 }
 
-/// Follows the app colour scheme (the original behaviour).
+/// The app palette, always on the dark surface: terminals stay dark in the
+/// light app theme, because the One-Dark ANSI colours below have no usable
+/// contrast on a light background.
 TerminalTheme buildAppTerminalTheme(ColorScheme colorScheme) {
-  final background = terminalConsoleBackgroundColor(colorScheme);
-  final foreground = colorScheme.onSurface;
+  const palette = BPalette.dark;
+  final background = palette.bg;
+  final foreground = palette.fg;
 
   return TerminalTheme(
     cursor: colorScheme.primary,
     selection: colorScheme.primary.withValues(alpha: 0.24),
     foreground: foreground,
     background: background,
-    black: const Color(0xff141210),
+    // Lifted off the background so ANSI black text stays readable.
+    black: Color.alphaBlend(foreground.withValues(alpha: 0.25), background),
     red: const Color(0xffe06c75),
     green: const Color(0xff98c379),
     yellow: const Color(0xffd19a66),
@@ -53,7 +57,7 @@ TerminalTheme buildAppTerminalTheme(ColorScheme colorScheme) {
     cyan: const Color(0xff56b6c2),
     white: foreground,
     brightBlack: Color.alphaBlend(
-      colorScheme.onSurface.withValues(alpha: 0.4),
+      foreground.withValues(alpha: 0.4),
       background,
     ),
     brightRed: const Color(0xffef7f8a),
@@ -62,7 +66,7 @@ TerminalTheme buildAppTerminalTheme(ColorScheme colorScheme) {
     brightBlue: const Color(0xff89b4fa),
     brightMagenta: const Color(0xffd7a7eb),
     brightCyan: const Color(0xff7bd0d9),
-    brightWhite: colorScheme.onSurface,
+    brightWhite: foreground,
     searchHitBackground: colorScheme.tertiaryContainer,
     searchHitBackgroundCurrent: colorScheme.primaryContainer,
     searchHitForeground: colorScheme.onPrimaryContainer,
