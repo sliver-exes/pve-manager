@@ -19,11 +19,16 @@ class AppLockGate extends StatefulWidget {
     required this.controller,
     required this.child,
     this.clock = DateTime.now,
+    this.navigatorKey,
   });
 
   final AppLockController controller;
   final Widget child;
   final DateTime Function() clock;
+
+  /// The app's root navigator. After unlocking, the gate tells the framework
+  /// again whether back can pop it (see `_resyncBack`).
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   /// True while a gate is covering the app. The gate sits above the
   /// Navigator, where no PopScope can reach it, so the app root reads this
@@ -51,7 +56,23 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       // Keep back going through the framework (and so the root handler)
       // even when the hidden navigator is at its root.
       unawaited(SystemNavigator.setFrameworkHandlesBack(true));
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _resyncBack());
     }
+  }
+
+  /// Locking forces setFrameworkHandlesBack(true) and nothing sets it back:
+  /// WidgetsApp only writes the flag from a NavigationNotification
+  /// (flutter/lib/src/widgets/app.dart:1442-1452), and a Navigator sends one
+  /// only when its history changes (navigator.dart:3744-3753). At the root
+  /// route that left the flag true, which costs the predictive back-to-home
+  /// animation. Send the notification the Navigator would have sent, so
+  /// WidgetsApp's own listener writes the flag.
+  void _resyncBack() {
+    if (!mounted || _lockedValue) return;
+    final nav = widget.navigatorKey?.currentState;
+    if (nav == null) return;
+    NavigationNotification(canHandlePop: nav.canPop()).dispatch(context);
   }
 
   var _authenticating = false;

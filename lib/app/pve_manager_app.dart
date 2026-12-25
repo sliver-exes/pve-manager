@@ -107,6 +107,8 @@ class _PveManagerAppState extends State<PveManagerApp>
   @override
   Future<bool> didPopRoute() async => AppLockGate.isLocked;
 
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -132,12 +134,14 @@ class _PveManagerAppState extends State<PveManagerApp>
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => _DisplayScale(
         child: AppLockGate(
+          navigatorKey: _navigatorKey,
           controller: AppLockController.instance,
           child: child ?? const SizedBox.shrink(),
         ),

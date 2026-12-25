@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
@@ -166,6 +169,86 @@ void main() {
       }
       expect(AppLockTimeout.fromName('zzz'), AppLockTimeout.immediately);
       expect(AppLockTimeout.fromName(null), AppLockTimeout.immediately);
+    });
+  });
+
+  group('back handling after unlock', () {
+    final calls = <bool>[];
+    final navKey = GlobalKey<NavigatorState>();
+
+    setUp(() {
+      calls.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+              calls.add(call.arguments as bool);
+            }
+            return null;
+          });
+    });
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    Widget app(_FakeController c, DateTime Function() clock) => MaterialApp(
+      navigatorKey: navKey,
+      theme: buildBTheme(
+        brightness: Brightness.dark,
+        accent: AccentChoice.crimson.color,
+      ),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('en'),
+      builder: (context, child) => AppLockGate(
+        controller: c,
+        clock: clock,
+        navigatorKey: navKey,
+        child: child!,
+      ),
+      home: const Scaffold(body: Text('root')),
+    );
+
+    testWidgets('unlock at the root leaves back to the system (false)', (
+      tester,
+    ) async {
+      final c = _FakeController();
+      await tester.pumpWidget(app(c, DateTime.now));
+      await tester.pumpAndSettle();
+      expect(find.text('PVE Manager is locked'), findsNothing);
+      expect(calls, isNotEmpty);
+      expect(calls.last, isFalse);
+    });
+
+    testWidgets('lock and unlock with a pushed route leaves it true', (
+      tester,
+    ) async {
+      final c = _FakeController(lockTimeout: AppLockTimeout.immediately);
+      var now = DateTime(2026, 11, 29, 9);
+      await tester.pumpWidget(app(c, () => now));
+      await tester.pumpAndSettle();
+
+      unawaited(
+        navKey.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('pushed')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(calls.last, isTrue);
+
+      final binding = tester.binding;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      now = now.add(const Duration(seconds: 5));
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('PVE Manager is locked'), findsNothing);
+      expect(calls.last, isTrue);
+
+      navKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(calls.last, isFalse);
     });
   });
 
