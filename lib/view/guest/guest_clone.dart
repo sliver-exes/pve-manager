@@ -289,6 +289,9 @@ class _CloneSheetState extends State<CloneSheet> {
             controller: _vmid,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (_submitted) setState(() {});
+            },
             decoration: InputDecoration(
               labelText: l10n.cloneNewId,
               errorText: _submitted && !_vmidOk ? l10n.cloneNewIdInvalid : null,
@@ -298,6 +301,9 @@ class _CloneSheetState extends State<CloneSheet> {
           TextField(
             key: const Key('cloneNameField'),
             controller: _name,
+            onChanged: (_) {
+              if (_submitted) setState(() {});
+            },
             decoration: InputDecoration(
               labelText: l10n.cloneName,
               errorText: _submitted && !_nameOk ? l10n.cloneNameInvalid : null,

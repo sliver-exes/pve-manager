@@ -34,6 +34,7 @@ class FakeClient extends ProxmoxClient {
   ];
   List<PveStorageContent> contents = [];
   String? failStorage;
+  String? failBackups;
   List<TaskLogLine> log = const [
     TaskLogLine(number: 1, text: 'starting backup'),
     TaskLogLine(number: 2, text: 'transferred 50%'),
@@ -69,6 +70,9 @@ class FakeClient extends ProxmoxClient {
     int? vmid,
   }) async {
     calls.add('backups:$storage:$vmid');
+    if (storage == failBackups) {
+      throw StateError('backups offline');
+    }
     return contents;
   }
 
@@ -369,6 +373,31 @@ void main() {
     await tester.tap(find.byKey(const Key('restoreConfirmButton')));
     await tester.pumpAndSettle();
     expect(picked, 'local:backup/vzdump-qemu-100-2026.vma.zst');
+  });
+
+  testWidgets('restore keeps the storage picker when the backup list fails', (
+    tester,
+  ) async {
+    final client = FakeClient()..failBackups = 'local';
+    await tester.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) =>
+                  RestoreDialog(client: client, guest: _guest('web')),
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('restoreStorageField')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(const Key('typeToConfirmField')), findsOneWidget);
   });
 
   testWidgets('task log shows lines and stops a running task', (tester) async {
