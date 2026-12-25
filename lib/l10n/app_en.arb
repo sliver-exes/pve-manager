@@ -606,6 +606,8 @@
   "terminalThemeApp": "App theme",
   "brightBoldSetting": "Bright bold colours",
   "brightBoldSettingSubtitle": "Draw bold text in the bright variant of the 8 basic colours, like xterm and most SSH clients.",
+  "bellVibrateSetting": "Vibrate on bell",
+  "bellVibrateSettingSubtitle": "Vibrate when a program rings the terminal bell. The screen always flashes briefly.",
   "extraKeysBarSetting": "Extra keys bar",
   "extraKeysBarSubtitle": "Always shows the Esc/Ctrl/arrow rows like Termux. Auto shows them only while the on-screen keyboard is up.",
   "extraKeysBarAuto": "Auto",

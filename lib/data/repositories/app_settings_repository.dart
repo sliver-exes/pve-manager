@@ -174,6 +174,7 @@ class AppSettingsRepository {
   static const _ubuntuPromptKey = 'terminal_ubuntu_prompt';
 
   static const _brightBoldKey = 'terminal_bright_bold';
+  static const _bellVibrateKey = 'terminal_bell_vibrate';
   static const _themeMigratedKey = 'terminal_theme_black_default';
 
   /// The old default was "ubuntu" (aubergine); users who still have it never
@@ -200,6 +201,13 @@ class AppSettingsRepository {
 
   Future<void> setBrightBold(bool value) async =>
       (await SharedPreferences.getInstance()).setBool(_brightBoldKey, value);
+
+  /// Whether BEL vibrates the phone. Off by default: BEL only flashes.
+  Future<bool> getBellVibrate() async =>
+      (await SharedPreferences.getInstance()).getBool(_bellVibrateKey) ?? false;
+
+  Future<void> setBellVibrate(bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(_bellVibrateKey, value);
 
   static const _extraKeysBarKey = 'terminal_extra_keys_bar';
 

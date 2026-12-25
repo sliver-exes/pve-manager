@@ -80,6 +80,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   var _choice = TerminalThemeChoice.terminalBlack;
   var _prompt = true;
   var _brightBold = true;
+  var _bellVibrate = false;
   var _extraKeys = ExtraKeysBarMode.always;
   var _font = TerminalFont.defaultFont;
   var _fontSize = terminalFontSizeDefault;
@@ -96,6 +97,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
       final choice = await _repo.getTerminalTheme();
       final prompt = await _repo.getUbuntuPrompt();
       final brightBold = await _repo.getBrightBold();
+      final bellVibrate = await _repo.getBellVibrate();
       final extraKeys = await _repo.getExtraKeysBarMode();
       final font = await _repo.getTerminalFont();
       final fontSize = await _repo.getTerminalFontSize();
@@ -105,6 +107,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           _choice = choice;
           _prompt = prompt;
           _brightBold = brightBold;
+          _bellVibrate = bellVibrate;
           _extraKeys = extraKeys;
           _font = font;
           _fontSize = fontSize;
@@ -290,6 +293,20 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
             onChanged: (v) {
               setState(() => _brightBold = v);
               unawaited(_repo.setBrightBold(v));
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        AppSection(
+          child: SwitchListTile(
+            key: const Key('bellVibrateSwitch'),
+            secondary: const Icon(Icons.vibration_rounded),
+            title: Text(l10n.bellVibrateSetting),
+            subtitle: Text(l10n.bellVibrateSettingSubtitle),
+            value: _bellVibrate,
+            onChanged: (v) {
+              setState(() => _bellVibrate = v);
+              unawaited(_repo.setBellVibrate(v));
             },
           ),
         ),
