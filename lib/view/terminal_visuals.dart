@@ -275,29 +275,30 @@ class _TerminalShortcutTileState extends State<TerminalShortcutTile> {
       excludeSemantics: true,
       onTap: widget.onPressed == null ? null : _tap,
       child: Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: widget.onPressed == null ? null : _tap,
-        onTapDown: _down,
-        onTapCancel: _stopRepeat,
-        child: Center(
-          child: widget.icon != null
-              ? Icon(
-                  widget.icon,
-                  size: terminalShortcutIconSize,
-                  color: foreground,
-                )
-              : FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    widget.label!,
-                    style: terminalShortcutLabelStyle.copyWith(
-                      color: foreground,
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onPressed == null ? null : _tap,
+          onTapDown: _down,
+          onTapCancel: _stopRepeat,
+          child: Center(
+            child: widget.icon != null
+                ? Icon(
+                    widget.icon,
+                    size: terminalShortcutIconSize,
+                    color: foreground,
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      widget.label!,
+                      style: terminalShortcutLabelStyle.copyWith(
+                        color: foreground,
+                      ),
                     ),
                   ),
-                ),
+          ),
         ),
       ),
-    ));
+    );
   }
 }

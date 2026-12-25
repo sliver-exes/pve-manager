@@ -166,10 +166,11 @@ class TerminalIo {
     }
     var bytes = _pendingOutput.takeBytes();
     if (_carry.isNotEmpty) {
-      bytes = (BytesBuilder(copy: false)
-            ..add(_carry)
-            ..add(bytes))
-          .takeBytes();
+      bytes =
+          (BytesBuilder(copy: false)
+                ..add(_carry)
+                ..add(bytes))
+              .takeBytes();
     }
     final cut = incompleteUtf8Tail(bytes);
     _carry = cut == 0

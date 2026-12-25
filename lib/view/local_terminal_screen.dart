@@ -104,6 +104,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       _reconnecting.value = value;
     }
   }
+
   int _connectGeneration = 0;
   Timer? _handshakeTimer;
   int _toastRequestId = 0;
@@ -697,7 +698,6 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _surface.inputEnabled = state == _TerminalConnectionState.connected;
   }
 
-  /// xterm has no pinch zoom of its own; a surface that does opts out.
   /// Below this width the app bar keeps only Reconnect and one overflow menu:
   /// five 48 dp actions left a serial console's title about 32 dp.
   static const double _narrowAppBarWidth = 400;
@@ -755,15 +755,15 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
 
   Widget _reconnectAction() {
     return ValueListenableBuilder<bool>(
-        valueListenable: _reconnecting,
-        builder: (context, inFlight, _) => IconButton(
-          tooltip: context.l10n.reconnect,
-          // Stays enabled while connecting so a stalled attempt can be
-          // retried; only an in-flight reconnect locks it.
-          onPressed: inFlight ? null : () => unawaited(_reconnect()),
-          icon: const Icon(Icons.refresh_rounded),
-        ),
-      );
+      valueListenable: _reconnecting,
+      builder: (context, inFlight, _) => IconButton(
+        tooltip: context.l10n.reconnect,
+        // Stays enabled while connecting so a stalled attempt can be
+        // retried; only an in-flight reconnect locks it.
+        onPressed: inFlight ? null : () => unawaited(_reconnect()),
+        icon: const Icon(Icons.refresh_rounded),
+      ),
+    );
   }
 
   /// Copy, paste, fit and the quick commands in one menu.
@@ -838,6 +838,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     ];
   }
 
+  /// xterm has no pinch zoom of its own; a surface that does opts out.
   Widget _withPinchZoom(Widget view) => _surface.handlesPinchZoom
       ? view
       : PinchZoomDetector(
@@ -937,21 +938,22 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
                       child: ExtraKeysBarGate(
                         mode: _extraKeysMode,
                         keyboardInset: raw,
-                        child: ValueListenableBuilder<(StickyState, StickyState)>(
-                          valueListenable: _modifiers,
-                          builder: (context, mods, _) {
-                            return TerminalExtraKeysBar(
-                              ctrl: mods.$1,
-                              alt: mods.$2,
-                              onKey: _sendSpecialKey,
-                              onText: _sendShortcutText,
-                              onToggleCtrl: _tapCtrl,
-                              onToggleAlt: _tapAlt,
-                              onFocusKeyboard: _focusKeyboard,
-                              onToggleKeyboard: _toggleKeyboard,
-                            );
-                          },
-                        ),
+                        child:
+                            ValueListenableBuilder<(StickyState, StickyState)>(
+                              valueListenable: _modifiers,
+                              builder: (context, mods, _) {
+                                return TerminalExtraKeysBar(
+                                  ctrl: mods.$1,
+                                  alt: mods.$2,
+                                  onKey: _sendSpecialKey,
+                                  onText: _sendShortcutText,
+                                  onToggleCtrl: _tapCtrl,
+                                  onToggleAlt: _tapAlt,
+                                  onFocusKeyboard: _focusKeyboard,
+                                  onToggleKeyboard: _toggleKeyboard,
+                                );
+                              },
+                            ),
                       ),
                     ),
                 ],
@@ -1162,7 +1164,11 @@ class TerminalExtraKeysBar extends StatelessWidget {
               key('←', TerminalSpecialKey.arrowLeft, l10n.terminalKeyLeft),
               key('↓', TerminalSpecialKey.arrowDown, l10n.terminalKeyDown),
               key('→', TerminalSpecialKey.arrowRight, l10n.terminalKeyRight),
-              key('PGDN', TerminalSpecialKey.pageDown, l10n.terminalKeyPageDown),
+              key(
+                'PGDN',
+                TerminalSpecialKey.pageDown,
+                l10n.terminalKeyPageDown,
+              ),
               TerminalShortcutTile.icon(
                 icon: Icons.keyboard_alt_rounded,
                 semanticLabel: l10n.terminalKeyToggleKeyboard,
