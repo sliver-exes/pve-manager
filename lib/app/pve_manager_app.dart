@@ -55,21 +55,38 @@ class _PveManagerAppState extends State<PveManagerApp> {
     });
   }
 
+  // Set once the user picks an interval, so a slower initial load cannot
+  // overwrite that choice.
+  bool _settingsChanged = false;
+
   Future<void> _loadSettings() async {
-    final autoRefreshInterval = await _settingsRepository
-        .getAutoRefreshInterval();
-    if (!mounted) {
-      return;
+    try {
+      final autoRefreshInterval = await _settingsRepository
+          .getAutoRefreshInterval();
+      if (!mounted || _settingsChanged) {
+        return;
+      }
+      _autoRefreshInterval.value = autoRefreshInterval;
+    } on Object {
+      // Keep the default interval when preferences cannot be read.
     }
-    _autoRefreshInterval.value = autoRefreshInterval;
   }
 
   Future<void> _setAutoRefreshInterval(Duration interval) async {
     if (_autoRefreshInterval.value == interval) {
       return;
     }
+    final previous = _autoRefreshInterval.value;
+    _settingsChanged = true;
     _autoRefreshInterval.value = interval;
-    await _settingsRepository.setAutoRefreshInterval(interval);
+    try {
+      await _settingsRepository.setAutoRefreshInterval(interval);
+    } on Object {
+      // The save failed, so show what is actually stored.
+      if (mounted && _autoRefreshInterval.value == interval) {
+        _autoRefreshInterval.value = previous;
+      }
+    }
   }
 
   @override
