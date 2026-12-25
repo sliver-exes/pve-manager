@@ -1529,10 +1529,7 @@ class ProxmoxClient {
     final String content;
     try {
       response = await request.close().timeout(timeout);
-      content = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(timeout);
+      content = await response.transform(utf8.decoder).join().timeout(timeout);
     } on TimeoutException {
       request.abort();
       rethrow;
