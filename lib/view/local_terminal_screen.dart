@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
+import 'package:pve_manager/core/terminal/debounced_save.dart';
 import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/terminal/pinch_zoom.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
@@ -96,6 +97,10 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   ExtraKeysBarMode _extraKeysMode = ExtraKeysBarMode.always;
   double _fontSize = terminalFontSizeDefault;
   StreamSubscription<double>? _fontSizeSub;
+  // Trailing debounce (400 ms) of the stored font size; flushed in dispose.
+  final DebouncedSave<double> _fontSizeSave = DebouncedSave<double>(
+    save: AppSettingsRepository.instance.setTerminalFontSize,
+  );
   double _zoomStartSize = terminalFontSizeDefault;
   TerminalFont _font = TerminalFont.defaultFont;
 
@@ -111,7 +116,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     );
     // A surface that zooms by itself (Termux) reports the new size here.
     _fontSizeSub = _surface.fontSizeChanges.listen((size) {
-      if (mounted) {
+      if (mounted && size != _fontSize) {
         setState(() => _fontSize = size);
       }
       _zoomEnd();
@@ -143,6 +148,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _pingTimer?.cancel();
     _sttyTimer?.cancel();
     unawaited(_fontSizeSub?.cancel());
+    _fontSizeSave.dispose();
     _handshakeTimer?.cancel();
     unawaited(_socketSubscription?.cancel());
     unawaited(_connection?.close());
@@ -385,11 +391,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   /// sent by [_sendResize]. A serial console has no resize frames, so its
   /// tty size is refreshed with stty, but only at a shell prompt.
   void _zoomEnd() {
-    unawaited(
-      AppSettingsRepository.instance
-          .setTerminalFontSize(_fontSize)
-          .catchError((Object _) {}),
-    );
+    // A pinch reports every step; the size is stored once, after it settles.
+    _fontSizeSave.schedule(_fontSize);
     if (widget.serialPort == null) {
       return;
     }
