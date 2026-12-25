@@ -195,7 +195,7 @@ class BackgroundAlertRunner {
           payload: payload,
         );
     var lastNotified = await settings.getLastNotified();
-    final mutedUntil = await settings.getAlertMutedUntil();
+    var writtenNotified = lastNotified;
 
     final servers = await ServerRepository.instance.getServers();
     final started = (clock ?? DateTime.now)();
@@ -233,6 +233,8 @@ class BackgroundAlertRunner {
           }
           final nodeKey = '${server.origin}|${node.name}';
           final now = (clock ?? DateTime.now)();
+          // Read per node: a "Mute 1 h" tap can arrive while this pass runs.
+          final mutedUntil = await settings.getAlertMutedUntil();
           if ((mutedUntil[nodeKey] ?? 0) > now.millisecondsSinceEpoch) {
             continue; // Muted from the notification for an hour.
           }
@@ -269,9 +271,11 @@ class BackgroundAlertRunner {
       } finally {
         client.close();
       }
-      await settings.setLastNotified(lastNotified);
+      if (!identical(lastNotified, writtenNotified)) {
+        await settings.setLastNotified(lastNotified);
+        writtenNotified = lastNotified;
+      }
     }
-    await settings.setLastNotified(lastNotified);
   }
 }
 

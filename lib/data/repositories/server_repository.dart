@@ -27,24 +27,22 @@ class ServerRepository {
   Future<List<PveServerConfig>> getServers() async {
     final db = await _openDatabase();
     final rows = await db.query('servers', orderBy: 'updated_at DESC, id DESC');
-    final servers = <PveServerConfig>[];
-    for (final row in rows) {
-      final server = PveServerConfig.fromMap(row);
-      final id = server.id;
-      if (id == null) {
-        servers.add(server);
-        continue;
-      }
-
-      final credentials = await _readCredentials(id);
-      servers.add(
-        server.copyWith(
-          password: credentials.password ?? server.password,
-          apiTokenSecret: credentials.apiTokenSecret ?? server.apiTokenSecret,
-        ),
-      );
-    }
-    return servers;
+    // Keystore reads are platform-channel round trips, so run them together.
+    return Future.wait([
+      for (final row in rows)
+        () async {
+          final server = PveServerConfig.fromMap(row);
+          final id = server.id;
+          if (id == null) {
+            return server;
+          }
+          final credentials = await _readCredentials(id);
+          return server.copyWith(
+            password: credentials.password ?? server.password,
+            apiTokenSecret: credentials.apiTokenSecret ?? server.apiTokenSecret,
+          );
+        }(),
+    ]);
   }
 
   Future<PveServerConfig> saveServer(PveServerConfig server) async {
@@ -264,10 +262,11 @@ class ServerRepository {
   }
 
   Future<_StoredCredentials> _readCredentials(int id) async {
-    return _StoredCredentials(
-      password: await _secureStorage.read(key: _passwordKey(id)),
-      apiTokenSecret: await _secureStorage.read(key: _apiTokenSecretKey(id)),
-    );
+    final values = await Future.wait([
+      _secureStorage.read(key: _passwordKey(id)),
+      _secureStorage.read(key: _apiTokenSecretKey(id)),
+    ]);
+    return _StoredCredentials(password: values[0], apiTokenSecret: values[1]);
   }
 
   Future<void> _writeCredentials(int id, PveServerConfig server) async {
