@@ -65,9 +65,16 @@ class _GuestView {
 /// The chart area: the series are built once per RRD change.
 @immutable
 class _HistoryState {
-  const _HistoryState({this.data, this.error, this.loading = false});
+  const _HistoryState({
+    this.data,
+    this.error,
+    this.loading = false,
+    this.timeframe,
+  });
 
   final PerformanceHistoryData? data;
+  /// The timeframe [data] was loaded for.
+  final String? timeframe;
   final Object? error;
   final bool loading;
 }
@@ -230,13 +237,14 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   Future<bool> _fetchHistory() async {
     final generation = ++_historyGeneration;
     final requested = _guest.id;
+    final requestedTimeframe = _timeframe.value;
     if (_history.value.data == null && !_history.value.loading) {
       _history.value = const _HistoryState(loading: true);
     }
     try {
       final points = await widget.client.getGuestRrdData(
         _guest,
-        timeframe: _timeframe.value,
+        timeframe: requestedTimeframe,
       );
       if (!mounted ||
           generation != _historyGeneration ||
@@ -249,6 +257,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
           _history.value.data == null) {
         _historySignatureShown = signature;
         _history.value = _HistoryState(
+          timeframe: requestedTimeframe,
           data: PerformanceHistoryData.reuse(
             _history.value.data,
             PerformanceHistoryData.fromPoints([
@@ -271,7 +280,8 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     } on Object catch (error) {
       if (mounted &&
           generation == _historyGeneration &&
-          _history.value.data == null) {
+          (_history.value.data == null ||
+              _history.value.timeframe != requestedTimeframe)) {
         _history.value = _HistoryState(error: error);
       }
       return false;
@@ -356,6 +366,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     }
 
     _timeframe.value = value;
+    _historySignatureShown = null;
+    _historyFetchedAt = null;
+    _history.value = const _HistoryState(loading: true);
     unawaited(_fetchHistory());
   }
 
