@@ -60,6 +60,51 @@ void main() {
     },
   );
 
+  test('reports an expired session for a 401 with a non-JSON body', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    var requestCount = 0;
+    server.listen((request) async {
+      requestCount += 1;
+      if (requestCount == 1) {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(
+          jsonEncode({
+            'data': {'ticket': 'ticket', 'CSRFPreventionToken': 'csrf'},
+          }),
+        );
+      } else {
+        request.response.statusCode = HttpStatus.unauthorized;
+        request.response.headers.contentType = ContentType.html;
+        request.response.write('<html>401 Unauthorized</html>');
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+    );
+    addTearDown(client.close);
+
+    await client.login();
+    expect(client.hasActiveSession, isTrue);
+
+    await expectLater(
+      client.getResources(),
+      throwsA(
+        isA<ProxmoxApiException>().having(
+          (error) => error.code,
+          'code',
+          ProxmoxErrorCode.sessionExpired,
+        ),
+      ),
+    );
+    expect(client.hasActiveSession, isFalse);
+  });
+
   test(
     'clears an expired password session after an authenticated 401',
     () async {

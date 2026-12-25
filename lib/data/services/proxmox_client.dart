@@ -1498,6 +1498,16 @@ class ProxmoxClient {
       );
     }
 
+    // Checked before decoding: a proxy may answer 401 with a non-JSON body.
+    if (response.statusCode == HttpStatus.unauthorized &&
+        needsAuth &&
+        hasActiveSession) {
+      _ticket = null;
+      _csrfToken = null;
+      _apiTokenAuthenticated = false;
+      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+    }
+
     final Object? decoded;
     try {
       decoded = content.isEmpty
@@ -1512,15 +1522,6 @@ class ProxmoxClient {
         ProxmoxErrorCode.apiFormatInvalid,
         values: {'statusCode': response.statusCode},
       );
-    }
-
-    if (response.statusCode == HttpStatus.unauthorized &&
-        needsAuth &&
-        hasActiveSession) {
-      _ticket = null;
-      _csrfToken = null;
-      _apiTokenAuthenticated = false;
-      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
