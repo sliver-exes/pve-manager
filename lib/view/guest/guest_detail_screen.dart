@@ -162,6 +162,8 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       _historySignatureShown = null;
       _historyFetchedAt = null;
       _history.value = const _HistoryState(loading: true);
+      // Do not show the previous guest's notes while the new ones load.
+      _notes.value = '';
       unawaited(_fetchHistory());
       unawaited(_loadTerminalInfo());
       unawaited(_loadNotes());
