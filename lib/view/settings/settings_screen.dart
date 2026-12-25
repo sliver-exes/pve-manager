@@ -60,12 +60,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _setHardwareProbe(bool value) async {
+    final previous = _hardwareProbeEnabled;
     setState(() => _hardwareProbeEnabled = value);
-    try {
-      await AppSettingsRepository.instance.setHardwareProbeEnabled(value);
-    } on Object {
-      // The choice stays in memory for this session.
-    }
+    await guardedSave(
+      context,
+      () => AppSettingsRepository.instance.setHardwareProbeEnabled(value),
+      revert: () => setState(() => _hardwareProbeEnabled = previous),
+    );
   }
 
   @override
@@ -141,13 +142,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               BSectionHeader(l10n.settingsAbout),
               SettingsNavRow(
                 icon: Icons.description_outlined,
-                title: 'Open source licences',
-                subtitle:
-                    'Includes Termux terminal-emulator and terminal-view '
-                    '(Apache-2.0)',
+                title: l10n.licensesTitle,
+                subtitle: l10n.licensesSubtitle,
                 onTap: () => showLicensePage(
                   context: context,
-                  applicationName: 'PVE Manager',
+                  applicationName: l10n.appTitle,
                 ),
               ),
             ],

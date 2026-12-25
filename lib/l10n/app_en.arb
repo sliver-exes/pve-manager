@@ -915,5 +915,7 @@
       }
     }
   },
-  "convertAction": "Convert"
+  "convertAction": "Convert",
+  "licensesTitle": "Open source licences",
+  "licensesSubtitle": "Includes Termux terminal-emulator and terminal-view (Apache-2.0)"
 }

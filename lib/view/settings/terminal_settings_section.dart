@@ -84,13 +84,19 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   var _bellVibrate = false;
   var _extraKeys = ExtraKeysBarMode.always;
   var _font = TerminalFont.defaultFont;
-  var _fontSize = terminalFontSizeDefault;
+  final _fontSize = ValueNotifier<double>(terminalFontSizeDefault);
   var _scrollback = terminalScrollbackDefault;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _fontSize.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -111,7 +117,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           _bellVibrate = bellVibrate;
           _extraKeys = extraKeys;
           _font = font;
-          _fontSize = fontSize;
+          _fontSize.value = fontSize;
           _scrollback = scrollback;
         });
       }
@@ -141,11 +147,16 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
       ],
     );
-    if (picked == null || picked == _choice) {
+    if (picked == null || picked == _choice || !mounted) {
       return;
     }
+    final previous = _choice;
     setState(() => _choice = picked);
-    await _repo.setTerminalTheme(picked);
+    await guardedSave(
+      context,
+      () => _repo.setTerminalTheme(picked),
+      revert: () => setState(() => _choice = previous),
+    );
   }
 
   String _fontLabel(TerminalFont f) => switch (f) {
@@ -175,11 +186,16 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           ),
       ],
     );
-    if (picked == null || picked == _font) {
+    if (picked == null || picked == _font || !mounted) {
       return;
     }
+    final previous = _font;
     setState(() => _font = picked);
-    await _repo.setTerminalFont(picked);
+    await guardedSave(
+      context,
+      () => _repo.setTerminalFont(picked),
+      revert: () => setState(() => _font = previous),
+    );
   }
 
   @override
@@ -193,7 +209,11 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           icon: Icons.terminal_rounded,
           title: l10n.terminalThemeSetting,
           subtitle: terminalThemeLabel(l10n, _choice),
-          trailing: TerminalThemePreview(choice: _choice),
+          // The sample is dropped at large text scales: the subtitle already
+          // names the theme and the sample would squeeze the title.
+          trailing: MediaQuery.textScalerOf(context).scale(1) > 1.3
+              ? const SizedBox.shrink()
+              : TerminalThemePreview(choice: _choice),
           onTap: _pick,
         ),
         SettingsNavRow(
@@ -203,22 +223,27 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           subtitle: _fontLabel(_font),
           onTap: _pickFont,
         ),
-        SettingsControlRow(
-          icon: Icons.format_size_rounded,
-          title: l10n.terminalFontSizeSetting,
-          hint: l10n.terminalFontSizeSubtitle,
-          trailing: Text(
-            l10n.terminalFontSizeValue(_fontSize.round().toString()),
-          ),
-          control: Slider(
-            key: const Key('terminalFontSizeSlider'),
-            min: terminalFontSizeMin,
-            max: terminalFontSizeMax,
-            divisions: (terminalFontSizeMax - terminalFontSizeMin).round(),
-            value: _fontSize,
-            label: l10n.terminalFontSizeValue(_fontSize.round().toString()),
-            onChanged: (v) => setState(() => _fontSize = v),
-            onChangeEnd: (v) => unawaited(_repo.setTerminalFontSize(v)),
+        ValueListenableBuilder<double>(
+          valueListenable: _fontSize,
+          builder: (context, size, _) => SettingsControlRow(
+            icon: Icons.format_size_rounded,
+            title: l10n.terminalFontSizeSetting,
+            hint: l10n.terminalFontSizeSubtitle,
+            trailing: Text(
+              l10n.terminalFontSizeValue(size.round().toString()),
+            ),
+            control: Slider(
+              key: const Key('terminalFontSizeSlider'),
+              min: terminalFontSizeMin,
+              max: terminalFontSizeMax,
+              divisions: (terminalFontSizeMax - terminalFontSizeMin).round(),
+              value: size,
+              label: l10n.terminalFontSizeValue(size.round().toString()),
+              onChanged: (v) => _fontSize.value = v,
+              onChangeEnd: (v) => unawaited(
+                guardedSave(context, () => _repo.setTerminalFontSize(v)),
+              ),
+            ),
           ),
         ),
         SettingsControlRow(
@@ -227,18 +252,27 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           hint: l10n.terminalScrollbackSubtitle,
           control: Padding(
             padding: const EdgeInsets.only(top: AppSpace.sm),
-            child: SegmentedButton<int>(
-              key: const Key('terminalScrollbackButtons'),
-              showSelectedIcon: false,
-              segments: [
-                for (final n in terminalScrollbackOptions)
-                  ButtonSegment(value: n, label: Text('$n')),
-              ],
-              selected: {_scrollback},
-              onSelectionChanged: (v) {
-                setState(() => _scrollback = v.first);
-                unawaited(_repo.setTerminalScrollback(v.first));
-              },
+            child: FittedSegments(
+              child: SegmentedButton<int>(
+                key: const Key('terminalScrollbackButtons'),
+                showSelectedIcon: false,
+                segments: [
+                  for (final n in terminalScrollbackOptions)
+                    ButtonSegment(value: n, label: Text('$n')),
+                ],
+                selected: {_scrollback},
+                onSelectionChanged: (v) {
+                  final previous = _scrollback;
+                  setState(() => _scrollback = v.first);
+                  unawaited(
+                    guardedSave(
+                      context,
+                      () => _repo.setTerminalScrollback(v.first),
+                      revert: () => setState(() => _scrollback = previous),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -249,8 +283,15 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           subtitle: l10n.ubuntuPromptSettingSubtitle,
           value: _prompt,
           onChanged: (v) {
+            final previous = _prompt;
             setState(() => _prompt = v);
-            unawaited(_repo.setUbuntuPrompt(v));
+            unawaited(
+              guardedSave(
+                context,
+                () => _repo.setUbuntuPrompt(v),
+                revert: () => setState(() => _prompt = previous),
+              ),
+            );
           },
         ),
         SettingsSwitchRow(
@@ -260,8 +301,15 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           subtitle: l10n.brightBoldSettingSubtitle,
           value: _brightBold,
           onChanged: (v) {
+            final previous = _brightBold;
             setState(() => _brightBold = v);
-            unawaited(_repo.setBrightBold(v));
+            unawaited(
+              guardedSave(
+                context,
+                () => _repo.setBrightBold(v),
+                revert: () => setState(() => _brightBold = previous),
+              ),
+            );
           },
         ),
         SettingsSwitchRow(
@@ -271,8 +319,15 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           subtitle: l10n.bellVibrateSettingSubtitle,
           value: _bellVibrate,
           onChanged: (v) {
+            final previous = _bellVibrate;
             setState(() => _bellVibrate = v);
-            unawaited(_repo.setBellVibrate(v));
+            unawaited(
+              guardedSave(
+                context,
+                () => _repo.setBellVibrate(v),
+                revert: () => setState(() => _bellVibrate = previous),
+              ),
+            );
           },
         ),
         SettingsControlRow(
@@ -281,28 +336,37 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           hint: l10n.extraKeysBarSubtitle,
           control: Padding(
             padding: const EdgeInsets.only(top: AppSpace.sm),
-            child: SegmentedButton<ExtraKeysBarMode>(
-              key: const Key('extraKeysBarButtons'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: ExtraKeysBarMode.auto,
-                  label: Text(l10n.extraKeysBarAuto),
-                ),
-                ButtonSegment(
-                  value: ExtraKeysBarMode.always,
-                  label: Text(l10n.extraKeysBarAlways),
-                ),
-                ButtonSegment(
-                  value: ExtraKeysBarMode.never,
-                  label: Text(l10n.extraKeysBarNever),
-                ),
-              ],
-              selected: {_extraKeys},
-              onSelectionChanged: (v) {
-                setState(() => _extraKeys = v.first);
-                unawaited(_repo.setExtraKeysBarMode(v.first));
-              },
+            child: FittedSegments(
+              child: SegmentedButton<ExtraKeysBarMode>(
+                key: const Key('extraKeysBarButtons'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: ExtraKeysBarMode.auto,
+                    label: Text(l10n.extraKeysBarAuto),
+                  ),
+                  ButtonSegment(
+                    value: ExtraKeysBarMode.always,
+                    label: Text(l10n.extraKeysBarAlways),
+                  ),
+                  ButtonSegment(
+                    value: ExtraKeysBarMode.never,
+                    label: Text(l10n.extraKeysBarNever),
+                  ),
+                ],
+                selected: {_extraKeys},
+                onSelectionChanged: (v) {
+                  final previous = _extraKeys;
+                  setState(() => _extraKeys = v.first);
+                  unawaited(
+                    guardedSave(
+                      context,
+                      () => _repo.setExtraKeysBarMode(v.first),
+                      revert: () => setState(() => _extraKeys = previous),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),

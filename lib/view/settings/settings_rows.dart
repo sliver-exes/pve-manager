@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
@@ -27,23 +28,27 @@ class SettingsSwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = context.b;
     final toggle = onChanged;
-    return Semantics(
-      toggled: value,
-      child: BRow(
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: subtitle == null ? null : Text(subtitle!),
-        trailing: ExcludeSemantics(
-          child: IgnorePointer(
-            child: Switch(
-              value: value,
-              onChanged: toggle,
-              activeThumbColor: b.onAccent,
-              activeTrackColor: b.accent,
+    return MergeSemantics(
+      child: Semantics(
+        container: true,
+        toggled: value,
+        enabled: toggle != null,
+        child: BRow(
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: subtitle == null ? null : Text(subtitle!),
+          trailing: ExcludeSemantics(
+            child: IgnorePointer(
+              child: Switch(
+                value: value,
+                onChanged: toggle,
+                activeThumbColor: b.onAccent,
+                activeTrackColor: b.accent,
+              ),
             ),
           ),
+          onTap: toggle == null ? null : () => toggle(!value),
         ),
-        onTap: toggle == null ? null : () => toggle(!value),
       ),
     );
   }
@@ -165,4 +170,42 @@ Future<T?> showChoiceDialog<T>({
       ),
     ),
   );
+}
+
+/// Runs a settings write; on failure calls [revert] and shows a snackbar with
+/// the localized error, so the UI never shows a value that was not saved.
+Future<void> guardedSave(
+  BuildContext context,
+  Future<void> Function() write, {
+  VoidCallback? revert,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
+  try {
+    await write();
+  } on Object catch (error) {
+    if (context.mounted) {
+      revert?.call();
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text(localizedError(l10n, error))),
+    );
+  }
+}
+
+/// A [SegmentedButton] that shrinks to the row width instead of overflowing
+/// at large text scales.
+class FittedSegments extends StatelessWidget {
+  const FittedSegments({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: child,
+    );
+  }
 }
