@@ -135,12 +135,13 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     return future;
   }
 
-  /// Returns false when the refresh failed (drives the retry backoff).
+  /// Returns false when the refresh failed (drives the retry backoff) and
+  /// null when it was skipped because a load is already running.
   /// The periodic tick only refreshes the overview; listing a storage's
   /// volumes is heavy, so [content] is set by the user's own refresh.
-  Future<bool> _refresh({bool content = false}) async {
+  Future<bool?> _refresh({bool content = false}) async {
     if (_isRefreshing) {
-      return true;
+      return null;
     }
 
     _isRefreshing = true;

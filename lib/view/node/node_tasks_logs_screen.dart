@@ -77,7 +77,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     super.dispose();
   }
 
-  String get _serverKey => '${widget.client.origin}|${widget.client.username}';
+  String get _serverKey => widget.client.serverKey;
 
   Future<void> _restoreTab() async {
     try {

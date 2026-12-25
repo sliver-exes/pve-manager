@@ -2,12 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:pve_manager/data/models/pve_server_config.dart';
+import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/data/repositories/snapshot_cache.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
 class ServerRepository {
   ServerRepository._({
     FlutterSecureStorage secureStorage = const FlutterSecureStorage(),
     String? databasePath,
+    this.onServerDeleted,
   }) : _secureStorage = secureStorage,
        _databasePath = databasePath;
 
@@ -15,9 +18,20 @@ class ServerRepository {
   ServerRepository.forTesting({
     required String databasePath,
     FlutterSecureStorage secureStorage = const FlutterSecureStorage(),
-  }) : this._(secureStorage: secureStorage, databasePath: databasePath);
+    ServerDeletedCallback? onServerDeleted,
+  }) : this._(
+         secureStorage: secureStorage,
+         databasePath: databasePath,
+         onServerDeleted: onServerDeleted,
+       );
 
-  static final ServerRepository instance = ServerRepository._();
+  static final ServerRepository instance = ServerRepository._(
+    onServerDeleted: forgetServerState,
+  );
+
+  /// Runs after a server row is gone, to drop its local caches and prefs.
+  /// [remaining] are the servers still saved. Failures are ignored.
+  final ServerDeletedCallback? onServerDeleted;
 
   final FlutterSecureStorage _secureStorage;
   final String? _databasePath;
@@ -58,10 +72,20 @@ class ServerRepository {
     ];
   }
 
-  Future<PveServerConfig> saveServer(PveServerConfig server) =>
-      _runExclusive(() => _saveServer(server));
+  /// Saves [server]. An update writes only the columns the edit form owns:
+  /// `last_connected_at` is never written here (see [markConnected]) and
+  /// `cert_sha256` only when [writeCertPin] is set, so a form opened before a
+  /// connect or a pin adoption cannot put older values back. Use
+  /// [updateCertPin] to change just the pin.
+  Future<PveServerConfig> saveServer(
+    PveServerConfig server, {
+    bool writeCertPin = false,
+  }) => _runExclusive(() => _saveServer(server, writeCertPin));
 
-  Future<PveServerConfig> _saveServer(PveServerConfig server) async {
+  Future<PveServerConfig> _saveServer(
+    PveServerConfig server,
+    bool writeCertPin,
+  ) async {
     final db = await _openDatabase();
     final now = DateTime.now().millisecondsSinceEpoch;
     final values = <String, Object?>{
@@ -70,25 +94,37 @@ class ServerRepository {
     };
 
     if (server.id == null) {
-      final id = await db.insert('servers', {
-        ...values,
-        'created_at': now,
-      }, conflictAlgorithm: sqflite.ConflictAlgorithm.replace);
+      // The id only exists once the row does, so the insert runs in a
+      // transaction: the secrets are written before it commits, and a
+      // failure (or a process death) before the commit leaves no row.
+      int? attemptedId;
+      int insertedId;
       try {
-        await _writeCredentials(id, server);
+        insertedId = await db.transaction((txn) async {
+          final id = await txn.insert('servers', {
+            ...values,
+            'created_at': now,
+          }, conflictAlgorithm: sqflite.ConflictAlgorithm.replace);
+          attemptedId = id;
+          await _writeCredentials(id, server);
+          return id;
+        });
       } on Object catch (error, stackTrace) {
-        await _restoreCredentialsBestEffort(id, const _StoredCredentials());
-        try {
-          await db.delete('servers', where: 'id = ?', whereArgs: [id]);
-        } on Object {
-          // Preserve the secure-storage failure that caused the rollback.
+        // The row was rolled back; clear any secret that was already stored.
+        final id = attemptedId;
+        if (id != null) {
+          await _restoreCredentialsBestEffort(id, const _StoredCredentials());
         }
         Error.throwWithStackTrace(error, stackTrace);
       }
-      return server.copyWith(id: id);
+      return server.copyWith(id: insertedId);
     }
 
     final id = server.id!;
+    values.remove('last_connected_at');
+    if (!writeCertPin) {
+      values.remove('cert_sha256');
+    }
     final previousCredentials = await _readCredentials(id);
     try {
       await _writeCredentials(id, server);
@@ -105,7 +141,40 @@ class ServerRepository {
       await _restoreCredentialsBestEffort(id, previousCredentials);
       Error.throwWithStackTrace(error, stackTrace);
     }
-    return server;
+    // Hand back what is stored for the columns this call did not write.
+    final rows = await db.query(
+      'servers',
+      columns: ['last_connected_at', 'cert_sha256'],
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (rows.isEmpty) {
+      return server;
+    }
+    return server.copyWith(
+      lastConnectedAt: rows.first['last_connected_at'] as int?,
+      certSha256: writeCertPin
+          ? server.certSha256
+          : rows.first['cert_sha256'] as String?,
+    );
+  }
+
+  /// Stores a trusted certificate fingerprint without touching any other
+  /// column.
+  Future<void> updateCertPin(int id, String pin) =>
+      _runExclusive(() => _updateCertPin(id, pin));
+
+  Future<void> _updateCertPin(int id, String pin) async {
+    final db = await _openDatabase();
+    final updated = await db.update(
+      'servers',
+      {'cert_sha256': pin},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (updated != 1) {
+      throw StateError('Server $id no longer exists.');
+    }
   }
 
   Future<PveServerConfig> markConnected(PveServerConfig server) =>
@@ -118,7 +187,7 @@ class ServerRepository {
     if (server.id != null) {
       await db.update(
         'servers',
-        {'last_connected_at': now, 'updated_at': now},
+        {'last_connected_at': now},
         where: 'id = ?',
         whereArgs: [server.id],
       );
@@ -132,6 +201,8 @@ class ServerRepository {
   Future<void> _deleteServer(int id) async {
     final db = await _openDatabase();
     final previousCredentials = await _readCredentials(id);
+    final rows = await db.query('servers', where: 'id = ?', whereArgs: [id]);
+    final removed = rows.isEmpty ? null : PveServerConfig.fromMap(rows.first);
     try {
       await _clearCredentials(id);
       final deleted = await db.delete(
@@ -145,6 +216,18 @@ class ServerRepository {
     } on Object catch (error, stackTrace) {
       await _restoreCredentialsBestEffort(id, previousCredentials);
       Error.throwWithStackTrace(error, stackTrace);
+    }
+    final callback = onServerDeleted;
+    if (callback != null && removed != null) {
+      try {
+        final remaining = [
+          for (final row in await db.query('servers'))
+            PveServerConfig.fromMap(row),
+        ];
+        await callback(removed, remaining);
+      } on Object {
+        // Leftover local state is harmless; the delete itself succeeded.
+      }
     }
   }
 
@@ -329,6 +412,35 @@ class ServerRepository {
       // The original operation error is more useful to the caller.
     }
   }
+}
+
+/// Called after a server is deleted with the removed server and those that
+/// remain.
+typedef ServerDeletedCallback =
+    Future<void> Function(
+      PveServerConfig removed,
+      List<PveServerConfig> remaining,
+    );
+
+/// Clears the snapshot cache, dashboard prefs, display preferences and alert
+/// state of a deleted server.
+Future<void> forgetServerState(
+  PveServerConfig removed,
+  List<PveServerConfig> remaining,
+) async {
+  final id = removed.id;
+  if (id == null) {
+    return;
+  }
+  final key = 'id$id';
+  await SnapshotCache.instance.clear(key);
+  // Alert keys are origin|node, so they go only when no other saved server
+  // shares the origin.
+  final shared = remaining.any((s) => s.origin == removed.origin);
+  await AppSettingsRepository.instance.forgetServer(
+    key,
+    alertOrigin: shared ? null : removed.origin,
+  );
 }
 
 String _passwordKey(int serverId) => 'pve_server_${serverId}_password';

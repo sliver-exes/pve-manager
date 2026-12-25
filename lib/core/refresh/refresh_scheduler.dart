@@ -35,8 +35,10 @@ class RefreshScheduler with WidgetsBindingObserver {
   /// Current base interval (read at every schedule, so changes apply).
   final Duration Function() interval;
 
-  /// Runs one refresh. Returns false (or throws) when it failed.
-  final Future<bool> Function() onTick;
+  /// Runs one refresh. Returns true when it worked, false (or throws) when it
+  /// failed, and null when it was skipped (a load was already in flight): a
+  /// skipped tick neither resets nor raises the failure count.
+  final Future<bool?> Function() onTick;
 
   /// Return false to skip a tick, for example when another route is on top.
   final bool Function()? isVisible;
@@ -132,7 +134,7 @@ class RefreshScheduler with WidgetsBindingObserver {
       return; // The running tick schedules the next one when it ends.
     }
     _inFlight = true;
-    var ok = false;
+    bool? ok = false;
     try {
       ok = await onTick();
     } on Object {
@@ -142,6 +144,10 @@ class RefreshScheduler with WidgetsBindingObserver {
     }
     if (!_running) {
       return; // Stopped while the tick was running.
+    }
+    if (ok == null) {
+      _schedule(nextDelay);
+      return;
     }
     _lastTick = _now();
     _failures = ok ? 0 : _failures + 1;

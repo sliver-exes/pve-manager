@@ -57,6 +57,7 @@ class ProxmoxClient {
     this.apiTokenId = '',
     this.apiTokenSecret = '',
     this.ignoreCertificateErrors = false,
+    this.serverId,
     String? certificatePin,
     this.telemetryCacheDuration = const Duration(seconds: 30),
     this.ticketRenewAfter = const Duration(minutes: 90),
@@ -81,6 +82,15 @@ class ProxmoxClient {
   final String apiTokenId;
   final String apiTokenSecret;
   final bool ignoreCertificateErrors;
+
+  /// Id of the saved server this client belongs to, when it has one.
+  final int? serverId;
+
+  /// Stable key for per-server local state (snapshot cache, dashboard prefs,
+  /// display preference). The saved id keeps two servers on one host and user
+  /// (root@pam and root@pve) apart; unsaved clients fall back to origin|user.
+  String get serverKey =>
+      serverId != null ? 'id$serverId' : '$origin|$username';
 
   /// SHA-256 fingerprint of the one self-signed certificate this server may
   /// present. Empty means the next certificate is trusted and pinned.
