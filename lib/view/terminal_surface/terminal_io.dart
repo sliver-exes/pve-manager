@@ -5,6 +5,13 @@ import 'package:pve_manager/core/terminal/terminal_keys.dart';
 import 'package:pve_manager/data/services/terminal_prompt.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
 
+/// Leaves alt screen, mouse tracking, application cursor and bracketed paste,
+/// shows the cursor and resets colours. Written before a reconnect so a dead
+/// session's modes do not carry over to the new shell.
+const terminalModeReset =
+    '\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l'
+    '\x1b[?1l\x1b[?2004l\x1b[?25h\x1b[0m';
+
 /// The data path between a termproxy websocket and a [TerminalSurface], with
 /// no widgets and no socket of its own (so it can be tested with a fake
 /// surface):

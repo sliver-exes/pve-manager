@@ -68,6 +68,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   ProxmoxTerminalConnection? _connection;
   StreamSubscription<dynamic>? _socketSubscription;
   Timer? _pingTimer;
+  Timer? _sttyTimer;
+  TerminalSurfaceSize? _lastStty;
   _TerminalConnectionState _connectionState =
       _TerminalConnectionState.connecting;
   String? _statusMessage;
@@ -122,6 +124,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _disposed = true;
     _surface.inputEnabled = false; // also hides the keyboard
     _pingTimer?.cancel();
+    _sttyTimer?.cancel();
     unawaited(_fontSizeSub?.cancel());
     _handshakeTimer?.cancel();
     unawaited(_socketSubscription?.cancel());
@@ -366,15 +369,19 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     if (widget.serialPort == null) {
       return;
     }
-    Timer(const Duration(milliseconds: 300), () {
+    _sttyTimer?.cancel();
+    _sttyTimer = Timer(const Duration(milliseconds: 300), () {
+      final size = TerminalSurfaceSize(_surface.cols, _surface.rows);
       if (_disposed ||
+          size == _lastStty ||
           !shouldSendSttyAfterZoom(
             serial: true,
             recentOutput: _io.recentOutput,
           )) {
         return;
       }
-      _io.sendInput(sttyCommand(_surface.rows, _surface.cols));
+      _lastStty = size;
+      _io.sendInput(sttyCommand(size.rows, size.cols));
     });
   }
 
@@ -420,6 +427,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       if (_disposed) {
         return;
       }
+      _lastStty = null;
+      _io.writeLocal(terminalModeReset);
       _io.writeLocal('\r\n');
       await _connect();
     } on Object catch (error) {

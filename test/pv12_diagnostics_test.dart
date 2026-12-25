@@ -17,6 +17,14 @@ void main() {
     expect(text, isNot(contains('abcd-1234')));
   });
 
+  test('redact hides the vncticket of a websocket failure', () {
+    final shown = DiagnosticsLog.redact(
+      "Connection to 'https://pve:8006/x?port=1&vncticket=abc' was not upgraded",
+    );
+    expect(shown, contains('vncticket=[hidden]'));
+    expect(shown, isNot(contains('abc')));
+  });
+
   testWidgets('tap copies the report', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

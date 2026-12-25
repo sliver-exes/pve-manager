@@ -160,7 +160,9 @@ class TermuxSurface implements TerminalSurface {
   /// own `paste()` would read the clipboard a second time.
   @override
   void paste(String text) {
-    final normalized = text.replaceAll(RegExp(r'\r\n|\r|\n'), '\r');
+    final normalized = sanitizePaste(
+      text,
+    ).replaceAll(RegExp(r'\r\n|\r|\n'), '\r');
     _input.add(_bracketedPaste ? '\x1b[200~$normalized\x1b[201~' : normalized);
   }
 

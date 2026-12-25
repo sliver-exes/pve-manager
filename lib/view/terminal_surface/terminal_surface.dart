@@ -6,6 +6,11 @@ import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
 
+/// Drops ESC and C1 control characters from text about to be pasted, so it
+/// cannot end a bracketed paste early (`ESC [ 2 0 1 ~`) and run as typed input.
+String sanitizePaste(String text) =>
+    text.replaceAll(RegExp('[\u001B\u0080-\u009F]'), '');
+
 /// Cursor shapes a surface may draw. The app only uses [block] today.
 enum TerminalSurfaceCursor { block, underline, bar }
 
