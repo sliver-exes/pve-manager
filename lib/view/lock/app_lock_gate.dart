@@ -157,36 +157,59 @@ class _LockScreen extends StatelessWidget {
       color: context.b.bg,
       child: Material(
         type: MaterialType.transparency,
-        child: Center(
-          child: ready
-              ? BPanel(
-                  padding: const EdgeInsets.all(AppSpace.xl + AppSpace.sm),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.lock_rounded, size: 56, color: scheme.primary),
-                      const SizedBox(height: 16),
-                      Text(
-                        l10n.appLockedTitle,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      if (failed) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          l10n.appLockFailed,
-                          style: TextStyle(color: scheme.error),
+        child: SafeArea(
+          child: Center(
+            child: ready
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpace.lg),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Semantics(
+                        scopesRoute: true,
+                        explicitChildNodes: true,
+                        child: BPanel(
+                          padding: const EdgeInsets.all(
+                            AppSpace.xl + AppSpace.sm,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.lock_rounded,
+                                size: 56,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                l10n.appLockedTitle,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              if (failed) ...[
+                                const SizedBox(height: 8),
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    l10n.appLockFailed,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: scheme.error),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 16),
+                              BButton(
+                                onPressed: onUnlock,
+                                icon: Icons.lock_open_rounded,
+                                label: l10n.unlock,
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                      const SizedBox(height: 16),
-                      BButton(
-                        onPressed: onUnlock,
-                        icon: Icons.lock_open_rounded,
-                        label: l10n.unlock,
                       ),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ),
       ),
     );

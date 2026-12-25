@@ -845,7 +845,6 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
     final l10n = context.l10n;
 
     return BDialog(
-      scrollable: false,
       title: Text(l10n.twoFactorTitle),
       content: Form(
         key: _formKey,

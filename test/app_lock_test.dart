@@ -201,6 +201,28 @@ void main() {
       expect(find.text('secret content'), findsOneWidget);
     });
 
+    testWidgets('lock panel scrolls instead of overflowing when tiny', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(640, 300);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final c = _FakeController(authResult: false);
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(640, 300),
+            textScaler: TextScaler.linear(2.5),
+          ),
+          child: host(c, DateTime.now),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SingleChildScrollView), findsWidgets);
+      expect(find.text('Authentication did not succeed.'), findsOneWidget);
+    });
+
     testWidgets('lock disabled shows the app straight away', (tester) async {
       final c = _FakeController(lockEnabled: false);
       await tester.pumpWidget(host(c, DateTime.now));
