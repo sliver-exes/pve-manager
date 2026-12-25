@@ -98,6 +98,22 @@ void main() {
     expect(find.byKey(const Key('taskLogErrorBanner')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a failed poll on an empty log still offers Retry', (
+    tester,
+  ) async {
+    final client = _Client(0);
+    await tester.pumpWidget(_app(client));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('taskLogErrorBanner')), findsNothing);
+
+    client.fail = true;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('taskLogErrorBanner')), findsOneWidget);
+    expect(find.byKey(const Key('taskLogRetry')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _Client extends ProxmoxClient {

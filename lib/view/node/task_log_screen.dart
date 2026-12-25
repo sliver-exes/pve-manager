@@ -405,7 +405,19 @@ class _TaskLogScreenState extends State<TaskLogScreen>
     } else if (lines == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (lines.isEmpty) {
-      body = Center(child: Text(l10n.taskLogEmpty));
+      final error = _error;
+      body = error == null
+          ? Center(child: Text(l10n.taskLogEmpty))
+          : Column(
+              children: [
+                _ErrorBanner(
+                  message: localizedError(l10n, error),
+                  retryText: l10n.retry,
+                  onRetry: _load,
+                ),
+                Expanded(child: Center(child: Text(l10n.taskLogEmpty))),
+              ],
+            );
     } else {
       final view = _LogView(
         lines: lines,
