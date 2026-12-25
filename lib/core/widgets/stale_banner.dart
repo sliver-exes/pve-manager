@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/tokens.dart';
 
 /// "3 min ago" style text for how old the data is.
 String formatAgo(AppLocalizations l10n, Duration age) {
@@ -48,11 +49,16 @@ class StaleBanner extends StatelessWidget {
       shape: Border(
         bottom: BorderSide(color: scheme.error.withValues(alpha: 0.4)),
       ),
-      child: InkWell(
+      child: Semantics(
+        button: true,
+        onTapHint: l10n.retry,
+        child: InkWell(
         key: const Key('staleBanner'),
         onTap: onRetry,
         splashFactory: NoSplash.splashFactory,
-        child: Padding(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kBMinHit),
+          child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
@@ -76,6 +82,8 @@ class StaleBanner extends StatelessWidget {
             ],
           ),
         ),
+        ),
+      ),
       ),
     );
   }

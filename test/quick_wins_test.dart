@@ -497,6 +497,28 @@ void main() {
       );
     });
 
+    testWidgets('banner is at least 48 dp high and is a retry button', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(Scaffold(body: StaleBanner(onRetry: () {}))),
+      );
+      expect(
+        tester.getSize(find.byKey(const Key('staleBanner'))).height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(
+        tester.getSemantics(find.byKey(const Key('staleBanner'))),
+        matchesSemantics(
+          isButton: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
+          label: 'Offline - showing saved data. Tap to retry.',
+        ),
+      );
+    });
+
     testWidgets('dashboard shows a skeleton, not a spinner, on first load', (
       tester,
     ) async {
