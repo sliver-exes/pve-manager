@@ -161,6 +161,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     _isRefreshing = true;
     final shown = _lastHistory;
     final timeframe = _timeframe;
+    final guestId = _guest.id;
     final historyFuture = _loadHistory();
     if (shown == null) {
       setState(() {
@@ -171,6 +172,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       unawaited(
         historyFuture.then<void>((fresh) {
           if (mounted &&
+              guestId == _guest.id &&
               timeframe == _timeframe &&
               _historySignature(fresh) != _historySignature(shown)) {
             setState(() {

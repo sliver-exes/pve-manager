@@ -31,8 +31,18 @@ Future<bool> runTaskWithFeedback(
   say(l10n.snapshotTaskRunning);
   try {
     final upid = await start();
-    final status = await client.waitForTask(node, upid, interval: pollInterval);
+    final status = await client.waitForTask(
+      node,
+      upid,
+      interval: pollInterval,
+      isCancelled: () => !context.mounted,
+    );
     if (status.isRunning) {
+      if (!context.mounted) {
+        // Polling stopped because the screen is gone; the task keeps running
+        // on the server, so a timeout message would be wrong.
+        return false;
+      }
       say(l10n.snapshotTaskTimeout);
       return false;
     }
