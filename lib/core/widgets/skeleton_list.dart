@@ -77,6 +77,8 @@ class _SkeletonListState extends State<SkeletonList>
   }
 }
 
+/// One bar. It repaints from the shared [animation]; no per-bar builder and
+/// no rebuild per frame.
 class _Bar extends StatelessWidget {
   const _Bar(this.animation, this.color, this.widthFactor, this.height);
 
@@ -89,15 +91,32 @@ class _Bar extends StatelessWidget {
   Widget build(BuildContext context) => FractionallySizedBox(
     alignment: Alignment.centerLeft,
     widthFactor: widthFactor,
-    child: AnimatedBuilder(
-      animation: animation,
-      builder: (context, _) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.05 + 0.07 * animation.value),
-          borderRadius: BorderRadius.circular(AppRadius.chip),
-        ),
-        child: SizedBox(height: height, width: double.infinity),
-      ),
+    child: SizedBox(
+      height: height,
+      width: double.infinity,
+      child: CustomPaint(painter: _BarPainter(animation, color)),
     ),
   );
+}
+
+class _BarPainter extends CustomPainter {
+  _BarPainter(this.animation, this.color) : super(repaint: animation);
+
+  final Animation<double> animation;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size,
+        const Radius.circular(AppRadius.chip),
+      ),
+      Paint()..color = color.withValues(alpha: 0.05 + 0.07 * animation.value),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BarPainter old) =>
+      old.animation != animation || old.color != color;
 }
