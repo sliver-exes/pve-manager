@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
 import 'package:pve_manager/core/security/app_lock_policy.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_background.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_button.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
 
 /// Covers the app with a lock screen on cold start and when it returns from
 /// the background after the chosen timeout. The app below stays mounted, so
@@ -151,13 +153,14 @@ class _LockScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    return GlassBackground(
+    return ColoredBox(
+      color: context.b.bg,
       child: Material(
         type: MaterialType.transparency,
         child: Center(
           child: ready
-              ? AppSection(
-                  padding: const EdgeInsets.all(32),
+              ? BPanel(
+                  padding: const EdgeInsets.all(AppSpace.xl + AppSpace.sm),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -175,10 +178,10 @@ class _LockScreen extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 16),
-                      FilledButton.icon(
+                      BButton(
                         onPressed: onUnlock,
-                        icon: const Icon(Icons.lock_open_rounded),
-                        label: Text(l10n.unlock),
+                        icon: Icons.lock_open_rounded,
+                        label: l10n.unlock,
                       ),
                     ],
                   ),

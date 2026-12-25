@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
 
 /// Asks whether to trust a self-signed certificate, or a replacement for the
 /// one pinned earlier.
@@ -23,12 +26,16 @@ class CertificateTrustDialog extends StatelessWidget {
     final theme = Theme.of(context);
     final previous = previousFingerprint;
     final changed = previous != null && previous.isNotEmpty;
-    final mono = theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace');
+    final mono = theme.textTheme.bodyMedium?.copyWith(
+      fontFamily: kMonoFamily,
+      color: context.b.fg2,
+    );
 
-    return AlertDialog(
+    return BDialog(
       title: Text(
         changed ? l10n.certificateChangedTitle : l10n.trustCertificateTitle,
       ),
+      scrollable: false,
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
