@@ -53,37 +53,37 @@ class StaleBanner extends StatelessWidget {
         button: true,
         onTapHint: l10n.retry,
         child: InkWell(
-        key: const Key('staleBanner'),
-        onTap: onRetry,
-        splashFactory: NoSplash.splashFactory,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: kBMinHit),
-          child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              Icon(
-                Icons.cloud_off_rounded,
-                size: 20,
-                color: scheme.onErrorContainer,
+          key: const Key('staleBanner'),
+          onTap: onRetry,
+          splashFactory: NoSplash.splashFactory,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kBMinHit),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.cloud_off_rounded,
+                    size: 20,
+                    color: scheme.onErrorContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: TextStyle(color: scheme.onErrorContainer),
+                    ),
+                  ),
+                  Icon(
+                    Icons.refresh_rounded,
+                    size: 20,
+                    color: scheme.onErrorContainer,
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  text,
-                  style: TextStyle(color: scheme.onErrorContainer),
-                ),
-              ),
-              Icon(
-                Icons.refresh_rounded,
-                size: 20,
-                color: scheme.onErrorContainer,
-              ),
-            ],
+            ),
           ),
         ),
-        ),
-      ),
       ),
     );
   }
