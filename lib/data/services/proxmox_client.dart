@@ -1736,20 +1736,23 @@ class ProxmoxClient {
   }
 
   void _storeLoginData(Map<String, dynamic> data) {
-    _ticket = data['ticket']?.toString();
-    _csrfToken = data['CSRFPreventionToken']?.toString();
+    final ticket = data['ticket']?.toString();
+    final csrfToken = data['CSRFPreventionToken']?.toString();
 
-    if (_ticket == null || _csrfToken == null) {
+    // Validate first so a bad response never replaces a working session.
+    if (ticket == null || csrfToken == null) {
       throw const ProxmoxApiException(ProxmoxErrorCode.loginTicketMissing);
     }
-    _ticketIssuedAt = DateTime.now();
+    _ticket = ticket;
+    _csrfToken = csrfToken;
+    _ticketIssuedAt = _now();
   }
 
   bool get _ticketNeedsRenewal {
     final issuedAt = _ticketIssuedAt;
     return _ticket != null &&
         issuedAt != null &&
-        DateTime.now().difference(issuedAt) >= ticketRenewAfter;
+        _now().difference(issuedAt) >= ticketRenewAfter;
   }
 
   /// Gets a fresh ticket without asking the user again. [failedTicket] is the
