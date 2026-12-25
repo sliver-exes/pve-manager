@@ -22,8 +22,11 @@ class TermuxTerminalView extends StatefulWidget {
 }
 
 class _TermuxTerminalViewState extends State<TermuxTerminalView> {
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     widget.controller.detachView();
     super.dispose();
   }
@@ -55,7 +58,7 @@ class _TermuxTerminalViewState extends State<TermuxTerminalView> {
           )
           ..addOnPlatformViewCreatedListener((id) {
             params.onPlatformViewCreated(id);
-            widget.controller.attachView(id);
+            if (!_disposed) widget.controller.attachView(id);
           })
           ..create();
       },

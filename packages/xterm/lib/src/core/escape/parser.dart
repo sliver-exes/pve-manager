@@ -1108,6 +1108,9 @@ class EscapeParser {
 
         if (_queue.consume() == Ascii.backslash) {
           _osc.add(param.toString());
+        } else {
+          // Not ST: the OSC is aborted, keep the byte for normal parsing.
+          _queue.rollback();
         }
 
         return true;
@@ -1121,6 +1124,12 @@ class EscapeParser {
       }
 
       param.writeCharCode(char);
+
+      // Unterminated OSC: drop it instead of buffering and re-scanning forever.
+      if (param.length > 8192) {
+        _osc.clear();
+        return true;
+      }
     }
   }
 }

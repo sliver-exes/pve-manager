@@ -68,7 +68,7 @@ class TermuxSurface implements TerminalSurface {
   String _scanTail = '';
 
   // Private-mode sets/resets (`ESC [ ? Pm h|l`), e.g. `ESC [ ? 1 h`.
-  static final RegExp _privateMode = RegExp('\x1b\\[\\?([0-9;]+)([hl])');
+  static final RegExp _privateMode = RegExp('\x1b\\[\\?([0-9;]+)([hl])|\x1bc|\x1b\\[!p');
 
   /// The package keeps DECCKM inside the native emulator and does not report
   /// it, so it is tracked here from the output stream. A tail of the previous
@@ -76,6 +76,12 @@ class TermuxSurface implements TerminalSurface {
   void _trackModes(String text) {
     final window = _scanTail + text;
     for (final m in _privateMode.allMatches(window)) {
+      if (m.group(1) == null) {
+        // RIS / DECSTR: the emulator resets these modes.
+        _applicationCursor = false;
+        _bracketedPaste = false;
+        continue;
+      }
       final on = m.group(2) == 'h';
       for (final p in m.group(1)!.split(';')) {
         if (p == '1') {
@@ -85,8 +91,8 @@ class TermuxSurface implements TerminalSurface {
         }
       }
     }
-    _scanTail = window.length > 16
-        ? window.substring(window.length - 16)
+    _scanTail = window.length > 32
+        ? window.substring(window.length - 32)
         : window;
   }
 

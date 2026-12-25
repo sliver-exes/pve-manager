@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.util.Log;
@@ -161,9 +162,16 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         }
     }
 
+    private long lastBellUptime;
+
     private void applyCursorBlink() {
-        if (view.setTerminalCursorBlinkerRate(cursorBlinkRate) && cursorBlinkRate > 0) {
-            view.setTerminalCursorBlinkerState(true, true);
+        if (view.setTerminalCursorBlinkerRate(cursorBlinkRate)) {
+            if (cursorBlinkRate > 0) {
+                view.setTerminalCursorBlinkerState(true, true);
+            } else {
+                // Blinking off: clear the emulator flag so the cursor is drawn solid.
+                view.setTerminalCursorBlinkerState(false, false);
+            }
         }
     }
 
@@ -440,6 +448,9 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
 
     @Override
     public void onBell(@NonNull TerminalSession s) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBellUptime < 200) return;
+        lastBellUptime = now;
         if (bellMode == BELL_VIBRATE) {
             Vibrator vib = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
             if (vib != null && vib.hasVibrator()) {
