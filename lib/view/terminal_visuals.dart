@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pve_manager/ui/tokens.dart';
 import 'package:xterm/xterm.dart';
 
 const double terminalShortcutCellExtent = 42;
 const double terminalShortcutIconSize = 18;
 
 const TextStyle terminalShortcutLabelStyle = TextStyle(
+  fontFamily: kMonoFamily,
   fontSize: 12,
   fontWeight: FontWeight.w700,
   letterSpacing: 0,
