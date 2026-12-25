@@ -113,7 +113,7 @@ Future<bool> startConvertFlow(
   final ok = await showBDialog<bool>(
     context: context,
     builder: (dialogContext) => BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.convertTemplateTitle),
       content: Text(l10n.convertTemplateBody(guest.name)),
       actions: [

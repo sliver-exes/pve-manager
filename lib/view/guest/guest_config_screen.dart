@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
+import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
@@ -10,7 +11,6 @@ import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
-import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
@@ -510,7 +510,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
           if (_isSaving)
             const Positioned.fill(
               child: ColoredBox(
-                color: Color(0x33000000),
+                color: AppPalette.imageShade,
                 child: Center(child: CircularProgressIndicator()),
               ),
             ),
@@ -1019,7 +1019,7 @@ class _ConfigRow extends StatelessWidget {
                 )),
       onTap: onTap,
     );
-    return editable ? row : Opacity(opacity: 0.6, child: row);
+    return row;
   }
 }
 
@@ -1043,7 +1043,7 @@ class _ConfigOptionDialog extends StatelessWidget {
     final listHeight = (options.length * 56.0).clamp(56.0, 420.0).toDouble();
 
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(title),
       content: SizedBox(
         width: dialogWidth,
@@ -1243,7 +1243,7 @@ class _LxcFeaturesDialogState extends State<_LxcFeaturesDialog> {
     final availableWidth = MediaQuery.sizeOf(context).width - 80;
     final dialogWidth = availableWidth < 420 ? availableWidth : 420.0;
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.editFeatures),
       content: SizedBox(
         width: dialogWidth,
@@ -1332,7 +1332,7 @@ class _BootOrderDialogState extends State<_BootOrderDialog> {
     final dialogWidth = availableWidth < 360 ? availableWidth : 360.0;
     final listHeight = (_devices.length * 72.0).clamp(72.0, 420.0).toDouble();
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.selectBootDevices),
       content: SizedBox(
         width: dialogWidth,
@@ -1514,7 +1514,7 @@ class _CpuConfigDialogState extends State<_CpuConfigDialog> {
     final availableWidth = MediaQuery.sizeOf(context).width - 80;
     final dialogWidth = availableWidth < 420 ? availableWidth : 420.0;
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.editCpu),
       content: SizedBox(
         width: dialogWidth,
@@ -1785,7 +1785,7 @@ class _NetworkConfigDialogState extends State<_NetworkConfigDialog> {
     final availableWidth = MediaQuery.sizeOf(context).width - 80;
     final dialogWidth = availableWidth < 420 ? availableWidth : 420.0;
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.network),
       content: SizedBox(
         width: dialogWidth,
@@ -2082,7 +2082,7 @@ class _MemoryConfigDialogState extends State<_MemoryConfigDialog> {
     final availableWidth = MediaQuery.sizeOf(context).width - 80;
     final dialogWidth = availableWidth < 420 ? availableWidth : 420.0;
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.editMemory),
       content: SizedBox(
         width: dialogWidth,
@@ -2303,7 +2303,7 @@ class _ConfigValueDialogState extends State<_ConfigValueDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(widget.title),
       content: TextField(
         controller: _controller,

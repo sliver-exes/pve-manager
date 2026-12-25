@@ -68,7 +68,7 @@ Future<bool> confirmGuestAction(
   final ok = await showBDialog<bool>(
     context: context,
     builder: (context) => BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.guestActionConfirmTitle(actionLabel, guestName)),
       content: Text(
         '${l10n.guestActionConfirmBody}\n\n${l10n.holdToConfirmHint}',
@@ -125,7 +125,7 @@ class _TypeToConfirmDialogState extends State<TypeToConfirmDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(widget.title),
       content: SingleChildScrollView(
         child: Column(
@@ -284,7 +284,7 @@ class _BackupDialogState extends State<BackupDialog> {
       );
     }
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.backupNow),
       content: SingleChildScrollView(child: body),
       actions: [
@@ -477,7 +477,7 @@ class _RestoreDialogState extends State<RestoreDialog> {
     }
     final ready = _volume != null && _typed.text.trim() == vmid;
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.restoreBackup),
       content: SingleChildScrollView(child: body),
       actions: [
@@ -668,7 +668,7 @@ class _ResizeDialogState extends State<_ResizeDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text('${l10n.diskResize} - ${widget.disk}'),
       content: TextField(
         key: const Key('resizeSizeField'),
@@ -825,7 +825,7 @@ class _MoveDialogState extends State<_MoveDialog> {
       );
     }
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text('${l10n.diskMove} - ${widget.disk}'),
       content: SingleChildScrollView(child: body),
       actions: [
@@ -959,7 +959,7 @@ class _IsoDialogState extends State<_IsoDialog> {
       );
     }
     return BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text('${l10n.isoMount} - ${widget.slot}'),
       content: SingleChildScrollView(child: body),
       actions: [
@@ -989,7 +989,7 @@ Future<bool> startEjectIsoFlow(
   final ok = await showBDialog<bool>(
     context: context,
     builder: (context) => BDialog(
- scrollable: false,
+      scrollable: false,
       title: Text(l10n.isoEject),
       content: Text(l10n.isoEjectConfirm(slot)),
       actions: [
