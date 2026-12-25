@@ -198,7 +198,9 @@ class TerminalIo {
       return;
     }
     surface.writeOutput(text);
-    _recentOutput += text;
+    _recentOutput += text.length > 1024
+        ? text.substring(text.length - 1024)
+        : text;
     if (_recentOutput.length > 1024) {
       _recentOutput = _recentOutput.substring(_recentOutput.length - 1024);
     }
