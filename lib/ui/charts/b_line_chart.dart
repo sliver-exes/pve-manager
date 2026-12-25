@@ -67,7 +67,7 @@ class _BLineChartState extends State<BLineChart>
     if (!_sameVersions(old.series, widget.series)) {
       final animate =
           !MediaQuery.disableAnimationsOf(context) &&
-          _tweenable(old.series, widget.series);
+          chartTweenable(old.series, widget.series);
       if (animate) {
         _previous = old.series;
         _controller.forward(from: 0);
@@ -88,19 +88,6 @@ class _BLineChartState extends State<BLineChart>
     }
     for (var i = 0; i < a.length; i++) {
       if (a[i].version != b[i].version) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /// Only same-shaped data with different numbers is worth tweening.
-  static bool _tweenable(List<ChartSeries> a, List<ChartSeries> b) {
-    if (a.length != b.length) {
-      return false;
-    }
-    for (var i = 0; i < a.length; i++) {
-      if (a[i].values.length != b[i].values.length || a[i].isEmpty) {
         return false;
       }
     }

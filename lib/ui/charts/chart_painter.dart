@@ -180,6 +180,124 @@ List<ChartLine> buildChartLines(Rect plot, List<ChartSeries> series, List<List<d
   return lines;
 }
 
+/// Index in [prev] of the sample that sits first in [next] (matched by
+/// timestamp), or null when the two do not overlap. Equal-length data without
+/// timestamps aligns at 0.
+int? chartShift(ChartSeries prev, ChartSeries next) {
+  if (prev.values.isEmpty || next.values.isEmpty) {
+    return null;
+  }
+  final a = prev.timestamps;
+  final b = next.timestamps;
+  if (a.length == prev.values.length &&
+      b.length == next.values.length &&
+      b.isNotEmpty &&
+      b.first > 0) {
+    final k = a.indexOf(b.first);
+    return k < 0 ? null : k;
+  }
+  return prev.values.length == next.values.length ? 0 : null;
+}
+
+/// True when [next] can be tweened from [prev]: same series, each pair
+/// aligned (see [chartShift]).
+bool chartTweenable(List<ChartSeries> prev, List<ChartSeries> next) {
+  if (prev.length != next.length) {
+    return false;
+  }
+  for (var i = 0; i < prev.length; i++) {
+    if (chartShift(prev[i], next[i]) == null) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Lines between [prev] (t = 0) and [next] (t = 1). Every sample moves from
+/// where it was to where it is now, which is the horizontal shift of a
+/// rolling window; samples that did not exist yet grow out of the last old
+/// point, which is the appended last segment.
+List<ChartLine> tweenChartLines(
+  Rect plot,
+  List<ChartSeries> prev,
+  List<ChartSeries> next,
+  double top,
+  double t,
+) {
+  double yOf(double value) =>
+      plot.bottom - (value / top).clamp(0.0, 1.0) * plot.height;
+  double xOf(int i, int count) =>
+      count == 1 ? plot.left : ChartGeometry.xAt(plot, i, count);
+  final lines = <ChartLine>[];
+  for (var s = 0; s < next.length; s++) {
+    final a = prev[s].values;
+    final b = next[s].values;
+    final k = chartShift(prev[s], next[s]) ?? 0;
+    final line = Path();
+    final fill = Path();
+    var end = Offset(plot.left, plot.bottom);
+    for (var i = 0; i < b.length; i++) {
+      final j = (i + k).clamp(0, a.length - 1);
+      final ox = xOf(j, a.length);
+      final oy = yOf(a[j]);
+      final p = Offset(
+        ox + (xOf(i, b.length) - ox) * t,
+        oy + (yOf(b[i]) - oy) * t,
+      );
+      if (i == 0) {
+        line.moveTo(p.dx, p.dy);
+        fill.moveTo(p.dx, plot.bottom);
+        fill.lineTo(p.dx, p.dy);
+      } else {
+        line.lineTo(p.dx, p.dy);
+        fill.lineTo(p.dx, p.dy);
+      }
+      end = p;
+    }
+    if (b.length == 1) {
+      line.lineTo(plot.right, end.dy);
+      fill.lineTo(plot.right, end.dy);
+      end = Offset(plot.right, end.dy);
+    }
+    fill
+      ..lineTo(plot.right, plot.bottom)
+      ..close();
+    lines.add(ChartLine(line, fill, end));
+  }
+  return lines;
+}
+
+/// The [Paint]s of one chart, built once per style and series count (R-8).
+class ChartPaints {
+  ChartPaints(ChartStyle style, int seriesCount)
+    : grid = Paint()
+        ..color = style.gridColor
+        ..strokeWidth = 1,
+      ring = Paint()..color = style.surfaceColor {
+    final width = style.lineWidth(seriesCount);
+    for (var s = 0; s < seriesCount; s++) {
+      final color = style.colors[s % style.colors.length];
+      // One flat fill at 10%: no gradient shader.
+      fills.add(Paint()..color = color.withValues(alpha: 0.10));
+      strokes.add(
+        Paint()
+          ..color = color
+          ..strokeWidth = width
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      dots.add(Paint()..color = color);
+    }
+  }
+
+  final Paint grid;
+  final Paint ring;
+  final List<Paint> fills = <Paint>[];
+  final List<Paint> strokes = <Paint>[];
+  final List<Paint> dots = <Paint>[];
+}
+
 /// Holds the layout and the settled paths of one chart, keyed by series
 /// versions, size and style. Lives in the chart's State; painters are
 /// recreated every build but share this object, so a repaint caused by a
@@ -190,6 +308,19 @@ class ChartCache {
   ChartStyle? _style;
   ChartLayout? layout;
   List<ChartLine>? lines;
+  ChartPaints? _paints;
+  ChartStyle? _paintStyle;
+  int _paintCount = -1;
+
+  /// Paints for [style] and [seriesCount], rebuilt only when either changes.
+  ChartPaints paintsFor(ChartStyle style, int seriesCount) {
+    if (_paints == null || _paintStyle != style || _paintCount != seriesCount) {
+      _paints = ChartPaints(style, seriesCount);
+      _paintStyle = style;
+      _paintCount = seriesCount;
+    }
+    return _paints!;
+  }
 
   bool _matches(List<ChartSeries> series, Size size, ChartStyle style) {
     final v = _versions;
@@ -251,9 +382,8 @@ class ChartPainter extends CustomPainter {
     if (plot.width <= 0 || plot.height <= 0) {
       return;
     }
-    final grid = Paint()
-      ..color = style.gridColor
-      ..strokeWidth = 1;
+    final paints = cache.paintsFor(style, series.length);
+    final grid = paints.grid;
     for (var i = 0; i <= ChartLayout._gridLines; i++) {
       final y = plot.top + plot.height * i / ChartLayout._gridLines;
       canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), grid);
@@ -268,56 +398,28 @@ class ChartPainter extends CustomPainter {
     final t = progress.value;
     final prev = previous;
     var lines = cache.lines!;
-    if (t < 1 && prev != null && prev.length == series.length) {
+    if (t < 1 && prev != null && chartTweenable(prev, series)) {
       final top = series.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
-      final tweened = <List<double>>[];
-      var ok = true;
-      for (var s = 0; s < series.length; s++) {
-        final a = prev[s].values;
-        final b = series[s].values;
-        if (a.length != b.length) {
-          ok = false;
-          break;
-        }
-        tweened.add([for (var i = 0; i < b.length; i++) a[i] + (b[i] - a[i]) * t]);
-      }
-      if (ok) {
-        lines = buildChartLines(plot, series, tweened, top);
-      }
+      lines = tweenChartLines(plot, prev, series, top, t);
     }
 
-    final width = style.lineWidth(series.length);
     for (var s = 0; s < lines.length; s++) {
       if (series[s].values.isEmpty) {
         continue;
       }
-      final color = style.colors[s % style.colors.length];
       canvas.save();
       canvas.clipRect(plot.inflate(0.5));
-      // One flat fill at 10%: no gradient shader.
-      canvas.drawPath(
-        lines[s].fill,
-        Paint()..color = color.withValues(alpha: 0.10),
-      );
-      canvas.drawPath(
-        lines[s].line,
-        Paint()
-          ..color = color
-          ..strokeWidth = width
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round,
-      );
+      canvas.drawPath(lines[s].fill, paints.fills[s]);
+      canvas.drawPath(lines[s].line, paints.strokes[s]);
       canvas.restore();
     }
     for (var s = 0; s < lines.length; s++) {
       if (series[s].values.isEmpty) {
         continue;
       }
-      final color = style.colors[s % style.colors.length];
       // r 4 dot with a 2 px ring in the panel colour.
-      canvas.drawCircle(lines[s].end, 6, Paint()..color = style.surfaceColor);
-      canvas.drawCircle(lines[s].end, 4, Paint()..color = color);
+      canvas.drawCircle(lines[s].end, 6, paints.ring);
+      canvas.drawCircle(lines[s].end, 4, paints.dots[s]);
     }
   }
 
@@ -352,6 +454,14 @@ class ChartCrosshairPainter extends CustomPainter {
   final ChartCache cache;
   final ChartTooltipCache tooltips;
 
+  late final Paint _dash = Paint()
+    ..color = style.labelColor
+    ..strokeWidth = 1;
+  late final Paint _ring = Paint()..color = style.surfaceColor;
+  late final List<Paint> _dots = [
+    for (final c in style.colors) Paint()..color = c,
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
     final i = index.value;
@@ -366,9 +476,7 @@ class ChartCrosshairPainter extends CustomPainter {
     final at = i.clamp(0, count - 1);
     final plot = layout.plot;
     final x = ChartGeometry.xAt(plot, at, count);
-    final paint = Paint()
-      ..color = style.labelColor
-      ..strokeWidth = 1;
+    final paint = _dash;
     for (var y = plot.top; y < plot.bottom; y += 6) {
       canvas.drawLine(Offset(x, y), Offset(x, (y + 3).clamp(plot.top, plot.bottom)), paint);
     }
@@ -378,8 +486,8 @@ class ChartCrosshairPainter extends CustomPainter {
         continue;
       }
       final y = plot.bottom - (series[s].values[at] / top).clamp(0.0, 1.0) * plot.height;
-      canvas.drawCircle(Offset(x, y), 5, Paint()..color = style.surfaceColor);
-      canvas.drawCircle(Offset(x, y), 3.5, Paint()..color = style.colors[s % style.colors.length]);
+      canvas.drawCircle(Offset(x, y), 5, _ring);
+      canvas.drawCircle(Offset(x, y), 3.5, _dots[s % _dots.length]);
     }
     tooltips
         .layoutFor(at, series, style)
