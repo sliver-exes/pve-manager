@@ -228,11 +228,7 @@ void _widgetTests() {
     );
     expect(
       tester.getSemantics(find.bySemanticsLabel('ALT')),
-      isSemantics(
-        isButton: true,
-        hasToggledState: true,
-        isToggled: false,
-      ),
+      isSemantics(isButton: true, hasToggledState: true, isToggled: false),
     );
     handle.dispose();
   });

@@ -19,40 +19,44 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('a panel with short content is as wide as one with wide content', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(412 * 2, 900 * 2);
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      host(
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            BPanel(
-              key: Key('network'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [Text('eno0 up'), Text('wlp2s0 down')],
+  testWidgets(
+    'a panel with short content is as wide as one with wide content',
+    (tester) async {
+      tester.view.physicalSize = const Size(412 * 2, 900 * 2);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        host(
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BPanel(
+                key: Key('network'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [Text('eno0 up'), Text('wlp2s0 down')],
+                ),
               ),
-            ),
-            SizedBox(height: 16),
-            BPanel(
-              key: Key('fans'),
-              child: Row(
-                children: [Expanded(child: Text('Fan 1')), Text('3000 RPM')],
+              SizedBox(height: 16),
+              BPanel(
+                key: Key('fans'),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('Fan 1')),
+                    Text('3000 RPM'),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-    final a = tester.getSize(find.byKey(const Key('network'))).width;
-    final b = tester.getSize(find.byKey(const Key('fans'))).width;
-    expect(a, b);
-    expect(a, 412 - 32);
-  });
+      );
+      final a = tester.getSize(find.byKey(const Key('network'))).width;
+      final b = tester.getSize(find.byKey(const Key('fans'))).width;
+      expect(a, b);
+      expect(a, 412 - 32);
+    },
+  );
 
   testWidgets('usage bars are full width inside a panel', (tester) async {
     tester.view.physicalSize = const Size(412 * 2, 900 * 2);
@@ -64,7 +68,11 @@ void main() {
           child: Column(
             children: [
               UsageLine(label: 'CPU', value: 0.036, text: '3.6%'),
-              UsageLine(label: 'Memory', value: 0.11, text: '3.4 GiB / 31.2 GiB'),
+              UsageLine(
+                label: 'Memory',
+                value: 0.11,
+                text: '3.4 GiB / 31.2 GiB',
+              ),
               UsageLine(label: 'Root', value: 0.3, text: '28 GiB / 93 GiB'),
             ],
           ),
@@ -85,7 +93,9 @@ void main() {
       r'GlassStatusColors|GlassTokens|buildGlassTheme)\b|\.glass\b',
     );
     final offenders = <String>[];
-    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+    for (final f in Directory(
+      'lib',
+    ).listSync(recursive: true).whereType<File>()) {
       if (f.path.endsWith('.dart') && shims.hasMatch(f.readAsStringSync())) {
         offenders.add(f.path);
       }

@@ -73,7 +73,8 @@ class AppSettingsRepository {
     final p = await _prefs();
     await p.remove('dashboard_prefs|$serverKey');
     final displayPrefix = 'prefer_display:$serverKey:';
-    for (final key in p.getKeys().where((k) => k.startsWith(displayPrefix)).toList()) {
+    for (final key
+        in p.getKeys().where((k) => k.startsWith(displayPrefix)).toList()) {
       await p.remove(key);
     }
     if (alertOrigin == null) {
@@ -148,9 +149,7 @@ class AppSettingsRepository {
       (await _prefs()).setBool(_bgEnabledKey, value);
 
   Future<int> getBackgroundIntervalMinutes() async {
-    final value = (await _prefs()).getInt(
-      _bgIntervalKey,
-    );
+    final value = (await _prefs()).getInt(_bgIntervalKey);
     return backgroundIntervalOptions.contains(value) ? value! : 60;
   }
 
@@ -164,10 +163,7 @@ class AppSettingsRepository {
   }
 
   Future<void> setLastNotified(Map<String, int> value) async =>
-      (await _prefs()).setString(
-        _lastNotifiedKey,
-        encodeDedupeMap(value),
-      );
+      (await _prefs()).setString(_lastNotifiedKey, encodeDedupeMap(value));
 
   /// Alert keys (server|node) that are muted, with the time (ms since epoch)
   /// the mute ends.
@@ -194,10 +190,7 @@ class AppSettingsRepository {
   }
 
   Future<void> setAlertMutedUntil(Map<String, int> value) async =>
-      (await _prefs()).setString(
-        _mutedUntilKey,
-        encodeDedupeMap(value),
-      );
+      (await _prefs()).setString(_mutedUntilKey, encodeDedupeMap(value));
 
   // App lock and privacy.
   static const _lockEnabledKey = 'app_lock_enabled';
@@ -210,15 +203,11 @@ class AppSettingsRepository {
   Future<void> setAppLockEnabled(bool value) async =>
       (await _prefs()).setBool(_lockEnabledKey, value);
 
-  Future<AppLockTimeout> getAppLockTimeout() async => AppLockTimeout.fromName(
-    (await _prefs()).getString(_lockTimeoutKey),
-  );
+  Future<AppLockTimeout> getAppLockTimeout() async =>
+      AppLockTimeout.fromName((await _prefs()).getString(_lockTimeoutKey));
 
   Future<void> setAppLockTimeout(AppLockTimeout value) async =>
-      (await _prefs()).setString(
-        _lockTimeoutKey,
-        value.name,
-      );
+      (await _prefs()).setString(_lockTimeoutKey, value.name);
 
   Future<bool> getHideInRecents() async =>
       (await _prefs()).getBool(_hideRecentsKey) ?? false;
@@ -292,16 +281,10 @@ class AppSettingsRepository {
   }
 
   Future<void> setExtraKeysBarMode(ExtraKeysBarMode value) async =>
-      (await _prefs()).setString(
-        _extraKeysBarKey,
-        value.name,
-      );
+      (await _prefs()).setString(_extraKeysBarKey, value.name);
 
   Future<void> setTerminalTheme(TerminalThemeChoice value) async =>
-      (await _prefs()).setString(
-        _terminalThemeKey,
-        value.name,
-      );
+      (await _prefs()).setString(_terminalThemeKey, value.name);
 
   Future<bool> getUbuntuPrompt() async =>
       (await _prefs()).getBool(_ubuntuPromptKey) ?? true;
@@ -314,9 +297,8 @@ class AppSettingsRepository {
   static const _fontSizeKey = 'terminal_font_size';
   static const _scrollbackKey = 'terminal_scrollback';
 
-  Future<TerminalFont> getTerminalFont() async => TerminalFont.fromName(
-    (await _prefs()).getString(_fontKey),
-  );
+  Future<TerminalFont> getTerminalFont() async =>
+      TerminalFont.fromName((await _prefs()).getString(_fontKey));
 
   Future<void> setTerminalFont(TerminalFont value) async =>
       (await _prefs()).setString(_fontKey, value.name);
@@ -327,27 +309,19 @@ class AppSettingsRepository {
   }
 
   Future<void> setTerminalFontSize(double value) async =>
-      (await _prefs()).setDouble(
-        _fontSizeKey,
-        clampTerminalFontSize(value),
-      );
+      (await _prefs()).setDouble(_fontSizeKey, clampTerminalFontSize(value));
 
-  Future<int> getTerminalScrollback() async => sanitizeScrollback(
-    (await _prefs()).getInt(_scrollbackKey),
-  );
+  Future<int> getTerminalScrollback() async =>
+      sanitizeScrollback((await _prefs()).getInt(_scrollbackKey));
 
   Future<void> setTerminalScrollback(int value) async =>
-      (await _prefs()).setInt(
-        _scrollbackKey,
-        sanitizeScrollback(value),
-      );
+      (await _prefs()).setInt(_scrollbackKey, sanitizeScrollback(value));
 
   // Appearance.
   static const _accentKey = 'accent_colour';
 
-  Future<AccentChoice> getAccent() async => AccentChoice.fromName(
-    (await _prefs()).getString(_accentKey),
-  );
+  Future<AccentChoice> getAccent() async =>
+      AccentChoice.fromName((await _prefs()).getString(_accentKey));
 
   Future<void> setAccent(AccentChoice value) async =>
       (await _prefs()).setString(_accentKey, value.name);
@@ -355,15 +329,10 @@ class AppSettingsRepository {
   static const _displayScaleKey = 'display_scale';
 
   Future<double> getDisplayScale() async {
-    final v = (await _prefs()).getDouble(
-      _displayScaleKey,
-    );
+    final v = (await _prefs()).getDouble(_displayScaleKey);
     return v == null ? 1.0 : clampDisplayScale(v);
   }
 
   Future<void> setDisplayScale(double value) async =>
-      (await _prefs()).setDouble(
-        _displayScaleKey,
-        clampDisplayScale(value),
-      );
+      (await _prefs()).setDouble(_displayScaleKey, clampDisplayScale(value));
 }

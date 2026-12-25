@@ -52,8 +52,16 @@ void main() {
   });
 
   test('old samples stay on their old scale until the end', () {
-    final a = ChartSeries(values: const [50, 50], timestamps: const [1000, 1060], maxValue: 50);
-    final b = ChartSeries(values: const [50, 50], timestamps: const [1000, 1060], maxValue: 100);
+    final a = ChartSeries(
+      values: const [50, 50],
+      timestamps: const [1000, 1060],
+      maxValue: 50,
+    );
+    final b = ChartSeries(
+      values: const [50, 50],
+      timestamps: const [1000, 1060],
+      maxValue: 100,
+    );
     final start = tweenChartLines(plot, [a], [b], 100, 0, prevTop: 50).single;
     expect(start.end.dy, closeTo(plot.top, 1e-6));
     final done = tweenChartLines(plot, [a], [b], 100, 1, prevTop: 50).single;
@@ -61,8 +69,16 @@ void main() {
   });
 
   test('an interrupted tween restarts from the current picture', () {
-    final a = ChartSeries(values: const [10, 20, 30], timestamps: const [1000, 1060, 1120], maxValue: 100);
-    final b = ChartSeries(values: const [10, 20, 90], timestamps: const [1000, 1060, 1120], maxValue: 100);
+    final a = ChartSeries(
+      values: const [10, 20, 30],
+      timestamps: const [1000, 1060, 1120],
+      maxValue: 100,
+    );
+    final b = ChartSeries(
+      values: const [10, 20, 90],
+      timestamps: const [1000, 1060, 1120],
+      maxValue: 100,
+    );
     final snap = chartSnapshot([a], [b], 0.5);
     expect(snap.single.values.last, closeTo(60, 1e-9));
     final mid = tweenChartLines(plot, [a], [b], 100, 0.5).single;
@@ -74,7 +90,10 @@ void main() {
     final cache = ChartCache();
     final first = cache.dashPath(plot);
     expect(identical(cache.dashPath(plot), first), isTrue);
-    expect(identical(cache.dashPath(const Rect.fromLTWH(40, 10, 300, 90)), first), isFalse);
+    expect(
+      identical(cache.dashPath(const Rect.fromLTWH(40, 10, 300, 90)), first),
+      isFalse,
+    );
     final box = first.getBounds();
     expect(box.top, plot.top);
     expect(box.bottom, closeTo(plot.bottom - 1, 3.1));

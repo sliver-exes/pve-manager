@@ -6,7 +6,10 @@ import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_progress.dart';
 
 Widget _host(Widget child, {bool reduceMotion = false}) => MaterialApp(
-  theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
+  theme: buildBTheme(
+    brightness: Brightness.dark,
+    accent: AccentChoice.crimson.color,
+  ),
   home: MediaQuery(
     data: MediaQueryData(disableAnimations: reduceMotion),
     child: child,
@@ -50,7 +53,9 @@ void main() {
     t,
   ) async {
     await t.pumpWidget(
-      _host(const Scaffold(appBar: BAppBar(title: Text('Node'), compact: true))),
+      _host(
+        const Scaffold(appBar: BAppBar(title: Text('Node'), compact: true)),
+      ),
     );
     expect(find.text('Node'), findsOneWidget);
     expect(const BAppBar(compact: true).preferredSize.height, 48);
@@ -80,10 +85,7 @@ void main() {
       matchesSemantics(label: 'Syncing', isLiveRegion: true),
     );
     expect(find.bySemanticsLabel('CPU'), findsOneWidget);
-    expect(
-      t.getSemantics(find.bySemanticsLabel('CPU')).value,
-      '43%',
-    );
+    expect(t.getSemantics(find.bySemanticsLabel('CPU')).value, '43%');
     handle.dispose();
   });
 }

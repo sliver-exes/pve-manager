@@ -102,7 +102,10 @@ class ChartTooltipLayout {
     if (left + s.width > bounds.right) {
       left = anchor - 12 - s.width;
     }
-    left = left.clamp(bounds.left, math.max(bounds.left, bounds.right - s.width));
+    left = left.clamp(
+      bounds.left,
+      math.max(bounds.left, bounds.right - s.width),
+    );
     final box = Rect.fromLTWH(left, bounds.top + 4, s.width, s.height);
     final rrect = RRect.fromRectAndRadius(box, const Radius.circular(8));
     canvas

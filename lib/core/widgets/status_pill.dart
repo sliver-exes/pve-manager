@@ -51,9 +51,9 @@ class StatusPill extends StatelessWidget {
                 localizedStatus(context.l10n, status),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: text,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelSmall?.copyWith(color: text),
               ),
             ),
           ],

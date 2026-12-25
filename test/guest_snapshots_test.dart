@@ -362,7 +362,10 @@ void main() {
 
   group('screen', () {
     Widget host(ProxmoxClient client) => MaterialApp(
-      theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
+      theme: buildBTheme(
+        brightness: Brightness.dark,
+        accent: AccentChoice.crimson.color,
+      ),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),

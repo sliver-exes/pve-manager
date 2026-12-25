@@ -71,10 +71,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tasks').first);
     await tester.pumpAndSettle();
-    expect(
-      tester.state<ScrollableState>(scrollable).position.pixels,
-      before,
-    );
+    expect(tester.state<ScrollableState>(scrollable).position.pixels, before);
     expect(client.taskCalls, 1);
   });
 

@@ -48,7 +48,9 @@ class _CacheSettingsSectionState extends State<CacheSettingsSection> {
       }
       message = localizedError(context.l10n, error);
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

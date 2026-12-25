@@ -23,7 +23,10 @@ void main() {
   });
 
   testWidgets('a pushed page fades and nudges 6 px, then settles', (t) async {
-    final theme = buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color).copyWith(platform: TargetPlatform.linux);
+    final theme = buildBTheme(
+      brightness: Brightness.dark,
+      accent: AccentChoice.crimson.color,
+    ).copyWith(platform: TargetPlatform.linux);
     final key = GlobalKey<NavigatorState>();
     await t.pumpWidget(
       MaterialApp(
@@ -40,7 +43,12 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 20));
     final fade = t.widget<FadeTransition>(
-      find.ancestor(of: find.text('second'), matching: find.byType(FadeTransition)).first,
+      find
+          .ancestor(
+            of: find.text('second'),
+            matching: find.byType(FadeTransition),
+          )
+          .first,
     );
     expect(fade.opacity.value, lessThan(1));
     await t.pumpAndSettle();

@@ -30,12 +30,12 @@ import 'package:pve_manager/view/settings/settings_screen.dart';
 import 'package:pve_manager/view/storage/storage_detail_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-
 final _enabled =
     const String.fromEnvironment('PVE_AUDIT').isNotEmpty ||
     (Platform.environment['PVE_AUDIT'] ?? '').isNotEmpty;
 
-const _longName = 'a-very-long-guest-name-that-keeps-going-and-going-0123456789';
+const _longName =
+    'a-very-long-guest-name-that-keeps-going-and-going-0123456789';
 PveResource _guest(int id, String type) => PveResource.fromJson({
   'id': '$type/$id',
   'type': type,
@@ -145,7 +145,9 @@ void main() {
   final sheets = <String, Widget Function(ProxmoxClient)>{
     'filterSheet': (c) => Scaffold(
       body: CustomScrollView(
-        slivers: [GuestPanel(guests: [_guest(100, 'qemu')], onSelect: (_) {})],
+        slivers: [
+          GuestPanel(guests: [_guest(100, 'qemu')], onSelect: (_) {}),
+        ],
       ),
     ),
   };
@@ -176,13 +178,20 @@ void main() {
         }
       }
     }
-    expect(sizes.length, lessThanOrEqualTo(1), reason: '$where label sizes $sizes');
+    expect(
+      sizes.length,
+      lessThanOrEqualTo(1),
+      reason: '$where label sizes $sizes',
+    );
   }
 
   for (final brightness in Brightness.values) {
     for (final scale in [1.0, 1.3]) {
-      void run(String name, Widget Function(ProxmoxClient) build,
-          {bool openFilter = false}) {
+      void run(
+        String name,
+        Widget Function(ProxmoxClient) build, {
+        bool openFilter = false,
+      }) {
         testWidgets('$name ${brightness.name} x$scale', (t) async {
           t.view.physicalSize = const Size(360 * 3, 800 * 3);
           t.view.devicePixelRatio = 3;
@@ -195,14 +204,17 @@ void main() {
           addTearDown(() => FlutterError.onError = prev);
           await t.pumpWidget(
             MaterialApp(
-              theme: buildBTheme(brightness: brightness, accent: AccentChoice.crimson.color),
+              theme: buildBTheme(
+                brightness: brightness,
+                accent: AccentChoice.crimson.color,
+              ),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               locale: const Locale('en'),
               builder: (c, child) => MediaQuery(
-                data: MediaQuery.of(c).copyWith(
-                  textScaler: TextScaler.linear(scale),
-                ),
+                data: MediaQuery.of(
+                  c,
+                ).copyWith(textScaler: TextScaler.linear(scale)),
                 child: child!,
               ),
               home: build(client),

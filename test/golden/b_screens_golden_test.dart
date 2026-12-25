@@ -160,9 +160,11 @@ class _Client extends ProxmoxClient {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({
-    'hardware_probe_enabled': false,
-  }));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      'hardware_probe_enabled': false,
+    }),
+  );
 
   final scenes = <String, Widget Function()>{
     'servers': () => HomeScreen(
@@ -197,14 +199,17 @@ void main() {
         await t.pumpWidget(
           MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
+            theme: buildBTheme(
+              brightness: Brightness.dark,
+              accent: AccentChoice.crimson.color,
+            ),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('en'),
             builder: (c, child) => MediaQuery(
-              data: MediaQuery.of(c).copyWith(
-                textScaler: TextScaler.linear(scale),
-              ),
+              data: MediaQuery.of(
+                c,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
               child: child!,
             ),
             home: RepaintBoundary(key: const Key('shot'), child: build()),

@@ -222,7 +222,9 @@ void main() {
         host(
           Scaffold(
             body: CustomScrollView(
-              slivers: [GuestPanel(guests: [res(1)], onSelect: (_) {})],
+              slivers: [
+                GuestPanel(guests: [res(1)], onSelect: (_) {}),
+              ],
             ),
           ),
           b: b,

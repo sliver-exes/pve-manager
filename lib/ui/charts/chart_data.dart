@@ -83,7 +83,12 @@ class ChartGeometry {
     final compact = isCompact(size);
     final l = left ?? minLeft(size);
     final right = compact ? 2.0 : 10.0;
-    return Rect.fromLTWH(l, 12, size.width - l - right, size.height - 12 - (bottom ?? minBottom));
+    return Rect.fromLTWH(
+      l,
+      12,
+      size.width - l - right,
+      size.height - 12 - (bottom ?? minBottom),
+    );
   }
 
   /// x of sample [i] of [count].

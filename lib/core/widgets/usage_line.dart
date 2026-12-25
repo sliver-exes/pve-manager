@@ -40,7 +40,10 @@ class UsageLine extends StatelessWidget {
             maxLines: 1,
             textAlign: alignRight ? TextAlign.right : TextAlign.center,
             overflow: TextOverflow.ellipsis,
-            style: type.bodyMedium?.copyWith(fontFamily: kMonoFamily, color: b.fg),
+            style: type.bodyMedium?.copyWith(
+              fontFamily: kMonoFamily,
+              color: b.fg,
+            ),
           ),
         );
         final labelText = Text(
@@ -69,7 +72,9 @@ class UsageLine extends StatelessWidget {
                   const SizedBox(width: 12),
                   if (isLoading)
                     Expanded(
-                      child: _InlineUsageLoadingIndicator(alignRight: alignRight),
+                      child: _InlineUsageLoadingIndicator(
+                        alignRight: alignRight,
+                      ),
                     )
                   else if (alignRight)
                     ConstrainedBox(

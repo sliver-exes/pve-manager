@@ -223,10 +223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   selected: interval == _autoRefreshInterval,
                   title: Text(_refreshIntervalLabel(context, interval)),
                   trailing: interval == _autoRefreshInterval
-                      ? Icon(
-                          Icons.check_rounded,
-                          color: context.b.accent,
-                        )
+                      ? Icon(Icons.check_rounded, color: context.b.accent)
                       : null,
                   onTap: () => Navigator.of(context).pop(interval),
                 ),

@@ -230,9 +230,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
             icon: Icons.format_size_rounded,
             title: l10n.terminalFontSizeSetting,
             hint: l10n.terminalFontSizeSubtitle,
-            trailing: Text(
-              l10n.terminalFontSizeValue(size.round().toString()),
-            ),
+            trailing: Text(l10n.terminalFontSizeValue(size.round().toString())),
             control: Slider(
               key: const Key('terminalFontSizeSlider'),
               min: terminalFontSizeMin,

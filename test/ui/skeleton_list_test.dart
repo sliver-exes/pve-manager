@@ -7,7 +7,10 @@ import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/ui/widgets/b_input.dart';
 
 Widget host(Widget child) => MaterialApp(
-  theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
+  theme: buildBTheme(
+    brightness: Brightness.dark,
+    accent: AccentChoice.crimson.color,
+  ),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   locale: const Locale('en'),
@@ -15,7 +18,9 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('the number of animated builders does not grow with the bars', (t) async {
+  testWidgets('the number of animated builders does not grow with the bars', (
+    t,
+  ) async {
     final builders = find.descendant(
       of: find.byType(SkeletonList),
       matching: find.byType(AnimatedBuilder),
@@ -28,7 +33,9 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('BInput shows its suffix on an empty, unfocused field', (t) async {
+  testWidgets('BInput shows its suffix on an empty, unfocused field', (
+    t,
+  ) async {
     await t.pumpWidget(
       host(
         BInput(

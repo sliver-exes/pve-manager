@@ -12,7 +12,8 @@ import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 
-ThemeData theme(Brightness b) => buildBTheme(brightness: b, accent: AccentChoice.crimson.color);
+ThemeData theme(Brightness b) =>
+    buildBTheme(brightness: b, accent: AccentChoice.crimson.color);
 
 Widget app(Widget home, {Brightness b = Brightness.dark}) => MaterialApp(
   theme: theme(b),
@@ -28,7 +29,9 @@ void main() {
   testWidgets('P06 task OK pill uses the success colour, not danger', (
     tester,
   ) async {
-    await tester.pumpWidget(app(const Scaffold(body: StatusPill(status: 'OK'))));
+    await tester.pumpWidget(
+      app(const Scaffold(body: StatusPill(status: 'OK'))),
+    );
     final s = tester.element(find.byType(StatusPill)).statusColors;
     expect(dot(tester).color, s.ok);
     expect(dot(tester).glow, isFalse);
@@ -60,7 +63,10 @@ void main() {
           onRetry: () {},
           child: ListView(
             controller: controller,
-            children: [for (var i = 0; i < 60; i++) SizedBox(height: 60, child: Text('row $i'))],
+            children: [
+              for (var i = 0; i < 60; i++)
+                SizedBox(height: 60, child: Text('row $i')),
+            ],
           ),
         ),
       ),
@@ -94,7 +100,10 @@ void main() {
   testWidgets('P07 status bar icons follow the theme', (tester) async {
     for (final b in Brightness.values) {
       await tester.pumpWidget(
-        app(const Scaffold(appBar: BAppBar(title: Text('x'))), b: b),
+        app(
+          const Scaffold(appBar: BAppBar(title: Text('x'))),
+          b: b,
+        ),
       );
       await tester.pumpAndSettle();
       final bar = tester.widget<AppBar>(find.byType(AppBar));
@@ -115,7 +124,10 @@ void main() {
         ),
       ),
     );
-    expect(tester.widget<AppBar>(find.byType(AppBar)).systemOverlayStyle, isNull);
+    expect(
+      tester.widget<AppBar>(find.byType(AppBar)).systemOverlayStyle,
+      isNull,
+    );
   });
 
   test('P17 compact app bar is slimmer than the normal one', () {

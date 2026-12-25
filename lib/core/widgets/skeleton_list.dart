@@ -45,8 +45,10 @@ class _SkeletonListState extends State<SkeletonList>
   Widget build(BuildContext context) {
     final color = context.b.fg;
     return Semantics(
-      label: Localizations.of<AppLocalizations>(context, AppLocalizations)
-          ?.progressLoading,
+      label: Localizations.of<AppLocalizations>(
+        context,
+        AppLocalizations,
+      )?.progressLoading,
       liveRegion: true,
       child: ExcludeSemantics(
         child: IgnorePointer(

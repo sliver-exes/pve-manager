@@ -15,10 +15,7 @@ import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Widget host(
-  Widget home, {
-  Brightness b = Brightness.dark,
-}) {
+Widget host(Widget home, {Brightness b = Brightness.dark}) {
   return MaterialApp(
     theme: buildBTheme(brightness: b, accent: AccentChoice.crimson.color),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -130,9 +127,7 @@ void main() {
     });
   });
 
-  testWidgets('accent setting applies live', (
-    tester,
-  ) async {
+  testWidgets('accent setting applies live', (tester) async {
     final prefs = AppPreferences.instance;
     prefs.setAccent(AccentChoice.cyan);
     await tester.pumpWidget(const PveManagerApp());

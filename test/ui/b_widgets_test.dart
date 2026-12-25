@@ -24,7 +24,9 @@ Widget host(Widget child, {double scale = 1, Brightness b = Brightness.dark}) {
   return MaterialApp(
     theme: buildBTheme(brightness: b, accent: AccentChoice.crimson.color),
     builder: (context, c) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(scale)),
       child: c!,
     ),
     home: Scaffold(body: SingleChildScrollView(child: child)),
@@ -39,7 +41,9 @@ void main() {
   }
 
   group('BRow', () {
-    testWidgets('is at least 48 dp high, taps, and shows the subtitle', (t) async {
+    testWidgets('is at least 48 dp high, taps, and shows the subtitle', (
+      t,
+    ) async {
       await phone(t);
       var taps = 0;
       await t.pumpWidget(
@@ -115,7 +119,11 @@ void main() {
         host(
           Column(
             children: [
-              BButton(label: 'Start', icon: Icons.play_arrow, onPressed: () => taps++),
+              BButton(
+                label: 'Start',
+                icon: Icons.play_arrow,
+                onPressed: () => taps++,
+              ),
               BButton(label: 'Cancel', primary: false, onPressed: () {}),
               BButton(label: 'Delete', destructive: true, onPressed: () {}),
             ],
@@ -151,7 +159,10 @@ void main() {
       ),
     );
     expect(t.takeException(), isNull);
-    final tab = find.ancestor(of: find.text('Console'), matching: find.byType(InkWell));
+    final tab = find.ancestor(
+      of: find.text('Console'),
+      matching: find.byType(InkWell),
+    );
     expect(t.getSize(tab).height, greaterThanOrEqualTo(48));
     await t.tap(find.text('Console'));
     await t.pump();
@@ -213,11 +224,17 @@ void main() {
     );
     final tab = t.getSemantics(find.bySemanticsLabel('Console'));
     expect(tab.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-    t.semantics.performAction(find.semantics.byLabel('Console'), SemanticsAction.tap);
+    t.semantics.performAction(
+      find.semantics.byLabel('Console'),
+      SemanticsAction.tap,
+    );
     expect(tabs, [1]);
     final nav = t.getSemantics(find.bySemanticsLabel('NODE'));
     expect(nav.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-    t.semantics.performAction(find.semantics.byLabel('NODE'), SemanticsAction.tap);
+    t.semantics.performAction(
+      find.semantics.byLabel('NODE'),
+      SemanticsAction.tap,
+    );
     expect(navs, [1]);
     handle.dispose();
   });
@@ -246,10 +263,15 @@ void main() {
     await t.tap(find.text('SETTINGS'));
     await t.pump(const Duration(milliseconds: 200));
     expect(index, 2);
-    expect(t.widget<AnimatedSlide>(find.byType(AnimatedSlide)).offset, const Offset(2, 0));
+    expect(
+      t.widget<AnimatedSlide>(find.byType(AnimatedSlide)).offset,
+      const Offset(2, 0),
+    );
   });
 
-  testWidgets('BSectionHeader, BPanel, BProgress and BEmptyState render', (t) async {
+  testWidgets('BSectionHeader, BPanel, BProgress and BEmptyState render', (
+    t,
+  ) async {
     await phone(t);
     await t.pumpWidget(
       host(
@@ -269,7 +291,10 @@ void main() {
     expect(find.text('Nothing here'), findsOneWidget);
     expect(find.byType(BProgress), findsOneWidget);
     final p = t.widget<CustomPaint>(
-      find.descendant(of: find.byType(BProgress), matching: find.byType(CustomPaint)),
+      find.descendant(
+        of: find.byType(BProgress),
+        matching: find.byType(CustomPaint),
+      ),
     );
     expect(p.painter, isA<BBarPainter>());
   });
@@ -278,18 +303,25 @@ void main() {
     await phone(t);
     final c = TextEditingController();
     addTearDown(c.dispose);
-    await t.pumpWidget(host(BInput(controller: c, hint: 'search', prefixIcon: Icons.search)));
+    await t.pumpWidget(
+      host(BInput(controller: c, hint: 'search', prefixIcon: Icons.search)),
+    );
     await t.enterText(find.byType(TextField), 'pve');
     expect(c.text, 'pve');
     expect(t.getSize(find.byType(TextField)).height, lessThanOrEqualTo(48));
   });
 
-  testWidgets('sheet, dialog and toast open without a backdrop blur', (t) async {
+  testWidgets('sheet, dialog and toast open without a backdrop blur', (
+    t,
+  ) async {
     await phone(t);
     late BuildContext ctx;
     await t.pumpWidget(
       MaterialApp(
-        theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
+        theme: buildBTheme(
+          brightness: Brightness.dark,
+          accent: AccentChoice.crimson.color,
+        ),
         home: Scaffold(
           body: Builder(
             builder: (c) {

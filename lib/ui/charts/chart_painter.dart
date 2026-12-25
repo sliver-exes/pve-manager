@@ -115,7 +115,9 @@ class ChartLayout {
     ChartStyle style,
   ) {
     final compact = ChartGeometry.isCompact(size);
-    final scaler = style.textScaler.clamp(maxScaleFactor: ChartStyle.maxAxisScale);
+    final scaler = style.textScaler.clamp(
+      maxScaleFactor: ChartStyle.maxAxisScale,
+    );
     final labelStyle = style.textStyle.copyWith(
       color: style.labelColor,
       fontSize: compact ? 10 : style.textStyle.fontSize,
@@ -134,7 +136,10 @@ class ChartLayout {
     var widest = 0.0;
     for (var i = 0; i <= _gridLines; i++) {
       final p = TextPainter(
-        text: TextSpan(text: style.valueLabel(top * (1 - i / _gridLines)), style: labelStyle),
+        text: TextSpan(
+          text: style.valueLabel(top * (1 - i / _gridLines)),
+          style: labelStyle,
+        ),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
         maxLines: 1,
@@ -148,13 +153,18 @@ class ChartLayout {
     var tallest = 0.0;
     if (stamps.isNotEmpty) {
       final last = stamps.length - 1;
-      final indexes = last <= 0 ? const <int>[0] : (<int>{0, last ~/ 2, last}.toList()..sort());
+      final indexes = last <= 0
+          ? const <int>[0]
+          : (<int>{0, last ~/ 2, last}.toList()..sort());
       for (final index in indexes) {
         if (stamps[index] <= 0) {
           continue;
         }
         final p = TextPainter(
-          text: TextSpan(text: ChartGeometry.timeLabel(stamps[index]), style: labelStyle),
+          text: TextSpan(
+            text: ChartGeometry.timeLabel(stamps[index]),
+            style: labelStyle,
+          ),
           textDirection: TextDirection.ltr,
           textScaler: scaler,
           maxLines: 2,
@@ -181,7 +191,9 @@ class ChartLayout {
     for (var i = 0; i <= _gridLines; i++) {
       final p = yPainters[i];
       final y = plot.top + plot.height * i / _gridLines;
-      final py = (y - p.height / 2).clamp(0.0, math.max(0.0, plot.bottom - p.height)).toDouble();
+      final py = (y - p.height / 2)
+          .clamp(0.0, math.max(0.0, plot.bottom - p.height))
+          .toDouble();
       final px = math.max(0.0, plot.left - 8 - p.width);
       yLabels.add(ChartLabel(p, Offset(px, py)));
     }
@@ -189,7 +201,9 @@ class ChartLayout {
     for (final (index, p) in xPainters) {
       final ratio = stamps.length == 1 ? 0.5 : index / last;
       final x = plot.left + plot.width * ratio;
-      final l = (x - p.width / 2).clamp(plot.left, math.max(plot.left, plot.right - p.width)).toDouble();
+      final l = (x - p.width / 2)
+          .clamp(plot.left, math.max(plot.left, plot.right - p.width))
+          .toDouble();
       xLabels.add(ChartLabel(p, Offset(l, plot.bottom + 8)));
     }
     return ChartLayout._(plot, yLabels, xLabels);
@@ -207,7 +221,12 @@ class ChartLayout {
   }
 }
 
-List<ChartLine> buildChartLines(Rect plot, List<ChartSeries> series, List<List<double>> values, double top) {
+List<ChartLine> buildChartLines(
+  Rect plot,
+  List<ChartSeries> series,
+  List<List<double>> values,
+  double top,
+) {
   final lines = <ChartLine>[];
   for (var s = 0; s < series.length; s++) {
     final v = values[s];
@@ -338,7 +357,11 @@ List<ChartLine> tweenChartLines(
 /// The chart as it is drawn [t] of the way from [prev] to [next]: the values
 /// of [next]'s window blended with where those samples were, on the blended
 /// scale. An interrupted tween starts from this, so nothing jumps.
-List<ChartSeries> chartSnapshot(List<ChartSeries> prev, List<ChartSeries> next, double t) {
+List<ChartSeries> chartSnapshot(
+  List<ChartSeries> prev,
+  List<ChartSeries> next,
+  double t,
+) {
   double topOf(List<ChartSeries> l) =>
       l.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
   final scale = topOf(prev) + (topOf(next) - topOf(prev)) * t;
@@ -349,7 +372,10 @@ List<ChartSeries> chartSnapshot(List<ChartSeries> prev, List<ChartSeries> next, 
           for (var i = 0; i < next[s].values.length; i++)
             () {
               final a = prev[s].values;
-              final j = (i + (chartShift(prev[s], next[s]) ?? 0)).clamp(0, a.length - 1);
+              final j = (i + (chartShift(prev[s], next[s]) ?? 0)).clamp(
+                0,
+                a.length - 1,
+              );
               return a[j] + (next[s].values[i] - a[j]) * t;
             }(),
         ],
@@ -443,7 +469,10 @@ class ChartCache {
 
   bool _matches(List<ChartSeries> series, Size size, ChartStyle style) {
     final v = _versions;
-    if (v == null || v.length != series.length || _size != size || _style != style) {
+    if (v == null ||
+        v.length != series.length ||
+        _size != size ||
+        _style != style) {
       return false;
     }
     for (var i = 0; i < v.length; i++) {
@@ -467,7 +496,9 @@ class ChartCache {
     final top = series.isEmpty
         ? 1.0
         : series.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
-    lines = buildChartLines(l.plot, series, [for (final s in series) s.values], top);
+    lines = buildChartLines(l.plot, series, [
+      for (final s in series) s.values,
+    ], top);
   }
 
   void dispose() => layout?.dispose();
@@ -600,18 +631,19 @@ class ChartCrosshairPainter extends CustomPainter {
       if (at >= series[s].values.length) {
         continue;
       }
-      final y = plot.bottom - (series[s].values[at] / top).clamp(0.0, 1.0) * plot.height;
+      final y =
+          plot.bottom -
+          (series[s].values[at] / top).clamp(0.0, 1.0) * plot.height;
       canvas.drawCircle(Offset(x, y), 5, paints.ring);
       canvas.drawCircle(Offset(x, y), 3.5, paints.dots[s]);
     }
-    tooltips
-        .layoutFor(at, series, style)
-        .paint(canvas, plot, x);
+    tooltips.layoutFor(at, series, style).paint(canvas, plot, x);
   }
 
   @override
   bool shouldRepaint(ChartCrosshairPainter old) =>
-      old.style != style || !identical(old.series, series) && _versionsDiffer(old);
+      old.style != style ||
+      !identical(old.series, series) && _versionsDiffer(old);
 
   bool _versionsDiffer(ChartCrosshairPainter old) {
     if (old.series.length != series.length) {
@@ -633,9 +665,16 @@ class ChartTooltipCache {
   ChartStyle? _style;
   ChartTooltipLayout? _layout;
 
-  ChartTooltipLayout layoutFor(int index, List<ChartSeries> series, ChartStyle style) {
+  ChartTooltipLayout layoutFor(
+    int index,
+    List<ChartSeries> series,
+    ChartStyle style,
+  ) {
     final versions = [for (final s in series) s.version];
-    if (_layout == null || _index != index || !listEquals(_versions, versions) || _style != style) {
+    if (_layout == null ||
+        _index != index ||
+        !listEquals(_versions, versions) ||
+        _style != style) {
       _layout?.dispose();
       _layout = ChartTooltipLayout.build(
         series: series,

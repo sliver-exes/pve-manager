@@ -84,7 +84,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (current.length == _servers.length) {
       var same = true;
       for (var i = 0; i < current.length && same; i++) {
-        same = identical(current[i], _servers[i]) ||
+        same =
+            identical(current[i], _servers[i]) ||
             mapEquals(current[i].toMap(), _servers[i].toMap());
       }
       if (same) {
@@ -324,12 +325,8 @@ class _HomeScreenState extends State<HomeScreen> {
               BRow(
                 divider: false,
                 leading: Icon(Icons.delete_outline_rounded, color: bad),
-                title: Text(
-                  context.l10n.delete,
-                  style: TextStyle(color: bad),
-                ),
-                onTap: () =>
-                    Navigator.of(context).pop(ServerCardAction.delete),
+                title: Text(context.l10n.delete, style: TextStyle(color: bad)),
+                onTap: () => Navigator.of(context).pop(ServerCardAction.delete),
               ),
             ],
           ),

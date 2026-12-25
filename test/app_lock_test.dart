@@ -257,7 +257,10 @@ void main() {
 
   group('AppLockGate', () {
     Widget host(_FakeController c, DateTime Function() clock) => MaterialApp(
-      theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
+      theme: buildBTheme(
+        brightness: Brightness.dark,
+        accent: AccentChoice.crimson.color,
+      ),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),

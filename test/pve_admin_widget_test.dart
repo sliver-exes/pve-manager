@@ -96,13 +96,11 @@ class FakeClient extends ProxmoxClient {
   }
 
   @override
-  Future<List<GuestSnapshotEntry>> getGuestSnapshots(PveResource guest) async =>
-      [
-        GuestSnapshotEntry.fromJson(const {
-          'name': 'one',
-          'description': 'first',
-        }),
-      ];
+  Future<List<GuestSnapshotEntry>> getGuestSnapshots(
+    PveResource guest,
+  ) async => [
+    GuestSnapshotEntry.fromJson(const {'name': 'one', 'description': 'first'}),
+  ];
 
   @override
   Future<void> updateSnapshotDescription(
@@ -136,7 +134,10 @@ PveResource _guest(
 );
 
 Widget _host(Widget home) => MaterialApp(
-  theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
+  theme: buildBTheme(
+    brightness: Brightness.dark,
+    accent: AccentChoice.crimson.color,
+  ),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   locale: const Locale('en'),
@@ -285,7 +286,8 @@ void main() {
           builder: (context) => TextButton(
             onPressed: () async => request = await showDialog<BackupRequest>(
               context: context,
-              builder: (_) => BackupDialog(client: client, guest: _guest('web')),
+              builder: (_) =>
+                  BackupDialog(client: client, guest: _guest('web')),
             ),
             child: const Text('go'),
           ),
@@ -321,7 +323,10 @@ void main() {
     );
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
-    expect(find.text('No storage on this node accepts backups.'), findsOneWidget);
+    expect(
+      find.text('No storage on this node accepts backups.'),
+      findsOneWidget,
+    );
     expect(
       tester
           .widget<FilledButton>(find.byKey(const Key('backupStartButton')))
@@ -498,7 +503,8 @@ void main() {
       _host(
         Builder(
           builder: (context) => TextButton(
-            onPressed: () => startMountIsoFlow(context, client, _guest('w'), 'ide2'),
+            onPressed: () =>
+                startMountIsoFlow(context, client, _guest('w'), 'ide2'),
             child: const Text('go'),
           ),
         ),
@@ -564,8 +570,12 @@ void main() {
       _host(
         Builder(
           builder: (context) => TextButton(
-            onPressed: () async =>
-                done = await startEjectIsoFlow(context, client, _guest('w'), 'ide2'),
+            onPressed: () async => done = await startEjectIsoFlow(
+              context,
+              client,
+              _guest('w'),
+              'ide2',
+            ),
             child: const Text('go'),
           ),
         ),

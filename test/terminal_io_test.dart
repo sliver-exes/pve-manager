@@ -254,19 +254,21 @@ void main() {
   });
 
   group('resetSession (reconnect)', () {
-    test('drops a cut-off character and pending output of the old session',
-        () async {
-      final bytes = utf8.encode('é');
-      io.addOutputBytes([...utf8.encode('a'), bytes.first]);
-      await settle();
-      expect(surface.written.join(), 'a'); // lead byte carried
-      io.addOutputBytes(utf8.encode('stale'));
-      io.resetSession();
-      await settle();
-      io.addOutputBytes(utf8.encode('new'));
-      await settle();
-      expect(surface.written.join(), 'anew');
-    });
+    test(
+      'drops a cut-off character and pending output of the old session',
+      () async {
+        final bytes = utf8.encode('é');
+        io.addOutputBytes([...utf8.encode('a'), bytes.first]);
+        await settle();
+        expect(surface.written.join(), 'a'); // lead byte carried
+        io.addOutputBytes(utf8.encode('stale'));
+        io.resetSession();
+        await settle();
+        io.addOutputBytes(utf8.encode('new'));
+        await settle();
+        expect(surface.written.join(), 'anew');
+      },
+    );
 
     test('an active suppressor does not swallow the new session', () async {
       io.startPromptWatch(enabled: true);
@@ -283,43 +285,46 @@ void main() {
   });
 
   group('prompt injector and suppressor', () {
-    test('first shell prompt types the setup line and hides its echo', () async {
-      io.startPromptWatch(enabled: true);
-      io.writeOutput('Welcome\r\nroot@pve:~# ');
-      await settle();
-      expect(surface.written.first, 'Welcome\r\nroot@pve:~# ');
-      expect(surface.written[1], '\r\x1b[2K');
-      expect(
-        frames.single,
-        terminalInputFrame(ubuntuPromptCommand()),
-      );
-      // Echo of the setup line and the new prompt arrive.
-      io.writeOutput('echo-of-setup-line\r\n');
-      await settle();
-      io.writeOutput('\r\n$promptReadyMarker\x1b[01;32mroot@pve\x1b[00m:~# ');
-      await settle();
-      final drawn = surface.written.join();
-      expect(drawn.contains('echo-of-setup-line'), isFalse);
-      expect(drawn.endsWith('root@pve\x1b[00m:~# '), isTrue);
-    });
+    test(
+      'first shell prompt types the setup line and hides its echo',
+      () async {
+        io.startPromptWatch(enabled: true);
+        io.writeOutput('Welcome\r\nroot@pve:~# ');
+        await settle();
+        expect(surface.written.first, 'Welcome\r\nroot@pve:~# ');
+        expect(surface.written[1], '\r\x1b[2K');
+        expect(frames.single, terminalInputFrame(ubuntuPromptCommand()));
+        // Echo of the setup line and the new prompt arrive.
+        io.writeOutput('echo-of-setup-line\r\n');
+        await settle();
+        io.writeOutput('\r\n$promptReadyMarker\x1b[01;32mroot@pve\x1b[00m:~# ');
+        await settle();
+        final drawn = surface.written.join();
+        expect(drawn.contains('echo-of-setup-line'), isFalse);
+        expect(drawn.endsWith('root@pve\x1b[00m:~# '), isTrue);
+      },
+    );
 
-    test('old-prompt redraw, echo, new prompt: only the new prompt shows', () async {
-      io.startPromptWatch(enabled: true);
-      io.writeOutput('root@pve:~# ');
-      await settle();
-      surface.written.clear();
-      // The shell repaints the old prompt (resize), then echoes the setup
-      // line, then prints the new prompt.
-      io.writeOutput('\r\x1b[Kroot@pve:~# ');
-      await quick();
-      io.writeOutput('SETUP-LINE-ECHO \r');
-      await quick();
-      io.writeOutput('\r\n$promptReadyMarker');
-      await quick();
-      io.writeOutput('\x1b[01;32mroot@pve\x1b[00m:~# ');
-      await quick();
-      expect(surface.written, ['\x1b[01;32mroot@pve\x1b[00m:~# ']);
-    });
+    test(
+      'old-prompt redraw, echo, new prompt: only the new prompt shows',
+      () async {
+        io.startPromptWatch(enabled: true);
+        io.writeOutput('root@pve:~# ');
+        await settle();
+        surface.written.clear();
+        // The shell repaints the old prompt (resize), then echoes the setup
+        // line, then prints the new prompt.
+        io.writeOutput('\r\x1b[Kroot@pve:~# ');
+        await quick();
+        io.writeOutput('SETUP-LINE-ECHO \r');
+        await quick();
+        io.writeOutput('\r\n$promptReadyMarker');
+        await quick();
+        io.writeOutput('\x1b[01;32mroot@pve\x1b[00m:~# ');
+        await quick();
+        expect(surface.written, ['\x1b[01;32mroot@pve\x1b[00m:~# ']);
+      },
+    );
 
     test('suppressed output is released unchanged on timeout', () async {
       io.startPromptWatch(enabled: true);
@@ -331,52 +336,59 @@ void main() {
       expect(io.suppressor.active, isFalse);
     });
 
-    test('random chunkings: echo never drawn, marker never drawn, prompt kept', () async {
-      const green = '\x1b[01;32mroot@pve\x1b[00m:~# ';
-      const echo = 'ECHO-SETUP-LINE \\[\\e]0;\\u@\\h alias ls=x; history -d -1';
-      final rnd = math.Random(7);
-      for (var n = 0; n < 40; n++) {
-        surface.written.clear();
-        io.dispose();
-        io = make();
-        io.startPromptWatch(enabled: true);
-        final eol = n.isEven ? '\r\n' : '\n';
-        final stream = '$echo$eol$promptReadyMarker$green';
-        // Optional old-prompt redraw before the echo.
-        final full = (n % 3 == 0 ? '\r\x1b[Kroot@pve:~# ' : '') + stream;
-        io.writeOutput('Welcome\r\nroot@pve:~# ');
-        await settle();
-        surface.written.clear();
-        var i = 0;
-        while (i < full.length) {
-          final len = 1 + rnd.nextInt(12);
-          io.writeOutput(full.substring(i, math.min(full.length, i + len)));
-          i += len;
-          if (rnd.nextInt(3) == 0) {
-            await quick();
+    test(
+      'random chunkings: echo never drawn, marker never drawn, prompt kept',
+      () async {
+        const green = '\x1b[01;32mroot@pve\x1b[00m:~# ';
+        const echo =
+            'ECHO-SETUP-LINE \\[\\e]0;\\u@\\h alias ls=x; history -d -1';
+        final rnd = math.Random(7);
+        for (var n = 0; n < 40; n++) {
+          surface.written.clear();
+          io.dispose();
+          io = make();
+          io.startPromptWatch(enabled: true);
+          final eol = n.isEven ? '\r\n' : '\n';
+          final stream = '$echo$eol$promptReadyMarker$green';
+          // Optional old-prompt redraw before the echo.
+          final full = (n % 3 == 0 ? '\r\x1b[Kroot@pve:~# ' : '') + stream;
+          io.writeOutput('Welcome\r\nroot@pve:~# ');
+          await settle();
+          surface.written.clear();
+          var i = 0;
+          while (i < full.length) {
+            final len = 1 + rnd.nextInt(12);
+            io.writeOutput(full.substring(i, math.min(full.length, i + len)));
+            i += len;
+            if (rnd.nextInt(3) == 0) {
+              await quick();
+            }
           }
+          await settle();
+          final drawn = surface.written.join();
+          expect(drawn.contains('ECHO-SETUP'), isFalse, reason: 'n=$n');
+          expect(drawn.contains('pvem-ready'), isFalse, reason: 'n=$n');
+          expect(drawn.endsWith(green), isTrue, reason: 'n=$n');
+          expect(io.suppressor.active, isFalse);
         }
-        await settle();
-        final drawn = surface.written.join();
-        expect(drawn.contains('ECHO-SETUP'), isFalse, reason: 'n=$n');
-        expect(drawn.contains('pvem-ready'), isFalse, reason: 'n=$n');
-        expect(drawn.endsWith(green), isTrue, reason: 'n=$n');
-        expect(io.suppressor.active, isFalse);
-      }
-    });
+      },
+    );
 
-    test('late or missing marker: timeout releases, input never stuck', () async {
-      io.startPromptWatch(enabled: true);
-      io.writeOutput('root@pve:~# ');
-      await settle();
-      io.writeOutput('echo-line\r\n');
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      expect(io.suppressor.active, isFalse);
-      expect(surface.written.join(), contains('echo-line'));
-      io.writeOutput('later\r\n');
-      await settle();
-      expect(surface.written.join(), contains('later'));
-    });
+    test(
+      'late or missing marker: timeout releases, input never stuck',
+      () async {
+        io.startPromptWatch(enabled: true);
+        io.writeOutput('root@pve:~# ');
+        await settle();
+        io.writeOutput('echo-line\r\n');
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        expect(io.suppressor.active, isFalse);
+        expect(surface.written.join(), contains('echo-line'));
+        io.writeOutput('later\r\n');
+        await settle();
+        expect(surface.written.join(), contains('later'));
+      },
+    );
 
     test('disabled injector never types anything', () async {
       io.startPromptWatch(enabled: false);
@@ -388,14 +400,17 @@ void main() {
   });
 
   group('sticky modifiers', () {
-    test('Ctrl armed, then a typed character, sends the control byte', () async {
-      io.ctrl.tap();
-      surface.type('c');
-      await Future<void>.delayed(Duration.zero);
-      expect(frames, [terminalInputFrame('\x03')]);
-      expect(io.ctrl.active, isFalse);
-      expect(modifierNotifications, 1);
-    });
+    test(
+      'Ctrl armed, then a typed character, sends the control byte',
+      () async {
+        io.ctrl.tap();
+        surface.type('c');
+        await Future<void>.delayed(Duration.zero);
+        expect(frames, [terminalInputFrame('\x03')]);
+        expect(io.ctrl.active, isFalse);
+        expect(modifierNotifications, 1);
+      },
+    );
 
     test('Alt armed prefixes ESC; locked Ctrl stays on', () async {
       io.alt.tap();
@@ -452,7 +467,15 @@ void main() {
     });
 
     test('terminalModeReset leaves alt screen, mouse and paste modes', () {
-      for (final mode in ['1049', '1000', '1002', '1003', '1006', '1', '2004']) {
+      for (final mode in [
+        '1049',
+        '1000',
+        '1002',
+        '1003',
+        '1006',
+        '1',
+        '2004',
+      ]) {
         expect(terminalModeReset, contains('\x1b[?${mode}l'));
       }
       expect(terminalModeReset, contains('\x1b[?25h'));

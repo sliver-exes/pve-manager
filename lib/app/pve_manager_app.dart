@@ -174,9 +174,9 @@ class _DisplayScale extends StatelessWidget {
       // copyWith needs the whole MediaQuery; this leaf is the one place that
       // reads it (R-10 exception). `child` is passed through unrebuilt.
       builder: (context, scale, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(system.scale(1) * scale),
-        ),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(system.scale(1) * scale)),
         child: child!,
       ),
     );

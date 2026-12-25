@@ -23,9 +23,11 @@ Widget _app(Widget body, {double scale = 1.0}) => MaterialApp(
 );
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({
-    'snapshot_cache|https://a|root': 'x' * 2048,
-  }));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      'snapshot_cache|https://a|root': 'x' * 2048,
+    }),
+  );
 
   final sections = <String, Widget>{
     'terminal': const TerminalSettingsSection(),
@@ -146,7 +148,11 @@ void main() {
 
     for (final brightness in Brightness.values) {
       final p = BPalette.of(brightness);
-      for (final (name, c) in [('ok', p.ok), ('warn', p.warn), ('bad', p.bad)]) {
+      for (final (name, c) in [
+        ('ok', p.ok),
+        ('warn', p.warn),
+        ('bad', p.bad),
+      ]) {
         expect(
           ratio(c, p.surf),
           greaterThanOrEqualTo(3.0),

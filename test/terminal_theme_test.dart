@@ -45,22 +45,31 @@ void main() {
         expect(t.background, BPalette.dark.bg, reason: '$b');
         expect(t.foreground, BPalette.dark.fg, reason: '$b');
         // ANSI black is a visible grey on the dark background.
-        expect(_contrast(t.black, t.background), greaterThan(1.5), reason: '$b');
+        expect(
+          _contrast(t.black, t.background),
+          greaterThan(1.5),
+          reason: '$b',
+        );
         expect(_contrast(t.brightBlack, t.background), greaterThan(3));
       }
     });
 
-    test('Terminal (black): black, #D3D7CF text and cursor, 30% white selection',
-        () {
-      final t = buildTerminalThemeFor(TerminalThemeChoice.terminalBlack, scheme);
-      expect(t.background, const Color(0xFF000000));
-      expect(t.foreground, const Color(0xFFD3D7CF));
-      expect(t.cursor, const Color(0xFFD3D7CF));
-      expect(t.selection, const Color(0x4DFFFFFF));
-      expect(t.green, const Color(0xFF4E9A06));
-      expect(t.brightGreen, const Color(0xFF8AE234));
-      expect(t.brightBlue, const Color(0xFF729FCF));
-    });
+    test(
+      'Terminal (black): black, #D3D7CF text and cursor, 30% white selection',
+      () {
+        final t = buildTerminalThemeFor(
+          TerminalThemeChoice.terminalBlack,
+          scheme,
+        );
+        expect(t.background, const Color(0xFF000000));
+        expect(t.foreground, const Color(0xFFD3D7CF));
+        expect(t.cursor, const Color(0xFFD3D7CF));
+        expect(t.selection, const Color(0x4DFFFFFF));
+        expect(t.green, const Color(0xFF4E9A06));
+        expect(t.brightGreen, const Color(0xFF8AE234));
+        expect(t.brightBlue, const Color(0xFF729FCF));
+      },
+    );
 
     test('default is Terminal (black); unknown names fall back to it', () {
       expect(
@@ -71,7 +80,10 @@ void main() {
         TerminalThemeChoice.fromName('x'),
         TerminalThemeChoice.terminalBlack,
       );
-      expect(TerminalThemeChoice.fromName('ubuntu'), TerminalThemeChoice.ubuntu);
+      expect(
+        TerminalThemeChoice.fromName('ubuntu'),
+        TerminalThemeChoice.ubuntu,
+      );
       expect(TerminalThemeChoice.fromName('dark'), TerminalThemeChoice.dark);
       expect(TerminalThemeChoice.fromName('app'), TerminalThemeChoice.app);
     });
@@ -127,7 +139,10 @@ void main() {
       expect(ubuntuPromptLine, contains(r"PS1='\[\e[01;32m\]\u@\h\[\e[00m\]:"));
       expect(ubuntuPromptLine, contains('history -d -1 2>/dev/null'));
       expect(ubuntuPromptLine.contains('HISTCMD'), isFalse);
-      expect(ubuntuPromptLine, endsWith(r"}; printf '\033]777;pvem-ready\007'"));
+      expect(
+        ubuntuPromptLine,
+        endsWith(r"}; printf '\033]777;pvem-ready\007'"),
+      );
       expect(ubuntuPromptLine.contains(promptReadyMarker), isFalse);
       expect(ubuntuPromptLine.contains('clear'), isFalse);
       expect(ubuntuPromptLine.contains('\n'), isFalse);
@@ -146,10 +161,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(
-        endsWithShellPrompt('\x1B[01;32mroot@node1\x1B[0m:~# '),
-        isTrue,
-      );
+      expect(endsWithShellPrompt('\x1B[01;32mroot@node1\x1B[0m:~# '), isTrue);
     });
 
     test('does not fire on login, password or banner lines', () {
@@ -157,7 +169,10 @@ void main() {
       expect(endsWithShellPrompt('Password: '), isFalse);
       expect(endsWithShellPrompt('[sudo] password for user: '), isFalse);
       expect(endsWithShellPrompt('Ubuntu 24.04 LTS host ttyS0'), isFalse);
-      expect(endsWithShellPrompt('Ubuntu 24.04 LTS host ttyS0\r\n\r\nhost login: '), isFalse);
+      expect(
+        endsWithShellPrompt('Ubuntu 24.04 LTS host ttyS0\r\n\r\nhost login: '),
+        isFalse,
+      );
       expect(endsWithShellPrompt('user@vm:~\$ ls\r\n'), isFalse);
     });
   });
@@ -188,12 +203,18 @@ void main() {
 
     test('non-serial sessions send no stty', () {
       final i = UbuntuPromptInjector(enabled: true, serial: false);
-      expect(i.onOutput('user@vm:~\$ ', rows: 30, cols: 100), isNot(contains('stty')));
+      expect(
+        i.onOutput('user@vm:~\$ ', rows: 30, cols: 100),
+        isNot(contains('stty')),
+      );
     });
 
     test('disabled or cancelled (20 s cap) sends nothing', () {
       expect(
-        UbuntuPromptInjector(enabled: false, serial: false).onOutput('a@b:~\$ '),
+        UbuntuPromptInjector(
+          enabled: false,
+          serial: false,
+        ).onOutput('a@b:~\$ '),
         isNull,
       );
       final i = UbuntuPromptInjector(enabled: true, serial: false)..cancel();

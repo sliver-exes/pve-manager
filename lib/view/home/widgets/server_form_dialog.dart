@@ -462,11 +462,7 @@ class _RealmSelector extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 20,
-                color: b.fg2,
-              ),
+              Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: b.fg2),
             ],
           ),
         ),

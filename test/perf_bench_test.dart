@@ -20,7 +20,10 @@ import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(Widget home) => MaterialApp(
-  theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
+  theme: buildBTheme(
+    brightness: Brightness.dark,
+    accent: AccentChoice.crimson.color,
+  ),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   locale: const Locale('en'),
@@ -254,7 +257,9 @@ void main() {
         DashboardScreen(
           client: c,
           serverName: 'Lab',
-          autoRefreshIntervalListenable: ValueNotifier(const Duration(hours: 1)),
+          autoRefreshIntervalListenable: ValueNotifier(
+            const Duration(hours: 1),
+          ),
         ),
       ),
     );
@@ -299,7 +304,9 @@ void main() {
             diskTotal: 2,
             vmid: 100,
           ),
-          autoRefreshIntervalListenable: ValueNotifier(const Duration(seconds: 1)),
+          autoRefreshIntervalListenable: ValueNotifier(
+            const Duration(seconds: 1),
+          ),
           statusPollInterval: const Duration(milliseconds: 500),
         ),
       ),
@@ -387,7 +394,28 @@ void main() {
     );
     await t.pump(const Duration(milliseconds: 300));
     stats.reset();
-    final insets = [0, 150, 400, 700, 800, 800, 800, 800, 500, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    final insets = [
+      0,
+      150,
+      400,
+      700,
+      800,
+      800,
+      800,
+      800,
+      500,
+      200,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ];
     final ms = await _frames(t, insets.length, (i) async {
       t.view.viewInsets = FakeViewPadding(bottom: insets[i].toDouble());
       await t.pump(const Duration(milliseconds: 16));

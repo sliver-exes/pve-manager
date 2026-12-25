@@ -13,13 +13,15 @@ import 'package:pve_manager/view/guest/guest_detail_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(Widget home) => MaterialApp(
-  theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
+  theme: buildBTheme(
+    brightness: Brightness.dark,
+    accent: AccentChoice.crimson.color,
+  ),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   locale: const Locale('en'),
   home: home,
 );
-
 
 class _GuestClient extends ProxmoxClient {
   _GuestClient()
@@ -72,7 +74,6 @@ const _ct = PveResource(
   diskTotal: 0,
   vmid: 100,
 );
-
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));

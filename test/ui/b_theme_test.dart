@@ -16,10 +16,10 @@ void main() {
 
   test('BThemeCache hands out the identical ThemeData per key', () {
     final cache = BThemeCache();
-    ThemeData build(AccentChoice accent) => cache.putIfAbsent(
-      (Brightness.dark, accent),
-      () => buildBTheme(brightness: Brightness.dark, accent: accent.color),
-    );
+    ThemeData build(AccentChoice accent) => cache.putIfAbsent((
+      Brightness.dark,
+      accent,
+    ), () => buildBTheme(brightness: Brightness.dark, accent: accent.color));
     final a = build(AccentChoice.cyan);
     final b = build(AccentChoice.cyan);
     final c = build(AccentChoice.purple);
@@ -28,7 +28,9 @@ void main() {
     expect(cache.length, 2);
   });
 
-  testWidgets('three non-theme pref changes keep the very same Theme', (t) async {
+  testWidgets('three non-theme pref changes keep the very same Theme', (
+    t,
+  ) async {
     final prefs = AppPreferences.instance;
     await t.pumpWidget(const PveManagerApp());
     await t.pump(const Duration(milliseconds: 500));
@@ -46,7 +48,9 @@ void main() {
     expect(identical(after, before), isTrue);
   });
 
-  testWidgets('display scale previews scale the text without notifying', (t) async {
+  testWidgets('display scale previews scale the text without notifying', (
+    t,
+  ) async {
     final prefs = AppPreferences.instance;
     var notified = 0;
     void listener() => notified++;
@@ -86,14 +90,23 @@ void main() {
       });
     }
     test('the PVE accent reads on the dark page and carries its ink', () {
-      expect(contrastRatio(AppAccent.color, BPalette.dark.bg), greaterThanOrEqualTo(4.5));
-      expect(contrastRatio(AppAccent.ink, AppAccent.color), greaterThanOrEqualTo(4.5));
+      expect(
+        contrastRatio(AppAccent.color, BPalette.dark.bg),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(AppAccent.ink, AppAccent.color),
+        greaterThanOrEqualTo(4.5),
+      );
       expect(onAccentFor(AppAccent.color), AppAccent.ink);
     });
   });
 
   test('theme maps the token table', () {
-    final t = buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color);
+    final t = buildBTheme(
+      brightness: Brightness.dark,
+      accent: AccentChoice.crimson.color,
+    );
     expect(t.scaffoldBackgroundColor, BPalette.dark.bg);
     expect(t.colorScheme.surface, BPalette.dark.bg);
     expect(t.colorScheme.outlineVariant, BPalette.dark.line);
@@ -108,7 +121,9 @@ void main() {
 
   test('lib has no BackdropFilter or ImageFilter', () {
     final hits = <String>[];
-    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+    for (final f in Directory(
+      'lib',
+    ).listSync(recursive: true).whereType<File>()) {
       if (!f.path.endsWith('.dart') || f.path.contains('/lib/src/rust/')) {
         continue;
       }

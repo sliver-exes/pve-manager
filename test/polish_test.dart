@@ -17,7 +17,10 @@ void main() {
         final t = buildBTheme(brightness: b, accent: accent.color);
         final s = t.colorScheme;
         expect(contrastRatio(s.primary, s.surface), greaterThanOrEqualTo(4.5));
-        expect(contrastRatio(s.onPrimary, s.primary), greaterThanOrEqualTo(4.5));
+        expect(
+          contrastRatio(s.onPrimary, s.primary),
+          greaterThanOrEqualTo(4.5),
+        );
         expect(contrastRatio(s.onSurface, s.surface), greaterThanOrEqualTo(7));
         expect(
           contrastRatio(s.onSurfaceVariant, s.surface),
@@ -42,11 +45,16 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildBTheme(brightness: Brightness.light, accent: AccentChoice.crimson.color),
+        theme: buildBTheme(
+          brightness: Brightness.light,
+          accent: AccentChoice.crimson.color,
+        ),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.3)),
           child: child!,
         ),
         home: Scaffold(
@@ -72,7 +80,10 @@ void main() {
   });
 
   test('ListTile theme is compact', () {
-    final t = buildBTheme(brightness: Brightness.dark, accent: AccentChoice.cyan.color);
+    final t = buildBTheme(
+      brightness: Brightness.dark,
+      accent: AccentChoice.cyan.color,
+    );
     expect(t.listTileTheme.minTileHeight, 48);
     expect(t.visualDensity, VisualDensity.compact);
     expect(t.textTheme.bodyMedium?.fontFamily, 'Inter');

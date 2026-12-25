@@ -77,7 +77,8 @@ class _BLineChartState extends State<BLineChart>
       if (animate) {
         // An interrupted tween continues from what is on screen.
         final running = _previous;
-        _previous = _controller.isAnimating &&
+        _previous =
+            _controller.isAnimating &&
                 running != null &&
                 chartTweenable(running, old.series)
             ? chartSnapshot(running, old.series, _curve.value)
@@ -204,7 +205,12 @@ class _BLineChartState extends State<BLineChart>
       valueLabel: widget.valueLabelBuilder,
       textStyle: theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11),
       tooltipFill: b.surf2,
-      tooltipBorder: chartBoundaryColor(b.surf, [b.line, b.fg3, b.fg3Text, b.fg2]),
+      tooltipBorder: chartBoundaryColor(b.surf, [
+        b.line,
+        b.fg3,
+        b.fg3Text,
+        b.fg2,
+      ]),
       valueColor: b.fg,
       textScaler: MediaQuery.textScalerOf(context),
     );
@@ -278,23 +284,23 @@ class _BLineChartState extends State<BLineChart>
     return TapRegion(
       onTapOutside: (_) => _clear(),
       child: Semantics(
-      container: summary != null,
-      label: summary,
-      excludeSemantics: summary != null,
-      child: named
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ChartLegend(
-                  names: [for (final s in series) s.name!],
-                  colors: colors,
-                ),
-                const SizedBox(height: AppSpace.sm),
-                chart,
-              ],
-            )
-          : chart,
-    ),
+        container: summary != null,
+        label: summary,
+        excludeSemantics: summary != null,
+        child: named
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ChartLegend(
+                    names: [for (final s in series) s.name!],
+                    colors: colors,
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  chart,
+                ],
+              )
+            : chart,
+      ),
     );
   }
 }

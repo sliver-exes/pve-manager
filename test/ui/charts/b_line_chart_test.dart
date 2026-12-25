@@ -62,14 +62,26 @@ void main() {
   group('BLineChart', () {
     testWidgets('empty data shows the no-data text', (t) async {
       await t.pumpWidget(
-        host(BLineChart(series: [ChartSeries(values: const [])], valueLabelBuilder: pct)),
+        host(
+          BLineChart(
+            series: [ChartSeries(values: const [])],
+            valueLabelBuilder: pct,
+          ),
+        ),
       );
       expect(find.text('No data'), findsOneWidget);
     });
 
     testWidgets('legend only for 2+ named series', (t) async {
       await t.pumpWidget(
-        host(BLineChart(series: [series([0.1, 0.4], name: 'CPU')], valueLabelBuilder: pct)),
+        host(
+          BLineChart(
+            series: [
+              series([0.1, 0.4], name: 'CPU'),
+            ],
+            valueLabelBuilder: pct,
+          ),
+        ),
       );
       expect(find.byType(ChartLegend), findsNothing);
 
@@ -113,34 +125,41 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('tap paints a crosshair layer without rebuilding the series layer', (t) async {
-      await t.pumpWidget(
-        host(
-          BLineChart(
-            series: [series([0.2, 0.8, 0.5, 0.4], max: 1)],
-            valueLabelBuilder: pct,
+    testWidgets(
+      'tap paints a crosshair layer without rebuilding the series layer',
+      (t) async {
+        await t.pumpWidget(
+          host(
+            BLineChart(
+              series: [
+                series([0.2, 0.8, 0.5, 0.4], max: 1),
+              ],
+              valueLabelBuilder: pct,
+            ),
           ),
-        ),
-      );
-      await t.tapAt(t.getCenter(find.byType(BLineChart)));
-      await t.pump();
-      expect(exceptionOf(t), isNull);
-      // Two stacked paint layers, each in its own repaint boundary.
-      expect(
-        find.descendant(
-          of: find.byType(BLineChart),
-          matching: find.byType(RepaintBoundary),
-        ),
-        findsAtLeastNWidgets(2),
-      );
-    });
+        );
+        await t.tapAt(t.getCenter(find.byType(BLineChart)));
+        await t.pump();
+        expect(exceptionOf(t), isNull);
+        // Two stacked paint layers, each in its own repaint boundary.
+        expect(
+          find.descendant(
+            of: find.byType(BLineChart),
+            matching: find.byType(RepaintBoundary),
+          ),
+          findsAtLeastNWidgets(2),
+        );
+      },
+    );
 
     group('crosshair dismissal', () {
       int? shown(WidgetTester t) {
-        for (final p in t.widgetList<CustomPaint>(find.descendant(
-          of: find.byType(BLineChart),
-          matching: find.byType(CustomPaint),
-        ))) {
+        for (final p in t.widgetList<CustomPaint>(
+          find.descendant(
+            of: find.byType(BLineChart),
+            matching: find.byType(CustomPaint),
+          ),
+        )) {
           final painter = p.painter;
           if (painter is ChartCrosshairPainter) {
             return painter.index.value;
@@ -153,7 +172,9 @@ void main() {
         Column(
           children: [
             BLineChart(
-              series: [series([0.2, 0.8, 0.5, 0.4], max: 1)],
+              series: [
+                series([0.2, 0.8, 0.5, 0.4], max: 1),
+              ],
               valueLabelBuilder: pct,
             ),
             const SizedBox(
@@ -197,11 +218,22 @@ void main() {
       });
     });
 
-    testWidgets('drag across the plot never throws on a short series', (t) async {
+    testWidgets('drag across the plot never throws on a short series', (
+      t,
+    ) async {
       await t.pumpWidget(
-        host(BLineChart(series: [series([0.5])], valueLabelBuilder: pct)),
+        host(
+          BLineChart(
+            series: [
+              series([0.5]),
+            ],
+            valueLabelBuilder: pct,
+          ),
+        ),
       );
-      final g = await t.startGesture(t.getTopLeft(find.byType(BLineChart)) + const Offset(60, 80));
+      final g = await t.startGesture(
+        t.getTopLeft(find.byType(BLineChart)) + const Offset(60, 80),
+      );
       await g.moveBy(const Offset(200, 0));
       await g.up();
       await t.pump();
@@ -214,7 +246,8 @@ void main() {
         host(
           ValueListenableBuilder<ChartSeries>(
             valueListenable: data,
-            builder: (_, s, _) => BLineChart(series: [s], valueLabelBuilder: pct),
+            builder: (_, s, _) =>
+                BLineChart(series: [s], valueLabelBuilder: pct),
           ),
         ),
       );
@@ -234,7 +267,8 @@ void main() {
         host(
           ValueListenableBuilder<ChartSeries>(
             valueListenable: data,
-            builder: (_, s, _) => BLineChart(series: [s], valueLabelBuilder: pct),
+            builder: (_, s, _) =>
+                BLineChart(series: [s], valueLabelBuilder: pct),
           ),
           disableAnimations: true,
         ),
@@ -250,12 +284,20 @@ void main() {
     testWidgets('same values in a new list keep the series version', (t) async {
       final key = GlobalKey();
       Widget build(List<double> v) => host(
-        MetricHistoryChart(key: key, values: v, valueLabelBuilder: pct, maxValue: 1),
+        MetricHistoryChart(
+          key: key,
+          values: v,
+          valueLabelBuilder: pct,
+          maxValue: 1,
+        ),
       );
       await t.pumpWidget(build([0.1, 0.2]));
       final first = t.widget<BLineChart>(find.byType(BLineChart)).series.single;
       await t.pumpWidget(build([0.1, 0.2]));
-      final second = t.widget<BLineChart>(find.byType(BLineChart)).series.single;
+      final second = t
+          .widget<BLineChart>(find.byType(BLineChart))
+          .series
+          .single;
       expect(second.version, first.version);
       await t.pumpWidget(build([0.1, 0.3]));
       final third = t.widget<BLineChart>(find.byType(BLineChart)).series.single;
@@ -281,11 +323,15 @@ void main() {
     testWidgets('renders four charts, three without disk I/O', (t) async {
       await t.pumpWidget(host(PerformanceHistoryCard(points: pts(20))));
       expect(find.byType(BLineChart), findsNWidgets(4));
-      await t.pumpWidget(host(PerformanceHistoryCard(points: pts(20), showDiskIo: false)));
+      await t.pumpWidget(
+        host(PerformanceHistoryCard(points: pts(20), showDiskIo: false)),
+      );
       expect(find.byType(BLineChart), findsNWidgets(3));
     });
 
-    testWidgets('a rebuild with equal points keeps every series version', (t) async {
+    testWidgets('a rebuild with equal points keeps every series version', (
+      t,
+    ) async {
       await t.pumpWidget(host(PerformanceHistoryCard(points: pts(20))));
       List<int> versions() => [
         for (final c in t.widgetList<BLineChart>(find.byType(BLineChart)))
@@ -299,7 +345,11 @@ void main() {
     testWidgets('fromData takes prebuilt series', (t) async {
       final data = PerformanceHistoryData.fromPoints(pts(10));
       await t.pumpWidget(host(PerformanceHistoryCard.fromData(data: data)));
-      final used = t.widgetList<BLineChart>(find.byType(BLineChart)).first.series.single;
+      final used = t
+          .widgetList<BLineChart>(find.byType(BLineChart))
+          .first
+          .series
+          .single;
       expect(used.version, data.cpu.version);
     });
   });
