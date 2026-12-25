@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
@@ -32,9 +34,19 @@ class GuestTasksScreen extends StatefulWidget {
 }
 
 class _GuestTasksScreenState extends State<GuestTasksScreen> {
-  late Future<List<NodeTask>> _future = _load();
+  List<NodeTask>? _tasks;
+  Object? _error;
+  var _loading = false;
+  // A reload asked during a load runs once after it.
+  var _queued = false;
 
-  Future<List<NodeTask>> _load() async {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<List<NodeTask>> _fetch() async {
     final vmid = widget.guest.vmid!;
     final result = await widget.client.getNodeTasks(
       widget.guest.node,
@@ -44,7 +56,32 @@ class _GuestTasksScreenState extends State<GuestTasksScreen> {
     return result.items.where((t) => taskBelongsToGuest(t, vmid)).toList();
   }
 
-  void _reload() => setState(() => _future = _load());
+  /// Re-reads the list. Rows already on screen stay until the answer comes
+  /// (and after a failed refresh), so coming back from a log keeps the place.
+  Future<void> _load() async {
+    if (_loading) {
+      _queued = true;
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final tasks = await _fetch();
+      if (!mounted) return;
+      setState(() => _tasks = tasks);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+    } finally {
+      _loading = false;
+      if (_queued && mounted) {
+        _queued = false;
+        unawaited(_load());
+      }
+    }
+  }
 
   Future<void> _open(NodeTask task) async {
     await Navigator.of(context).push<void>(
@@ -57,7 +94,7 @@ class _GuestTasksScreenState extends State<GuestTasksScreen> {
       ),
     );
     if (mounted) {
-      _reload();
+      await _load();
     }
   }
 
@@ -70,24 +107,23 @@ class _GuestTasksScreenState extends State<GuestTasksScreen> {
         actions: [
           IconButton(
             tooltip: l10n.refresh,
-            onPressed: _reload,
+            onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
-      body: FutureBuilder<List<NodeTask>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+      body: Builder(
+        builder: (context) {
+          final tasks = _tasks;
+          if (tasks == null && _error == null) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) {
+          if (tasks == null) {
             return ErrorState(
-              message: localizedError(l10n, snapshot.error!),
-              onRetry: _reload,
+              message: localizedError(l10n, _error!),
+              onRetry: _load,
             );
           }
-          final tasks = snapshot.data!;
           if (tasks.isEmpty) {
             return Padding(
               padding: const EdgeInsets.all(AppSpace.lg),
@@ -98,9 +134,11 @@ class _GuestTasksScreenState extends State<GuestTasksScreen> {
             );
           }
           return ListView.builder(
-            padding: pageScrollPadding(context, all: 0).copyWith(
-              top: AppSpace.sm,
-            ),
+            key: const PageStorageKey<String>('guestTasksList'),
+            padding: pageScrollPadding(
+              context,
+              all: 0,
+            ).copyWith(top: AppSpace.sm),
             itemCount: tasks.length,
             itemBuilder: (context, i) => TaskRow(
               key: Key('guestTask-${tasks[i].upid}'),

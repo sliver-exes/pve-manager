@@ -10,11 +10,8 @@ import 'package:pve_manager/view/node/task_log_screen.dart';
 
 const _upid = 'UPID:pve:0001:0002:65000000:vzdump:101:root@pam:';
 
-NodeTask _task() => NodeTask.fromJson({
-  'upid': _upid,
-  'type': 'vzdump',
-  'status': 'running',
-});
+NodeTask _task() =>
+    NodeTask.fromJson({'upid': _upid, 'type': 'vzdump', 'status': 'running'});
 
 Widget _app(ProxmoxClient client, {Size? size, double scale = 1}) {
   Widget screen = TaskLogScreen(
@@ -42,9 +39,7 @@ void main() {
     tester,
   ) async {
     final client = _Client(50);
-    await tester.pumpWidget(
-      _app(client, size: const Size(320, 640), scale: 2),
-    );
+    await tester.pumpWidget(_app(client, size: const Size(320, 640), scale: 2));
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('taskStopButton')), findsOneWidget);
@@ -61,9 +56,8 @@ void main() {
     await tester.pumpWidget(_app(client));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump();
-    IconButton follow() => tester.widget<IconButton>(
-      find.byKey(const Key('taskFollowButton')),
-    );
+    IconButton follow() =>
+        tester.widget<IconButton>(find.byKey(const Key('taskFollowButton')));
     expect(follow().isSelected, isTrue);
 
     await tester.drag(

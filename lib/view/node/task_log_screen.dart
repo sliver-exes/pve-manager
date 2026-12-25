@@ -289,8 +289,7 @@ class _TaskLogScreenState extends State<TaskLogScreen>
 
   // Earlier pages are only offered while the whole log still fits the cap.
   bool get _canLoadEarlier =>
-      _firstIndex > 0 &&
-      (_lines?.length ?? 0) + _pageSize <= kLogLineCap;
+      _firstIndex > 0 && (_lines?.length ?? 0) + _pageSize <= kLogLineCap;
 
   void _scrollToEnd() {
     if (!_follow) {
