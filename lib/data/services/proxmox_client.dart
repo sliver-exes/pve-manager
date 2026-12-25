@@ -78,6 +78,7 @@ class ProxmoxClient {
       <String, Future<_GuestDiskUsage?>>{};
 
   static const Duration _requestTimeout = Duration(seconds: 12);
+  static const int _maxFailedTaskPolls = 3;
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
@@ -1045,7 +1046,8 @@ class ProxmoxClient {
   }
 
   /// Polls the task until it stops or [timeout] passes. Returns the last
-  /// status seen (still running when it timed out).
+  /// status seen (still running when it timed out). Up to three failed polls
+  /// in a row are ignored, since the task keeps running on the server.
   Future<TaskStatus> waitForTask(
     String node,
     String upid, {
@@ -1054,8 +1056,26 @@ class ProxmoxClient {
     void Function(TaskStatus status)? onStatus,
   }) async {
     final deadline = DateTime.now().add(timeout);
+    var failedPolls = 0;
     while (true) {
-      final status = await getTaskStatus(node, upid);
+      final TaskStatus status;
+      try {
+        status = await getTaskStatus(node, upid);
+      } on ProxmoxApiException catch (error) {
+        if (error.code == ProxmoxErrorCode.sessionExpired ||
+            ++failedPolls > _maxFailedTaskPolls) {
+          rethrow;
+        }
+        await Future<void>.delayed(interval);
+        continue;
+      } on Object {
+        if (++failedPolls > _maxFailedTaskPolls) {
+          rethrow;
+        }
+        await Future<void>.delayed(interval);
+        continue;
+      }
+      failedPolls = 0;
       onStatus?.call(status);
       if (!status.isRunning || !DateTime.now().isBefore(deadline)) {
         return status;

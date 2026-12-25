@@ -264,6 +264,51 @@ void main() {
       },
     );
 
+    test('polling survives a few failed status calls in a row', () async {
+      var polls = 0;
+      final (client, _) = await fixture((_) async {
+        polls++;
+        return polls <= 2
+            ? (500, 'boom')
+            : (200, {'status': 'stopped', 'exitstatus': 'OK'});
+      });
+      final status = await client.waitForTask(
+        'pve1',
+        'UPID:r',
+        interval: const Duration(milliseconds: 5),
+      );
+      expect(status.isOk, isTrue);
+      expect(polls, 3);
+    });
+
+    test('polling gives up after four failed status calls', () async {
+      var polls = 0;
+      final (client, _) = await fixture((_) async {
+        polls++;
+        return (500, 'boom');
+      });
+      await expectLater(
+        client.waitForTask(
+          'pve1',
+          'UPID:r',
+          interval: const Duration(milliseconds: 5),
+        ),
+        throwsA(isA<ProxmoxApiException>()),
+      );
+      expect(polls, 4);
+    });
+
+    test('a task that ends with warnings counts as done', () {
+      expect(
+        const TaskStatus(status: 'stopped', exitStatus: 'WARNINGS: 1').isOk,
+        isTrue,
+      );
+      expect(
+        const TaskStatus(status: 'running', exitStatus: 'WARNINGS: 1').isOk,
+        isFalse,
+      );
+    });
+
     test('a 403 is recognised as a permission error', () async {
       final (client, _) = await fixture(
         (_) async => (403, 'Permission check failed (/vms/101, VM.Snapshot)'),
