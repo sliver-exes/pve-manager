@@ -125,6 +125,11 @@ class ProxmoxClient {
   static const Duration _thermalRefreshAfter = Duration(seconds: 90);
   static const Duration _guestDiskRetryAfter = Duration(minutes: 10);
   static const int _guestDiskPreloadBatch = 4;
+  // SMART reads can spin up disks, so only a few run at once per node.
+  static const int _smartConcurrency = 3;
+  bool _closed = false;
+  Future<void> _thermalPreloadChain = Future<void>.value();
+  final Set<String> _thermalPreloadQueued = <String>{};
   static const Duration _guestAgentStatusTimeout = Duration(seconds: 3);
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
@@ -487,11 +492,21 @@ class ProxmoxClient {
               _now().difference(attemptedAt) < _thermalPreloadRetryAfter)) {
         continue;
       }
-      unawaited(
-        getNodeThermalState(node).catchError((Object _) {
-          return const NodeThermalState.empty();
-        }),
-      );
+      if (_closed || !_thermalPreloadQueued.add(node)) {
+        continue;
+      }
+      // One node after another so SMART reads never hit every node at once.
+      _thermalPreloadChain = _thermalPreloadChain.then((_) async {
+        try {
+          if (!_closed) {
+            await getNodeThermalState(node);
+          }
+        } on Object {
+          // SMART details are optional.
+        } finally {
+          _thermalPreloadQueued.remove(node);
+        }
+      });
     }
   }
 
@@ -516,6 +531,9 @@ class ProxmoxClient {
   }
 
   Future<void> preloadGuestDiskUsage(Iterable<PveResource> guests) async {
+    if (_closed) {
+      return;
+    }
     final pending = <PveResource>[];
 
     for (final guest in guests) {
@@ -539,6 +557,9 @@ class ProxmoxClient {
     }
 
     for (var i = 0; i < pending.length; i += _guestDiskPreloadBatch) {
+      if (_closed) {
+        return;
+      }
       final end = i + _guestDiskPreloadBatch > pending.length
           ? pending.length
           : i + _guestDiskPreloadBatch;
@@ -585,8 +606,12 @@ class ProxmoxClient {
         .whereType<Map<String, dynamic>>()
         .where((disk) => _diskDevicePath(disk).isNotEmpty)
         .toList();
-    final smartResults = await Future.wait(
-      disks.map((disk) async {
+    final smartResults = List<_PveDiskSmartResult?>.filled(disks.length, null);
+    var nextDisk = 0;
+    Future<void> smartWorker() async {
+      while (nextDisk < disks.length && !_closed) {
+        final index = nextDisk++;
+        final disk = disks[index];
         final device = _diskDevicePath(disk);
         try {
           final response = await _request(
@@ -594,15 +619,23 @@ class ProxmoxClient {
             '/nodes/$node/disks/smart',
             queryParameters: {'disk': device},
           );
-          return _PveDiskSmartResult(disk: disk, response: response);
+          smartResults[index] = _PveDiskSmartResult(
+            disk: disk,
+            response: response,
+          );
         } on Object {
-          return _PveDiskSmartResult(disk: disk);
+          smartResults[index] = _PveDiskSmartResult(disk: disk);
         }
-      }),
-    );
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < _smartConcurrency && i < disks.length; i++)
+        smartWorker(),
+    ]);
 
     final diskOutput = StringBuffer();
-    for (final result in smartResults) {
+    for (final result in smartResults.whereType<_PveDiskSmartResult>()) {
       _writePveDiskSmartOutput(diskOutput, result);
     }
     final diskThermalState = NodeThermalState.fromJson(diskOutput.toString());
@@ -776,16 +809,16 @@ class ProxmoxClient {
         _guestDiskUsageCache[key] = _Timed(usage);
         _guestDiskUsageFailedAt.remove(key);
       } else {
-        _guestDiskUsageFailedAt[key] = _now();
+        if (!_closed) _guestDiskUsageFailedAt[key] = _now();
       }
       return usage;
     } on ProxmoxApiException catch (error) {
       if (error.code != ProxmoxErrorCode.sessionExpired) {
-        _guestDiskUsageFailedAt[key] = _now();
+        if (!_closed) _guestDiskUsageFailedAt[key] = _now();
       }
       return _guestDiskUsageCache[key]?.value;
     } on Object {
-      _guestDiskUsageFailedAt[key] = _now();
+      if (!_closed) _guestDiskUsageFailedAt[key] = _now();
       return _guestDiskUsageCache[key]?.value;
     } finally {
       _guestDiskUsageRequests.remove(key);
@@ -1177,10 +1210,10 @@ class ProxmoxClient {
     void Function(TaskStatus status)? onStatus,
     bool Function()? isCancelled,
   }) async {
-    final deadline = DateTime.now().add(timeout);
+    final elapsed = Stopwatch()..start();
     var failedPolls = 0;
     while (true) {
-      if (isCancelled?.call() ?? false) {
+      if (_closed || (isCancelled?.call() ?? false)) {
         // The caller is gone; the task keeps running on the server.
         return const TaskStatus(status: 'running');
       }
@@ -1196,7 +1229,7 @@ class ProxmoxClient {
       }
       failedPolls = 0;
       onStatus?.call(status);
-      if (!status.isRunning || !DateTime.now().isBefore(deadline)) {
+      if (!status.isRunning || elapsed >= timeout) {
         return status;
       }
       await Future<void>.delayed(interval);
@@ -1529,8 +1562,15 @@ class ProxmoxClient {
   }
 
   void close() {
+    _closed = true;
     _nodeThermalStateCache.clear();
     _guestDiskUsageCache.clear();
+    _nodeThermalStateRequests.clear();
+    _guestDiskUsageRequests.clear();
+    _nodeThermalAttemptedAt.clear();
+    _guestDiskUsageFailedAt.clear();
+    _editSchemaCache.clear();
+    _thermalPreloadQueued.clear();
     _httpClient.close(force: true);
   }
 
