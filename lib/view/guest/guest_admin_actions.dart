@@ -38,6 +38,11 @@ Future<bool> runTaskWithFeedback(
       isCancelled: () => !context.mounted,
     );
     if (status.isRunning) {
+      if (!context.mounted) {
+        // Polling stopped because the screen is gone; the task keeps running
+        // on the server, so a timeout message would be wrong.
+        return false;
+      }
       say(l10n.snapshotTaskTimeout);
       return false;
     }
