@@ -18,17 +18,14 @@ void main() {
     final a = buildGlassTheme(
       brightness: Brightness.dark,
       accent: AccentChoice.cyan,
-      reduceTransparency: false,
     );
     final b = buildGlassTheme(
       brightness: Brightness.dark,
       accent: AccentChoice.cyan,
-      reduceTransparency: false,
     );
     final c = buildGlassTheme(
       brightness: Brightness.dark,
       accent: AccentChoice.purple,
-      reduceTransparency: false,
     );
     expect(identical(a, b), isTrue);
     expect(identical(a, c), isFalse);
@@ -102,7 +99,6 @@ void main() {
     final t = buildGlassTheme(
       brightness: Brightness.dark,
       accent: AccentChoice.crimson,
-      reduceTransparency: false,
     );
     expect(t.scaffoldBackgroundColor, BPalette.dark.bg);
     expect(t.colorScheme.surface, BPalette.dark.bg);

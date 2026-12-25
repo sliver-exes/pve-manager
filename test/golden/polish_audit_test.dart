@@ -197,7 +197,6 @@ void main() {
               theme: buildGlassTheme(
                 brightness: brightness,
                 accent: AccentChoice.crimson,
-                reduceTransparency: false,
               ),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,

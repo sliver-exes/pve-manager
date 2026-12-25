@@ -17,7 +17,6 @@ void main() {
         final t = buildGlassTheme(
           brightness: b,
           accent: accent,
-          reduceTransparency: false,
         );
         final s = t.colorScheme;
         expect(contrastRatio(s.primary, s.surface), greaterThanOrEqualTo(4.5));
@@ -49,7 +48,6 @@ void main() {
         theme: buildGlassTheme(
           brightness: Brightness.light,
           accent: AccentChoice.crimson,
-          reduceTransparency: false,
         ),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -83,7 +81,6 @@ void main() {
     final t = buildGlassTheme(
       brightness: Brightness.dark,
       accent: AccentChoice.cyan,
-      reduceTransparency: false,
     );
     expect(t.listTileTheme.minTileHeight, 48);
     expect(t.visualDensity, VisualDensity.compact);

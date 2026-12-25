@@ -2248,18 +2248,6 @@ abstract class AppLocalizations {
   /// **'Dynamic (Material You)'**
   String get accentDynamic;
 
-  /// No description provided for @reduceTransparencySetting.
-  ///
-  /// In en, this message translates to:
-  /// **'Reduce transparency'**
-  String get reduceTransparencySetting;
-
-  /// No description provided for @reduceTransparencySettingSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.'**
-  String get reduceTransparencySettingSubtitle;
-
   /// No description provided for @terminalScrollbackSetting.
   ///
   /// In en, this message translates to:

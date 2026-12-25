@@ -1219,13 +1219,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accentDynamic => 'Dynamic (Material You)';
 
   @override
-  String get reduceTransparencySetting => 'Reduce transparency';
-
-  @override
-  String get reduceTransparencySettingSubtitle =>
-      'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.';
-
-  @override
   String get terminalScrollbackSetting => 'Scrollback';
 
   @override

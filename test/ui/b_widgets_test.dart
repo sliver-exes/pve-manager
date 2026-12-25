@@ -23,7 +23,6 @@ Widget host(Widget child, {double scale = 1, Brightness b = Brightness.dark}) {
     theme: buildGlassTheme(
       brightness: b,
       accent: AccentChoice.crimson,
-      reduceTransparency: false,
     ),
     builder: (context, c) => MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
@@ -230,7 +229,6 @@ void main() {
         theme: buildGlassTheme(
           brightness: Brightness.dark,
           accent: AccentChoice.crimson,
-          reduceTransparency: false,
         ),
         home: Scaffold(
           body: Builder(

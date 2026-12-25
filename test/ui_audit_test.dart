@@ -13,7 +13,6 @@ import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 ThemeData theme(Brightness b) => buildGlassTheme(
   brightness: b,
   accent: AccentChoice.crimson,
-  reduceTransparency: false,
 );
 
 Widget app(Widget home, {Brightness b = Brightness.dark}) => MaterialApp(

@@ -113,6 +113,59 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('the refresh button comes back after a manual refresh and a '
+      'failed one tells the user', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final client = _Fake();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: StorageDetailScreen(
+          client: client,
+          storage: const PveResource(
+            id: 'storage/pve/local',
+            type: 'storage',
+            name: 'local',
+            node: 'pve',
+            status: 'available',
+            cpu: 0,
+            memoryUsed: 0,
+            memoryTotal: 0,
+            diskUsed: 0,
+            diskTotal: 0,
+          ),
+          autoRefreshIntervalListenable: ValueNotifier(
+            const Duration(seconds: 30),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    bool enabled() => tester
+        .widget<IconButton>(
+          find.widgetWithIcon(IconButton, Icons.refresh_rounded),
+        )
+        .onPressed !=
+        null;
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(enabled(), isTrue);
+    expect(find.byType(SnackBar), findsNothing);
+
+    client.failDetail = true;
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(enabled(), isTrue);
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _Fake extends ProxmoxClient {
@@ -129,6 +182,7 @@ class _Fake extends ProxmoxClient {
   var contentCalls = 0;
   var detailCalls = 0;
   var failContent = false;
+  var failDetail = false;
   var used = 10;
 
   @override
@@ -137,6 +191,9 @@ class _Fake extends ProxmoxClient {
     String storage,
   ) async {
     detailCalls += 1;
+    if (failDetail) {
+      throw Exception('storage offline');
+    }
     return PveStorageDetail(
       node: 'pve',
       status: PveStorageStatus(

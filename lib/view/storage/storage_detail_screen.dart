@@ -46,7 +46,10 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   RefreshScheduler? _scheduler;
   PveStorageDetail? _lastDetail;
   _StorageSection _section = _StorageSection.overview;
-  bool _isRefreshing = false;
+
+  /// True while a refresh runs. Only the AppBar button listens, so the tick
+  /// does not rebuild the screen.
+  final ValueNotifier<bool> _isRefreshing = ValueNotifier<bool>(false);
 
   /// What the overview last painted. The periodic tick rebuilds only when
   /// the fresh detail differs from it.
@@ -74,7 +77,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
       _section = _StorageSection.overview;
       _lastDetail = null;
       _shownFingerprint = null;
-      _isRefreshing = false;
+      _isRefreshing.value = false;
       _detailFuture = _loadDetail().then((d) {
         _shownFingerprint = _fingerprint(d);
         return d;
@@ -94,6 +97,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
     _scheduler?.stop();
+    _isRefreshing.dispose();
     super.dispose();
   }
 
@@ -153,11 +157,11 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   /// The periodic tick only refreshes the overview; listing a storage's
   /// volumes is heavy, so [content] is set by the user's own refresh.
   Future<bool?> _refresh({bool content = false}) async {
-    if (_isRefreshing) {
+    if (_isRefreshing.value) {
       return null;
     }
 
-    _isRefreshing = true;
+    _isRefreshing.value = true;
     final storage = widget.storage;
     final client = widget.client;
     final detailFuture = _loadDetail();
@@ -195,11 +199,19 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
         });
       }
       return true;
-    } on Object {
-      // FutureBuilder shows the error while keeping the last detail visible.
+    } on Object catch (error) {
+      // The FutureBuilder only shows an error when there is no detail yet, so
+      // tell the user about a failed manual refresh here.
+      if (content && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedError(context.l10n, error))),
+        );
+      }
       return false;
     } finally {
-      _isRefreshing = false;
+      if (mounted) {
+        _isRefreshing.value = false;
+      }
     }
   }
 
@@ -241,12 +253,15 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
         compact: widget.embedded,
         title: Text(widget.storage.name),
         actions: [
-          IconButton(
-            tooltip: l10n.refresh,
-            onPressed: _isRefreshing
-                ? null
-                : () => unawaited(_refresh(content: true)),
-            icon: const Icon(Icons.refresh_rounded),
+          ValueListenableBuilder<bool>(
+            valueListenable: _isRefreshing,
+            builder: (context, refreshing, _) => IconButton(
+              tooltip: l10n.refresh,
+              onPressed: refreshing
+                  ? null
+                  : () => unawaited(_refresh(content: true)),
+              icon: const Icon(Icons.refresh_rounded),
+            ),
           ),
         ],
       ),

@@ -32,7 +32,6 @@ class _PveManagerAppState extends State<PveManagerApp> {
   // The only preferences that change the ThemeData. Anything else (display
   // size, a saved value that did not change) must not rebuild the app root.
   AccentChoice _accent = AppPreferences.instance.accent;
-  bool _reduceTransparency = AppPreferences.instance.reduceTransparency;
 
   @override
   void initState() {
@@ -44,14 +43,11 @@ class _PveManagerAppState extends State<PveManagerApp> {
 
   void _onPrefs() {
     final prefs = AppPreferences.instance;
-    if (!mounted ||
-        (prefs.accent == _accent &&
-            prefs.reduceTransparency == _reduceTransparency)) {
+    if (!mounted || prefs.accent == _accent) {
       return;
     }
     setState(() {
       _accent = prefs.accent;
-      _reduceTransparency = prefs.reduceTransparency;
     });
   }
 
@@ -113,7 +109,6 @@ class _PveManagerAppState extends State<PveManagerApp> {
       buildGlassTheme(
         brightness: brightness,
         accent: _accent,
-        reduceTransparency: _reduceTransparency,
         dynamicScheme: dynamicScheme,
       );
 

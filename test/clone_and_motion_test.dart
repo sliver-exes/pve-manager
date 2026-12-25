@@ -28,7 +28,6 @@ Widget host(
   theme: buildGlassTheme(
     brightness: b,
     accent: AccentChoice.crimson,
-    reduceTransparency: false,
   ),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,

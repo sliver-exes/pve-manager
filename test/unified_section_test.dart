@@ -11,7 +11,6 @@ Widget host(Widget child) => MaterialApp(
   theme: buildGlassTheme(
     brightness: Brightness.dark,
     accent: AccentChoice.crimson,
-    reduceTransparency: false,
   ),
   home: Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [child])),
 );

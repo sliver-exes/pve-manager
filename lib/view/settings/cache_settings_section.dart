@@ -34,13 +34,21 @@ class _CacheSettingsSectionState extends State<CacheSettingsSection> {
   }
 
   Future<void> _clear() async {
-    await SnapshotCache.instance.clearAll();
-    await _refresh();
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.cacheCleared)));
+    String message;
+    try {
+      await SnapshotCache.instance.clearAll();
+      await _refresh();
+      if (!mounted) {
+        return;
+      }
+      message = context.l10n.cacheCleared;
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      message = localizedError(context.l10n, error);
     }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

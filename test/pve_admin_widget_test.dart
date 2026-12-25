@@ -138,7 +138,6 @@ Widget _host(Widget home) => MaterialApp(
   theme: buildGlassTheme(
     brightness: Brightness.dark,
     accent: AccentChoice.crimson,
-    reduceTransparency: false,
   ),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
