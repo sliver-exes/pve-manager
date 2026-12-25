@@ -45,7 +45,9 @@ class ProxmoxClient {
     this.apiTokenId = '',
     this.apiTokenSecret = '',
     this.ignoreCertificateErrors = false,
-  }) : _httpClient = HttpClient() {
+    DateTime Function()? now,
+  }) : _httpClient = HttpClient(),
+       _now = now ?? DateTime.now {
     _httpClient.connectionTimeout = const Duration(seconds: 15);
     // One keep-alive client per server: connections stay open between the
     // periodic refreshes instead of redoing the TLS handshake every time.
@@ -64,6 +66,7 @@ class ProxmoxClient {
   final String apiTokenSecret;
   final bool ignoreCertificateErrors;
   final HttpClient _httpClient;
+  final DateTime Function() _now;
   String? _ticket;
   String? _csrfToken;
   bool _apiTokenAuthenticated = false;
@@ -72,6 +75,7 @@ class ProxmoxClient {
       <String, NodeThermalState>{};
   final Map<String, Future<NodeThermalState>> _nodeThermalStateRequests =
       <String, Future<NodeThermalState>>{};
+  final Map<String, DateTime> _nodeThermalAttemptedAt = <String, DateTime>{};
   final Map<String, _GuestDiskUsage> _guestDiskUsageCache =
       <String, _GuestDiskUsage>{};
   final Map<String, Future<_GuestDiskUsage?>> _guestDiskUsageRequests =
@@ -79,6 +83,8 @@ class ProxmoxClient {
 
   static const Duration _requestTimeout = Duration(seconds: 12);
   static const int _maxFailedTaskPolls = 3;
+  static const Duration _thermalPreloadRetryAfter = Duration(minutes: 10);
+  static const Duration _thermalRefreshAfter = Duration(seconds: 90);
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
@@ -123,6 +129,7 @@ class ProxmoxClient {
         apiTokenId: apiTokenId,
         apiTokenSecret: apiTokenSecret,
         ignoreCertificateErrors: ignoreCertificateErrors,
+        now: _now,
       )
       .._ticket = _ticket
       .._csrfToken = _csrfToken
@@ -384,9 +391,14 @@ class ProxmoxClient {
     return status;
   }
 
-  Future<NodeThermalState> getNodeThermalState(String node) async {
+  /// Returns the cached reading unless [refresh] is set. Concurrent calls
+  /// share one request.
+  Future<NodeThermalState> getNodeThermalState(
+    String node, {
+    bool refresh = false,
+  }) async {
     final cached = _nodeThermalStateCache[node];
-    if (cached != null && !cached.isEmpty) {
+    if (!refresh && cached != null && !cached.isEmpty) {
       return cached;
     }
 
@@ -408,6 +420,14 @@ class ProxmoxClient {
     return cached;
   }
 
+  /// True when the node was never queried or the last attempt (successful
+  /// or not) is older than the refresh interval.
+  bool isNodeThermalStateStale(String node) {
+    final attemptedAt = _nodeThermalAttemptedAt[node];
+    return attemptedAt == null ||
+        _now().difference(attemptedAt) >= _thermalRefreshAfter;
+  }
+
   void preloadNodeThermalStates(Iterable<String> nodes) {
     final uniqueNodes = nodes
         .map((node) => node.trim())
@@ -415,8 +435,11 @@ class ProxmoxClient {
         .toSet();
 
     for (final node in uniqueNodes) {
+      final attemptedAt = _nodeThermalAttemptedAt[node];
       if (_nodeThermalStateCache.containsKey(node) ||
-          _nodeThermalStateRequests.containsKey(node)) {
+          _nodeThermalStateRequests.containsKey(node) ||
+          (attemptedAt != null &&
+              _now().difference(attemptedAt) < _thermalPreloadRetryAfter)) {
         continue;
       }
       unawaited(
@@ -488,6 +511,7 @@ class ProxmoxClient {
       }
       return thermalState;
     } finally {
+      _nodeThermalAttemptedAt[node] = _now();
       _nodeThermalStateRequests.remove(node);
     }
   }

@@ -1003,6 +1003,89 @@ void main() {
     expect(lines.last, 1);
   });
 
+  group('thermal cache', () {
+    late HttpServer server;
+    late Map<String, int> hits;
+    late bool hasSensors;
+    late DateTime clock;
+    late ProxmoxClient client;
+
+    setUp(() async {
+      hits = <String, int>{};
+      hasSensors = false;
+      clock = DateTime(2026, 1, 1);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        hits.update(request.uri.path, (n) => n + 1, ifAbsent: () => 1);
+        request.response.headers.contentType = ContentType.json;
+        switch (request.uri.path) {
+          case '/api2/json/access/permissions':
+            request.response.write(jsonEncode({'data': {}}));
+          case '/api2/json/nodes/pve/status':
+            request.response.write(
+              jsonEncode({
+                'data': {
+                  if (hasSensors)
+                    'thermalstate': {
+                      'Package id 0': {'temp1_input': 48},
+                    },
+                },
+              }),
+            );
+          case '/api2/json/nodes/pve/disks/list':
+            request.response.write(jsonEncode({'data': []}));
+          default:
+            request.response.statusCode = HttpStatus.notFound;
+            request.response.write(jsonEncode({'message': 'not found'}));
+        }
+        await request.response.close();
+      });
+      client = ProxmoxClient(
+        origin: 'http://${server.address.address}:${server.port}',
+        username: 'root',
+        password: '',
+        authMode: ProxmoxAuthMode.apiToken,
+        apiTokenId: 'mobile',
+        apiTokenSecret: 'token-secret',
+        now: () => clock,
+      );
+      await client.login();
+    });
+
+    tearDown(() async {
+      client.close();
+      await server.close(force: true);
+    });
+
+    test('an empty result is not queried again on every preload', () async {
+      client.preloadNodeThermalStates(['pve']);
+      await client.getNodeThermalState('pve');
+      client.preloadNodeThermalStates(['pve']);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(hits['/api2/json/nodes/pve/disks/list'], 1);
+
+      clock = clock.add(const Duration(minutes: 11));
+      client.preloadNodeThermalStates(['pve']);
+      await client.getNodeThermalState('pve');
+      expect(hits['/api2/json/nodes/pve/disks/list'], 2);
+    });
+
+    test('a cached reading is refetched only when asked to refresh', () async {
+      hasSensors = true;
+      expect(client.isNodeThermalStateStale('pve'), isTrue);
+      await client.getNodeThermalState('pve');
+      await client.getNodeThermalState('pve');
+      expect(hits['/api2/json/nodes/pve/status'], 1);
+      expect(client.isNodeThermalStateStale('pve'), isFalse);
+
+      clock = clock.add(const Duration(seconds: 91));
+      expect(client.isNodeThermalStateStale('pve'), isTrue);
+      await client.getNodeThermalState('pve', refresh: true);
+      expect(hits['/api2/json/nodes/pve/status'], 2);
+      expect(client.isNodeThermalStateStale('pve'), isFalse);
+    });
+  });
+
   group('expired ticket', () {
     late HttpServer server;
     late String validTicket;
