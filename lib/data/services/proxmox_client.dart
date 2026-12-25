@@ -26,15 +26,21 @@ import 'package:pve_manager/data/models/pve_storage.dart';
 import 'package:pve_manager/data/services/error_messages.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 
-/// Responses above [kIsolateJsonThreshold] characters (big task logs, long
-/// guest lists) are parsed on a worker isolate so the UI thread keeps drawing.
+/// Response bodies above [kIsolateJsonThreshold] bytes (big task logs, long
+/// guest lists) are UTF-8 decoded and parsed on a worker isolate so the UI
+/// thread keeps drawing. The bytes move by [TransferableTypedData], so the
+/// body is neither copied into the worker nor turned into a big string first.
 const kIsolateJsonThreshold = 64 * 1024;
 
-Future<Object?> decodeJsonOffThread(String content) {
-  if (content.length < kIsolateJsonThreshold) {
-    return Future.value(jsonDecode(content));
+Future<Object?> decodeJsonBytesOffThread(Uint8List bytes) {
+  if (bytes.length <= kIsolateJsonThreshold) {
+    return Future.value(jsonDecode(utf8.decode(bytes)));
   }
-  return Isolate.run(() => jsonDecode(content) as Object?);
+  final transferable = TransferableTypedData.fromList([bytes]);
+  return Isolate.run(
+    () => jsonDecode(utf8.decode(transferable.materialize().asUint8List()))
+        as Object?,
+  );
 }
 
 /// A cached value that remembers how long ago it was stored.
@@ -70,7 +76,7 @@ class ProxmoxClient {
     _httpClient.idleTimeout = const Duration(seconds: 90);
     _httpClient.badCertificateCallback =
         (X509Certificate cert, String host, int port) =>
-            acceptCertificate(cert);
+            acceptCertificate(cert, host: host);
   }
 
   final String origin;
@@ -106,6 +112,10 @@ class ProxmoxClient {
   String? _csrfToken;
   DateTime? _ticketIssuedAt;
   Future<bool>? _sessionRefresh;
+  DateTime? _renewFailedAt;
+  bool _reauthRequired = false;
+  final StreamController<void> _reauthRequests =
+      StreamController<void>.broadcast();
   bool _apiTokenAuthenticated = false;
   final Map<String, _Timed<NodeThermalState>> _nodeThermalStateCache =
       <String, _Timed<NodeThermalState>>{};
@@ -132,6 +142,18 @@ class ProxmoxClient {
   Future<void> _thermalPreloadChain = Future<void>.value();
   final Set<String> _thermalPreloadQueued = <String>{};
   static const Duration _guestAgentStatusTimeout = Duration(seconds: 3);
+
+  /// After a failed renewal no new login is tried for this long, so a dead
+  /// ticket cannot turn every poll into a password attempt.
+  static const Duration renewCooldown = Duration(seconds: 30);
+
+  /// True when the session cannot be renewed without the user, for example a
+  /// TFA account whose ticket ran out. The UI routes this to its TFA dialog;
+  /// it clears again after the next successful login.
+  bool get reauthRequired => _reauthRequired;
+
+  /// Fires once each time [reauthRequired] turns true.
+  Stream<void> get reauthRequests => _reauthRequests.stream;
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
@@ -160,6 +182,21 @@ class ProxmoxClient {
       HttpHeaders.cookieHeader: 'PVEAuthCookie=$authCookieValue',
       'CSRFPreventionToken': ?_csrfToken,
     };
+  }
+
+  /// Like [consoleAuthenticationHeaders], but first renews a ticket that is
+  /// close to its two hour end, so a long console keeps working when noVNC
+  /// reconnects. A renewal that needs the user (TFA) keeps the old ticket and
+  /// raises [reauthRequired] instead of failing the connection.
+  Future<Map<String, String>> consoleAuthenticationHeadersRenewed() async {
+    if (!usesApiToken && _ticketNeedsRenewal) {
+      try {
+        await _refreshSession();
+      } on ProxmoxTfaRequiredException {
+        // reauthRequired is set; the current ticket may still be accepted.
+      }
+    }
+    return consoleAuthenticationHeaders;
   }
 
   ProxmoxClient forkSession() {
@@ -1544,26 +1581,20 @@ class ProxmoxClient {
   /// Largest response body the client accepts. A real cluster answer is far
   /// below this; the cap stops a hostile host from streaming the app out of
   /// memory inside the request timeout.
-  static const int _maxResponseBytes = 24 * 1024 * 1024;
+  static const int maxResponseBytes = 32 * 1024 * 1024;
 
-  Future<String> _readCappedBody(HttpClientResponse response) async {
-    if (response.contentLength > _maxResponseBytes) {
-      throw ProxmoxApiException(
-        ProxmoxErrorCode.requestFailed,
-        values: {'statusCode': response.statusCode},
-      );
+  Future<Uint8List> _readCappedBody(HttpClientResponse response) async {
+    if (response.contentLength > maxResponseBytes) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.responseTooLarge);
     }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in response) {
       bytes.add(chunk);
-      if (bytes.length > _maxResponseBytes) {
-        throw ProxmoxApiException(
-          ProxmoxErrorCode.requestFailed,
-          values: {'statusCode': response.statusCode},
-        );
+      if (bytes.length > maxResponseBytes) {
+        throw const ProxmoxApiException(ProxmoxErrorCode.responseTooLarge);
       }
     }
-    return utf8.decode(bytes.takeBytes());
+    return bytes.takeBytes();
   }
 
   Future<_ApiResponse> _getWithParameterFallback(
@@ -1592,6 +1623,7 @@ class ProxmoxClient {
     _csrfToken = null;
     _ticketIssuedAt = null;
     _apiTokenAuthenticated = false;
+    unawaited(_reauthRequests.close());
     _nodeThermalStateCache.clear();
     _guestDiskUsageCache.clear();
     _nodeThermalStateRequests.clear();
@@ -1635,7 +1667,12 @@ class ProxmoxClient {
     }
     final usesSessionTicket = needsAuth && authTicket == null && !usesApiToken;
     if (usesSessionTicket && _ticketNeedsRenewal) {
-      await _refreshSession();
+      try {
+        await _refreshSession();
+      } on ProxmoxTfaRequiredException {
+        // The old ticket may still be valid; the request tries it and
+        // reauthRequired already tells the UI to ask for the code.
+      }
     }
     final sentTicket = _ticket;
 
@@ -1653,6 +1690,7 @@ class ProxmoxClient {
       return send();
     }
 
+    var retried = false;
     try {
       try {
         return await send();
@@ -1662,10 +1700,13 @@ class ProxmoxClient {
           rethrow;
         }
       }
+      retried = true;
       return await send();
     } on ProxmoxApiException catch (error) {
+      // A ticket that was just issued and still gets a 401 is dead too, so
+      // after a retry it is cleared even though it differs from sentTicket.
       if (error.code == ProxmoxErrorCode.sessionExpired &&
-          _ticket == sentTicket) {
+          (retried || _ticket == sentTicket)) {
         _ticket = null;
         _csrfToken = null;
       }
@@ -1758,7 +1799,7 @@ class ProxmoxClient {
     }
 
     final HttpClientResponse response;
-    final String content;
+    final Uint8List content;
     try {
       response = await request.close().timeout(timeout);
       content = await _readCappedBody(response).timeout(timeout);
@@ -1796,9 +1837,15 @@ class ProxmoxClient {
     try {
       decoded = content.isEmpty
           ? <String, dynamic>{}
-          : await decodeJsonOffThread(content);
+          : await decodeJsonBytesOffThread(content);
     } on FormatException {
-      throw nonJsonResponseException(uri, response, content);
+      // Only the head of the body is shown, so decode just that much.
+      final head = content.length > 4096 ? content.sublist(0, 4096) : content;
+      throw nonJsonResponseException(
+        uri,
+        response,
+        utf8.decode(head, allowMalformed: true),
+      );
     }
 
     if (decoded is! Map<String, dynamic>) {
@@ -1854,6 +1901,8 @@ class ProxmoxClient {
     _ticket = ticket;
     _csrfToken = csrfToken;
     _ticketIssuedAt = _now();
+    _renewFailedAt = null;
+    _reauthRequired = false;
   }
 
   bool get _ticketNeedsRenewal {
@@ -1870,6 +1919,10 @@ class ProxmoxClient {
     final current = _ticket;
     if (failedTicket != null && current != null && current != failedTicket) {
       return Future.value(true);
+    }
+    final failedAt = _renewFailedAt;
+    if (failedAt != null && _now().difference(failedAt) < renewCooldown) {
+      return Future.value(false);
     }
     return _sessionRefresh ??= _renewSession().whenComplete(() {
       _sessionRefresh = null;
@@ -1898,12 +1951,21 @@ class ProxmoxClient {
       }
     }
     if (password.isEmpty) {
+      _renewFailedAt = _now();
       return false;
     }
     try {
       await login();
       return true;
+    } on ProxmoxTfaRequiredException {
+      _renewFailedAt = _now();
+      if (!_reauthRequired && !_closed) {
+        _reauthRequired = true;
+        _reauthRequests.add(null);
+      }
+      rethrow;
     } on Object {
+      _renewFailedAt = _now();
       return false;
     }
   }
@@ -1959,12 +2021,17 @@ class ProxmoxClient {
       ..connectionTimeout = const Duration(seconds: 15)
       ..badCertificateCallback =
           (X509Certificate cert, String host, int port) =>
-              acceptCertificate(cert);
+              acceptCertificate(cert, host: host);
   }
 
   /// Decides on a certificate the system does not trust: only the pinned
   /// one passes, and only when the server allows self-signed certificates.
-  bool acceptCertificate(X509Certificate cert) {
+  /// When the callback reports a [host], it must be this server's own host:
+  /// a pin is never adopted or matched for any other host.
+  bool acceptCertificate(X509Certificate cert, {String? host}) {
+    if (host != null && host.toLowerCase() != this.host.toLowerCase()) {
+      return false;
+    }
     final fingerprint = certificateFingerprint(cert.der);
     switch (judgeCertificate(
       ignoreErrors: ignoreCertificateErrors,

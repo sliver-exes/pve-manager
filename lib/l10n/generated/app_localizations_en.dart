@@ -801,6 +801,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'The response is not valid JSON. Check that the address points to the Proxmox API.';
 
   @override
+  String get httpError =>
+      'The server sent a malformed HTTP response. Check that the address points to the Proxmox API.';
+
+  @override
+  String get webSocketError =>
+      'The console connection was interrupted. Close the console and open it again.';
+
+  @override
+  String get tlsError =>
+      'A secure connection could not be established. Check the certificate settings and retry.';
+
+  @override
+  String get responseTooLarge =>
+      'The server response is too large to load (over 32 MiB).';
+
+  @override
   String get sessionExpired => 'Session expired. Log in again.';
 
   @override

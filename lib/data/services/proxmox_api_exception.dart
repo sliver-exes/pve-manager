@@ -18,6 +18,7 @@ enum ProxmoxErrorCode {
   consoleOpenFailed,
   apiTokenWebConsoleUnsupported,
   platformConsoleUnsupported,
+  responseTooLarge,
 }
 
 class ProxmoxApiException implements Exception {
@@ -67,6 +68,7 @@ class ProxmoxApiException implements Exception {
         l10n.apiTokenWebConsoleUnsupported,
       ProxmoxErrorCode.platformConsoleUnsupported =>
         l10n.platformConsoleUnsupported,
+      ProxmoxErrorCode.responseTooLarge => l10n.responseTooLarge,
     };
   }
 

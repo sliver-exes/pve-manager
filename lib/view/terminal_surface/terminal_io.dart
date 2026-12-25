@@ -254,7 +254,9 @@ class TerminalIo {
     if (!isConnected() || _disposed) {
       return;
     }
-    sendFrame(terminalInputFrame(data));
+    for (final chunk in splitTerminalInput(data)) {
+      sendFrame(terminalInputFrame(chunk));
+    }
   }
 
   void sendResize(int columns, int rows) {
