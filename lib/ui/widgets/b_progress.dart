@@ -12,7 +12,21 @@ class BProgress extends StatelessWidget {
     this.color,
     this.height = 6,
     this.duration = const Duration(milliseconds: 400),
-  });
+  }) : indeterminate = false;
+
+  /// A bar for work of unknown length: a short segment slides along the
+  /// track. One controller drives a repaint-only painter (no rebuilds); with
+  /// reduced motion the segment stays still.
+  const BProgress.indeterminate({
+    super.key,
+    this.color,
+    this.height = 6,
+  })  : value = null,
+        duration = Duration.zero,
+        indeterminate = true;
+
+  /// True for [BProgress.indeterminate].
+  final bool indeterminate;
 
   /// 0..1, or null for an empty track.
   final double? value;
@@ -26,6 +40,14 @@ class BProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = context.b;
     final fill = color ?? b.accent;
+    if (indeterminate) {
+      return _BIndeterminateBar(
+        fill: fill,
+        track: b.track,
+        height: height,
+        animate: !MediaQuery.disableAnimationsOf(context),
+      );
+    }
     final target = (value ?? 0).clamp(0.0, 1.0);
     final d = MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
     return RepaintBoundary(
@@ -77,4 +99,110 @@ class BBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(BBarPainter old) =>
       old.value != value || old.fill != fill || old.track != track;
+}
+
+class _BIndeterminateBar extends StatefulWidget {
+  const _BIndeterminateBar({
+    required this.fill,
+    required this.track,
+    required this.height,
+    required this.animate,
+  });
+
+  final Color fill;
+  final Color track;
+  final double height;
+  final bool animate;
+
+  @override
+  State<_BIndeterminateBar> createState() => _BIndeterminateBarState();
+}
+
+class _BIndeterminateBarState extends State<_BIndeterminateBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_BIndeterminateBar old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    if (widget.animate) {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: SizedBox(
+        height: widget.height,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: BIndeterminatePainter(
+            progress: _controller,
+            fill: widget.fill,
+            track: widget.track,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Track plus a segment 40 % of the width that slides from off the left edge
+/// to off the right edge, clipped to the track.
+class BIndeterminatePainter extends CustomPainter {
+  BIndeterminatePainter({
+    required this.progress,
+    required this.fill,
+    required this.track,
+  }) : super(repaint: progress);
+
+  final Animation<double> progress;
+  final Color fill;
+  final Color track;
+
+  static const double segment = 0.4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Radius.circular(size.height / 2);
+    final bar = RRect.fromRectAndRadius(Offset.zero & size, r);
+    canvas.drawRRect(bar, Paint()..color = track);
+    final w = size.width * segment;
+    final x = -w + (size.width + w) * Curves.easeInOut.transform(progress.value);
+    canvas.save();
+    canvas.clipRRect(bar);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(x, 0, w, size.height), r),
+      Paint()..color = fill,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(BIndeterminatePainter old) =>
+      old.fill != fill || old.track != track;
 }
