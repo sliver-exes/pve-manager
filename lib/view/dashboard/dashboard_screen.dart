@@ -55,6 +55,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   RefreshScheduler? _scheduler;
   bool _isSnapshotLoading = false;
   PveSnapshot? _lastSnapshot;
+
+  /// Fingerprint of [_lastSnapshot], encoded once per load instead of once per
+  /// comparison. Null until the first live load (a cache seed has none).
+  String? _lastFingerprint;
+  String? _savedFingerprint;
+  DateTime? _savedAt;
   DateTime? _lastUpdated;
   int _failures = 0;
   bool _loadedThisSession = false;
@@ -227,17 +233,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
       nodePermissionDenied: snapshot.nodePermissionDenied,
       storagePermissionDenied: snapshot.storagePermissionDenied,
     );
+    final fingerprint = snapshotWithNodeUsage.fingerprint;
     _lastSnapshot = snapshotWithNodeUsage;
+    _lastFingerprint = fingerprint;
     _lastUpdated = DateTime.now();
-    unawaited(
-      SnapshotCache.instance
-          .save(
-            widget.client.origin,
-            widget.client.username,
-            snapshotWithNodeUsage,
-          )
-          .catchError((Object _) {}),
-    );
+    // The cache write is a full encode plus a prefs write, so skip it when the
+    // numbers did not change since the last save.
+    // Still refresh the stored timestamp now and then so the entry does not age
+    // out of SnapshotCache.maxAge while the cluster sits unchanged.
+    final now = DateTime.now();
+    final savedAt = _savedAt;
+    if (fingerprint != _savedFingerprint ||
+        savedAt == null ||
+        now.difference(savedAt) > const Duration(minutes: 10)) {
+      _savedFingerprint = fingerprint;
+      _savedAt = now;
+      unawaited(
+        SnapshotCache.instance
+            .save(
+              widget.client.origin,
+              widget.client.username,
+              snapshotWithNodeUsage,
+            )
+            .catchError((Object _) {
+              _savedFingerprint = null;
+            }),
+      );
+    }
     return snapshotWithNodeUsage;
   }
 
@@ -376,14 +398,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     // A background refresh keeps the screen as is and rebuilds only when the
     // numbers actually changed.
-    final before = shown.fingerprint;
+    final before = _lastFingerprint ?? shown.fingerprint;
     PveSnapshot? fresh;
     try {
       fresh = await future;
     } on Object {
       fresh = null;
     }
-    if (mounted && fresh != null && fresh.fingerprint != before) {
+    if (mounted && fresh != null && _lastFingerprint != before) {
       setState(() {
         _snapshotFuture = future;
       });
