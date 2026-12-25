@@ -27,24 +27,23 @@ class ServerRepository {
   Future<List<PveServerConfig>> getServers() async {
     final db = await _openDatabase();
     final rows = await db.query('servers', orderBy: 'updated_at DESC, id DESC');
-    final servers = <PveServerConfig>[];
-    for (final row in rows) {
-      final server = PveServerConfig.fromMap(row);
-      final id = server.id;
-      if (id == null) {
-        servers.add(server);
-        continue;
-      }
-
-      final credentials = await _readCredentials(id);
-      servers.add(
-        server.copyWith(
-          password: credentials.password ?? server.password,
-          apiTokenSecret: credentials.apiTokenSecret ?? server.apiTokenSecret,
-        ),
-      );
-    }
-    return servers;
+    final parsed = [for (final row in rows) PveServerConfig.fromMap(row)];
+    // One round trip for all secrets instead of two per server.
+    final secrets = parsed.any((s) => s.id != null)
+        ? await _secureStorage.readAll()
+        : const <String, String>{};
+    return [
+      for (final server in parsed)
+        if (server.id == null)
+          server
+        else
+          server.copyWith(
+            password: secrets[_passwordKey(server.id!)] ?? server.password,
+            apiTokenSecret:
+                secrets[_apiTokenSecretKey(server.id!)] ??
+                server.apiTokenSecret,
+          ),
+    ];
   }
 
   Future<PveServerConfig> saveServer(PveServerConfig server) async {

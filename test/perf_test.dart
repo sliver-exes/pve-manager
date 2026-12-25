@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -171,6 +172,14 @@ void main() {
       await t.pump(const Duration(seconds: 10));
       expect(calls, 1);
       s.stop();
+    });
+  });
+
+  group('PveSnapshot.fingerprint', () {
+    test('is memoized and equals the encoded cache json', () {
+      final snap = sample();
+      expect(snap.fingerprint, jsonEncode(snap.toCacheJson()));
+      expect(identical(snap.fingerprint, snap.fingerprint), isTrue);
     });
   });
 

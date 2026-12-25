@@ -97,6 +97,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
     _scheduler?.stop();
+    final pending = _pendingCacheSave;
+    if (pending != null) {
+      _writeSnapshotCache(pending, DateTime.now());
+    }
     widget.client.close();
     super.dispose();
   }
@@ -229,16 +233,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
     _lastSnapshot = snapshotWithNodeUsage;
     _lastUpdated = DateTime.now();
+    _saveSnapshotCache(snapshotWithNodeUsage);
+    return snapshotWithNodeUsage;
+  }
+
+  static const _cacheSaveGap = Duration(seconds: 60);
+  String? _savedFingerprint;
+  DateTime? _savedAt;
+  PveSnapshot? _pendingCacheSave;
+
+  /// Writes the offline copy only when the numbers changed, and at most once
+  /// per [_cacheSaveGap]. A change that arrives inside the gap is kept and
+  /// written on dispose.
+  void _saveSnapshotCache(PveSnapshot snapshot) {
+    final now = DateTime.now();
+    final lastAt = _savedAt;
+    final changed = snapshot.fingerprint != _savedFingerprint;
+    // An unchanged copy is only rewritten to refresh its age stamp.
+    final gap = changed ? _cacheSaveGap : const Duration(hours: 1);
+    final due = lastAt == null || now.difference(lastAt) >= gap;
+    if (!due) {
+      _pendingCacheSave = changed ? snapshot : null;
+      return;
+    }
+    _writeSnapshotCache(snapshot, now);
+  }
+
+  void _writeSnapshotCache(PveSnapshot snapshot, DateTime now) {
+    _savedFingerprint = snapshot.fingerprint;
+    _savedAt = now;
+    _pendingCacheSave = null;
     unawaited(
       SnapshotCache.instance
-          .save(
-            widget.client.origin,
-            widget.client.username,
-            snapshotWithNodeUsage,
-          )
+          .save(widget.client.origin, widget.client.username, snapshot)
           .catchError((Object _) {}),
     );
-    return snapshotWithNodeUsage;
   }
 
   Future<_ResourcesLoadResult> _loadResources() async {
