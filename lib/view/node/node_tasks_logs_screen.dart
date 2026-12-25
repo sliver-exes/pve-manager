@@ -14,11 +14,13 @@ import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
+import 'package:pve_manager/view/node/task_row.dart';
 
 /// Most log entries kept in memory; paging stops once the list is this long.
 const int kLogEntryCap = 2000;
@@ -572,48 +574,10 @@ class _TaskList extends StatelessWidget {
                   padding: pageScrollPadding(context),
                   itemCount: tasks.length,
                   itemBuilder: (context, index) =>
-                      _TaskRow(task: tasks[index], onOpen: onOpen),
+                      TaskRow(task: tasks[index], onOpen: onOpen),
                 ),
         ),
       ],
-    );
-  }
-}
-
-class _TaskRow extends StatelessWidget {
-  const _TaskRow({required this.task, required this.onOpen});
-
-  final NodeTask task;
-  final ValueChanged<NodeTask> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final status = task.isRunning ? 'running' : task.status;
-    final color = switch (status) {
-      'running' || 'OK' => GlassStatusColors.running,
-      final String w when w.startsWith('WARNINGS') => GlassStatusColors.warning,
-      _ => GlassStatusColors.error,
-    };
-    return BRow(
-      onTap: () => onOpen(task),
-      onLongPress: () => copyToClipboard(context, task.upid),
-      leading: BStatusDot(color: color),
-      title: Text(task.type),
-      subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),
-      // Capped so a long status at a large text scale wraps instead of
-      // squeezing the title to nothing.
-      trailing: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-        ),
-        child: Text(
-          localizedStatus(context.l10n, status),
-          style: Theme.of(context).textTheme.bodySmall,
-          textAlign: TextAlign.end,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
     );
   }
 }
@@ -628,6 +592,7 @@ class _LogList extends StatelessWidget {
     final base = Theme.of(context).textTheme.bodySmall!.copyWith(
       fontFamily: kMonoFamily,
     );
+    final p = context.b;
     return SelectionArea(
       child: ListView.builder(
         padding: pageScrollPadding(context),
@@ -640,8 +605,8 @@ class _LogList extends StatelessWidget {
               log.text,
               style: base.copyWith(
                 color: switch (log.severity) {
-                  LogSeverity.error => GlassStatusColors.error,
-                  LogSeverity.warning => GlassStatusColors.warning,
+                  LogSeverity.error => p.bad,
+                  LogSeverity.warning => p.warn,
                   LogSeverity.normal => null,
                 },
               ),
