@@ -236,6 +236,26 @@ class TerminalIo {
     }
   }
 
+  /// Forgets everything of the previous session, before a reconnect: bytes
+  /// still waiting for a frame, a cut-off multi-byte character, the prompt
+  /// setup suppressor and its timers. Without it a dead socket's tail is
+  /// glued to the new shell's first output.
+  void resetSession() {
+    _outputFlushTimer?.cancel();
+    _outputFlushTimer = null;
+    _suppressTimer?.cancel();
+    _suppressTimer = null;
+    _promptCapTimer?.cancel();
+    _promptCapTimer = null;
+    _promptInjector = null;
+    _pendingOutput.clear();
+    _carry = Uint8List(0);
+    suppressor.flush();
+    _recentOutput = '';
+    _pendingInput.clear();
+    _inputFlushScheduled = false;
+  }
+
   /// Local text for the display only (for example a line break on reconnect).
   void writeLocal(String text) => surface.writeOutput(text);
 

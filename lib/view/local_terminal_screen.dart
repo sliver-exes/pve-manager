@@ -471,6 +471,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
         return;
       }
       _lastStty = null;
+      _io.resetSession();
       _io.writeLocal(terminalModeReset);
       _io.writeLocal('\r\n');
       await _connect();
