@@ -258,11 +258,15 @@ void main() {
       );
       await tester.pumpWidget(
         app(
-          NodeGrid(
-            nodes: const [node],
-            permissionDenied: false,
-            onNodeTap: (_) {},
-            serverOrigin: 'https://pve:8006',
+          CustomScrollView(
+            slivers: [
+              NodeGrid(
+                nodes: const [node],
+                permissionDenied: false,
+                onNodeTap: (_) {},
+                serverOrigin: 'https://pve:8006',
+              ),
+            ],
           ),
         ),
       );
