@@ -52,6 +52,7 @@ void main() {
       'terminal_extra_keys_bar': 'auto',
     });
     final repo = AppSettingsRepository.instance;
+    await repo.migrateLegacyDefaults();
     expect(await repo.getExtraKeysBarMode(), ExtraKeysBarMode.always);
     await repo.setExtraKeysBarMode(ExtraKeysBarMode.auto);
     expect(await repo.getExtraKeysBarMode(), ExtraKeysBarMode.auto);

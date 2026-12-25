@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pve_manager/ui/tokens.dart';
 import 'package:xterm/xterm.dart';
 
 const double terminalShortcutCellExtent = 42;
 const double terminalShortcutIconSize = 18;
 
 const TextStyle terminalShortcutLabelStyle = TextStyle(
+  fontFamily: kMonoFamily,
   fontSize: 12,
   fontWeight: FontWeight.w700,
   letterSpacing: 0,
@@ -32,17 +34,21 @@ Color terminalShortcutTileForegroundColor(
   return active ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant;
 }
 
-/// Follows the app colour scheme (the original behaviour).
+/// The app palette, always on the dark surface: terminals stay dark in the
+/// light app theme, because the One-Dark ANSI colours below have no usable
+/// contrast on a light background.
 TerminalTheme buildAppTerminalTheme(ColorScheme colorScheme) {
-  final background = terminalConsoleBackgroundColor(colorScheme);
-  final foreground = colorScheme.onSurface;
+  const palette = BPalette.dark;
+  final background = palette.bg;
+  final foreground = palette.fg;
 
   return TerminalTheme(
     cursor: colorScheme.primary,
     selection: colorScheme.primary.withValues(alpha: 0.24),
     foreground: foreground,
     background: background,
-    black: const Color(0xff141210),
+    // Lifted off the background so ANSI black text stays readable.
+    black: Color.alphaBlend(foreground.withValues(alpha: 0.25), background),
     red: const Color(0xffe06c75),
     green: const Color(0xff98c379),
     yellow: const Color(0xffd19a66),
@@ -51,7 +57,7 @@ TerminalTheme buildAppTerminalTheme(ColorScheme colorScheme) {
     cyan: const Color(0xff56b6c2),
     white: foreground,
     brightBlack: Color.alphaBlend(
-      colorScheme.onSurface.withValues(alpha: 0.4),
+      foreground.withValues(alpha: 0.4),
       background,
     ),
     brightRed: const Color(0xffef7f8a),
@@ -60,7 +66,7 @@ TerminalTheme buildAppTerminalTheme(ColorScheme colorScheme) {
     brightBlue: const Color(0xff89b4fa),
     brightMagenta: const Color(0xffd7a7eb),
     brightCyan: const Color(0xff7bd0d9),
-    brightWhite: colorScheme.onSurface,
+    brightWhite: foreground,
     searchHitBackground: colorScheme.tertiaryContainer,
     searchHitBackgroundCurrent: colorScheme.primaryContainer,
     searchHitForeground: colorScheme.onPrimaryContainer,
@@ -182,19 +188,29 @@ class TerminalShortcutTile extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.active = false,
+    this.semanticLabel,
+    this.toggle = false,
   }) : icon = null;
 
   const TerminalShortcutTile.icon({
     super.key,
     required this.icon,
     required this.onPressed,
+    required this.semanticLabel,
   }) : label = null,
-       active = false;
+       active = false,
+       toggle = false;
 
   final String? label;
   final IconData? icon;
   final VoidCallback? onPressed;
   final bool active;
+
+  /// What a screen reader announces; defaults to [label].
+  final String? semanticLabel;
+
+  /// Ctrl/Alt: [active] is also exposed as the toggled state.
+  final bool toggle;
 
   @override
   State<TerminalShortcutTile> createState() => _TerminalShortcutTileState();
@@ -251,28 +267,36 @@ class _TerminalShortcutTileState extends State<TerminalShortcutTile> {
             active: widget.active,
           );
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: widget.onPressed == null ? null : _tap,
-        onTapDown: _down,
-        onTapCancel: _stopRepeat,
-        child: Center(
-          child: widget.icon != null
-              ? Icon(
-                  widget.icon,
-                  size: terminalShortcutIconSize,
-                  color: foreground,
-                )
-              : FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    widget.label!,
-                    style: terminalShortcutLabelStyle.copyWith(
-                      color: foreground,
+    return Semantics(
+      button: true,
+      enabled: widget.onPressed != null,
+      label: widget.semanticLabel ?? widget.label,
+      toggled: widget.toggle ? widget.active : null,
+      excludeSemantics: true,
+      onTap: widget.onPressed == null ? null : _tap,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onPressed == null ? null : _tap,
+          onTapDown: _down,
+          onTapCancel: _stopRepeat,
+          child: Center(
+            child: widget.icon != null
+                ? Icon(
+                    widget.icon,
+                    size: terminalShortcutIconSize,
+                    color: foreground,
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      widget.label!,
+                      style: terminalShortcutLabelStyle.copyWith(
+                        color: foreground,
+                      ),
                     ),
                   ),
-                ),
+          ),
         ),
       ),
     );

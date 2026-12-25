@@ -4,14 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/auto_refresh_settings.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/view/settings/alert_settings_section.dart';
 import 'package:pve_manager/view/settings/appearance_settings_section.dart';
 import 'package:pve_manager/view/settings/cache_settings_section.dart';
 import 'package:pve_manager/view/settings/diagnostics_settings_section.dart';
 import 'package:pve_manager/view/settings/security_settings_section.dart';
+import 'package:pve_manager/view/settings/settings_rows.dart';
 import 'package:pve_manager/view/settings/terminal_settings_section.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -55,12 +60,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _setHardwareProbe(bool value) async {
+    final previous = _hardwareProbeEnabled;
     setState(() => _hardwareProbeEnabled = value);
-    try {
-      await AppSettingsRepository.instance.setHardwareProbeEnabled(value);
-    } on Object {
-      // The choice stays in memory for this session.
-    }
+    await guardedSave(
+      context,
+      () => AppSettingsRepository.instance.setHardwareProbeEnabled(value),
+      revert: () => setState(() => _hardwareProbeEnabled = previous),
+    );
   }
 
   @override
@@ -105,54 +111,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewPaddingOf(context).bottom + AppSpace.lg,
+            ),
             children: [
-              AppSection(
-                child: ListTile(
-                  leading: const Icon(Icons.sync_rounded),
-                  title: Text(l10n.autoRefreshInterval),
-                  subtitle: Text(
-                    _refreshIntervalLabel(context, _autoRefreshInterval),
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _showRefreshIntervalPicker(context),
-                ),
+              BSectionHeader(l10n.settingsGeneral),
+              SettingsNavRow(
+                icon: Icons.sync_rounded,
+                title: l10n.autoRefreshInterval,
+                subtitle: _refreshIntervalLabel(context, _autoRefreshInterval),
+                onTap: () => _showRefreshIntervalPicker(context),
               ),
-              const SizedBox(height: 8),
-              AppSection(
-                child: SwitchListTile(
-                  secondary: const Icon(Icons.thermostat_rounded),
-                  title: Text(l10n.hardwareProbeSetting),
-                  subtitle: Text(l10n.hardwareProbeSettingSubtitle),
-                  value: _hardwareProbeEnabled,
-                  onChanged: _setHardwareProbe,
-                ),
+              SettingsSwitchRow(
+                icon: Icons.thermostat_rounded,
+                title: l10n.hardwareProbeSetting,
+                subtitle: l10n.hardwareProbeSettingSubtitle,
+                value: _hardwareProbeEnabled,
+                onChanged: _setHardwareProbe,
               ),
-              const SizedBox(height: 8),
+              BSectionHeader(l10n.settingsAppearance),
               const AppearanceSettingsSection(),
-              const SizedBox(height: 8),
+              BSectionHeader(l10n.terminal),
               const TerminalSettingsSection(),
               const AlertSettingsSection(),
-              const SizedBox(height: 16),
+              BSectionHeader(l10n.settingsSecurity),
               const SecuritySettingsSection(),
-              const SizedBox(height: 8),
+              BSectionHeader(l10n.settingsData),
               const CacheSettingsSection(),
-              const SizedBox(height: 8),
               const DiagnosticsSettingsSection(),
-              const SizedBox(height: 8),
-              AppSection(
-                child: ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: const Text('Open source licences'),
-                  subtitle: const Text(
-                    'Includes Termux terminal-emulator and terminal-view '
-                    '(Apache-2.0)',
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => showLicensePage(
-                    context: context,
-                    applicationName: 'PVE Manager',
-                  ),
+              BSectionHeader(l10n.settingsAbout),
+              SettingsNavRow(
+                icon: Icons.description_outlined,
+                title: l10n.licensesTitle,
+                subtitle: l10n.licensesSubtitle,
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: l10n.appTitle,
                 ),
               ),
             ],
@@ -196,64 +190,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     return Scaffold(
-      appBar: GlassAppBar(title: Text(l10n.settings)),
+      appBar: BAppBar(title: Text(l10n.settings)),
       body: body,
     );
   }
 
   Future<void> _showRefreshIntervalPicker(BuildContext context) async {
-    final selectedInterval = await showGlassSheet<Duration>(
+    final selectedInterval = await showBSheet<Duration>(
       context: context,
       showDragHandle: true,
       builder: (context) {
-        final colorScheme = Theme.of(context).colorScheme;
         final l10n = context.l10n;
-
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                  child: Text(
-                    l10n.selectAutoRefreshInterval,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  0,
+                  AppSpace.lg,
+                  AppSpace.sm,
                 ),
-                ...autoRefreshIntervalOptions.map((interval) {
-                  final isSelected = interval == _autoRefreshInterval;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.outlineVariant,
-                        ),
-                      ),
-                      tileColor: isSelected
-                          ? colorScheme.primaryContainer.withValues(alpha: 0.45)
-                          : colorScheme.surfaceContainerHighest.withValues(
-                              alpha: 0.55,
-                            ),
-                      title: Text(_refreshIntervalLabel(context, interval)),
-                      trailing: isSelected
-                          ? Icon(
-                              Icons.check_circle_rounded,
-                              color: colorScheme.primary,
-                            )
-                          : null,
-                      onTap: () => Navigator.of(context).pop(interval),
-                    ),
-                  );
-                }),
-              ],
-            ),
+                child: Text(
+                  l10n.selectAutoRefreshInterval,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              for (final interval in autoRefreshIntervalOptions)
+                BRow(
+                  selected: interval == _autoRefreshInterval,
+                  title: Text(_refreshIntervalLabel(context, interval)),
+                  trailing: interval == _autoRefreshInterval
+                      ? Icon(Icons.check_rounded, color: context.b.accent)
+                      : null,
+                  onTap: () => Navigator.of(context).pop(interval),
+                ),
+            ],
           ),
         );
       },

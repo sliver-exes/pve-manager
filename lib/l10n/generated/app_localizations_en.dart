@@ -68,6 +68,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get retry => 'Retry';
 
   @override
+  String get progressLoading => 'Loading';
+
+  @override
+  String get progressSaving => 'Saving';
+
+  @override
+  String get cloneStarting => 'Starting clone...';
+
+  @override
   String get refresh => 'Refresh';
 
   @override
@@ -801,6 +810,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'The response is not valid JSON. Check that the address points to the Proxmox API.';
 
   @override
+  String get httpError =>
+      'The server sent a malformed HTTP response. Check that the address points to the Proxmox API.';
+
+  @override
+  String get webSocketError =>
+      'The console connection was interrupted. Close the console and open it again.';
+
+  @override
+  String get tlsError =>
+      'A secure connection could not be established. Check the certificate settings and retry.';
+
+  @override
+  String get responseTooLarge =>
+      'The server response is too large to load (over 32 MiB).';
+
+  @override
   String get sessionExpired => 'Session expired. Log in again.';
 
   @override
@@ -888,6 +913,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get alertsSection => 'Alerts';
+
+  @override
+  String get settingsGeneral => 'General';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsSecurity => 'Security';
+
+  @override
+  String get settingsData => 'Data';
+
+  @override
+  String get settingsAbout => 'About';
 
   @override
   String get alertCpuWarn => 'CPU warning temperature';
@@ -1173,7 +1213,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accentSetting => 'Accent colour';
 
   @override
-  String get accentCrimson => 'Crimson red';
+  String get accentCrimson => 'Orange';
 
   @override
   String get accentCyan => 'Cyan';
@@ -1186,13 +1226,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accentDynamic => 'Dynamic (Material You)';
-
-  @override
-  String get reduceTransparencySetting => 'Reduce transparency';
-
-  @override
-  String get reduceTransparencySettingSubtitle =>
-      'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.';
 
   @override
   String get terminalScrollbackSetting => 'Scrollback';
@@ -1474,6 +1507,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskFollow => 'Follow';
 
   @override
+  String get taskFollowPause => 'Pause following';
+
+  @override
+  String get taskMoreActions => 'More actions';
+
+  @override
   String get taskCopyLog => 'Copy log';
 
   @override
@@ -1647,4 +1686,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get convertAction => 'Convert';
+
+  @override
+  String get licensesTitle => 'Open source licences';
+
+  @override
+  String get licensesSubtitle =>
+      'Includes Termux terminal-emulator and terminal-view (Apache-2.0)';
+
+  @override
+  String get terminalKeySlash => 'Slash';
+
+  @override
+  String get terminalKeyPipe => 'Vertical bar';
+
+  @override
+  String get terminalKeyUp => 'Up arrow';
+
+  @override
+  String get terminalKeyDown => 'Down arrow';
+
+  @override
+  String get terminalKeyLeft => 'Left arrow';
+
+  @override
+  String get terminalKeyRight => 'Right arrow';
+
+  @override
+  String get terminalKeyPageUp => 'Page up';
+
+  @override
+  String get terminalKeyPageDown => 'Page down';
+
+  @override
+  String get terminalKeyHome => 'Home';
+
+  @override
+  String get terminalKeyEnd => 'End';
+
+  @override
+  String get terminalKeyFocusKeyboard => 'Show keyboard';
+
+  @override
+  String get terminalKeyToggleKeyboard => 'Show or hide keyboard';
+
+  @override
+  String get terminalMoreActions => 'More actions';
 }

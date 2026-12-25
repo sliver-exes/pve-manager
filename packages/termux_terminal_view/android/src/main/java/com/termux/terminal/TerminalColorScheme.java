@@ -61,6 +61,9 @@ public final class TerminalColorScheme {
 
     public final int[] mDefaultColors = new int[TextStyle.NUM_INDEXED_COLORS];
 
+    /** PATCH (pve-manager): per scheme (so per view) instead of a static flag on the renderer. Upstream: always on. */
+    public volatile boolean mBoldAsBright = true;
+
     public TerminalColorScheme() {
         reset();
     }

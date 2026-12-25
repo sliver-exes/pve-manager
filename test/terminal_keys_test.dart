@@ -1,10 +1,37 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 
 void main() {
   _widgetTests();
+
+  group('splitTerminalInput', () {
+    test('keeps a short paste in one piece', () {
+      expect(splitTerminalInput('ls -la'), ['ls -la']);
+      expect(splitTerminalInput(''), ['']);
+    });
+
+    test('cuts at the byte limit and rejoins losslessly', () {
+      final text = 'a' * 150000;
+      final parts = splitTerminalInput(text);
+      expect(parts.map((p) => p.length), [65536, 65536, 18928]);
+      expect(parts.join(), text);
+    });
+
+    test('never splits a multi-byte character or surrogate pair', () {
+      final text = '\u{1F600}' * 10 + '\u00e9' * 7 + '\u20ac' * 5;
+      final parts = splitTerminalInput(text, maxBytes: 9);
+      expect(parts.join(), text);
+      for (final part in parts) {
+        expect(utf8.encode(part).length, lessThanOrEqualTo(9));
+        expect(utf8.decode(utf8.encode(part)), part);
+      }
+    });
+  });
 
   group('Ctrl and Alt on typed text', () {
     test('Ctrl+c is 0x03 and a..z map to 0x01..0x1a', () {
@@ -161,11 +188,58 @@ class _Recorder {
 }
 
 void _widgetTests() {
+  testWidgets('extra keys expose button semantics, labels and toggled state', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: TerminalExtraKeysBar(
+              ctrl: StickyState.once,
+              alt: StickyState.off,
+              onKey: (_) {},
+              onText: (_) {},
+              onToggleCtrl: () {},
+              onToggleAlt: () {},
+              onFocusKeyboard: () {},
+              onToggleKeyboard: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Show or hide keyboard')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Vertical bar')),
+      isSemantics(isButton: true),
+    );
+    expect(find.bySemanticsLabel('Up arrow'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('CTRL')),
+      isSemantics(isButton: true, hasToggledState: true, isToggled: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('ALT')),
+      isSemantics(isButton: true, hasToggledState: true, isToggled: false),
+    );
+    handle.dispose();
+  });
+
   Widget host(
     _Recorder r, {
     StickyState ctrl = StickyState.off,
     StickyState alt = StickyState.off,
   }) => MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
       body: Align(
         alignment: Alignment.bottomCenter,

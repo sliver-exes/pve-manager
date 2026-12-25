@@ -6,6 +6,7 @@ import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
 import 'package:pve_manager/view/dashboard/widgets/storage_list.dart';
 import 'package:pve_manager/view/home/widgets/server_card.dart';
 import 'package:pve_manager/view/home/widgets/server_form_dialog.dart';
@@ -87,11 +88,12 @@ void main() {
 
     expect(find.text('Disk'), findsOneWidget);
     expect(find.text('- / 512.3 MiB'), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
-    final indicators = tester.widgetList<LinearProgressIndicator>(
-      find.byType(LinearProgressIndicator),
-    );
-    expect(indicators.every((indicator) => indicator.value == null), isTrue);
+    // Two static empty tracks (the short placeholder and the bar), nothing
+    // that repeats.
+    final bars = tester.widgetList<BProgress>(find.byType(BProgress));
+    expect(bars, hasLength(2));
+    expect(bars.every((bar) => bar.value == null), isTrue);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
   testWidgets('server form exposes api token credential fields', (
@@ -236,10 +238,14 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('en'),
         home: Scaffold(
-          body: StorageList(
-            storages: const [storage],
-            permissionDenied: false,
-            onStorageTap: (value) => tappedStorage = value,
+          body: CustomScrollView(
+            slivers: [
+              StorageList(
+                storages: const [storage],
+                permissionDenied: false,
+                onStorageTap: (value) => tappedStorage = value,
+              ),
+            ],
           ),
         ),
       ),

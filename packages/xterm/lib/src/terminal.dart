@@ -28,7 +28,20 @@ import 'package:xterm/src/utils/circular_buffer.dart';
 class Terminal with Observable implements TerminalState, EscapeHandler {
   /// The number of lines that the scrollback buffer can hold. If the buffer
   /// exceeds this size, the lines at the top of the buffer will be removed.
-  final int maxLines;
+  int get maxLines => _maxLines;
+
+  int _maxLines;
+
+  /// PATCH (pve-manager): changes the scrollback limit without losing the
+  /// lines already written (the oldest are dropped when it is lowered below
+  /// the number of lines held).
+  set maxLines(int value) {
+    if (value == _maxLines) return;
+    _maxLines = value;
+    _mainBuffer.setMaxLines(value);
+    _altBuffer.setMaxLines(value);
+    notifyListeners();
+  }
 
   /// Function that is called when the program requests the terminal to ring
   /// the bell. If not set, the terminal will do nothing.
@@ -71,7 +84,7 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
   final Set<int>? wordSeparators;
 
   Terminal({
-    this.maxLines = 1000,
+    int maxLines = 1000,
     this.onBell,
     this.onTitleChange,
     this.onIconChange,
@@ -83,7 +96,7 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
     this.onPrivateOSC,
     this.reflowEnabled = true,
     this.wordSeparators,
-  });
+  }) : _maxLines = maxLines;
 
   late final _parser = EscapeParser(this);
 
@@ -93,14 +106,14 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
 
   late final _mainBuffer = Buffer(
     this,
-    maxLines: maxLines,
+    maxLines: _maxLines,
     isAltBuffer: false,
     wordSeparators: wordSeparators,
   );
 
   late final _altBuffer = Buffer(
     this,
-    maxLines: maxLines,
+    maxLines: _maxLines,
     isAltBuffer: true,
     wordSeparators: wordSeparators,
   );

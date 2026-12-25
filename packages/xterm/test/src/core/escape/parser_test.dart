@@ -13,5 +13,18 @@ void main() {
       parser.write('\x1b[8;24;80t');
       verify(parser.handler.resize(80, 24));
     });
+
+    test('unterminated oversized OSC does not stall later output', () {
+      final parser = EscapeParser(MockEscapeHandler());
+      parser.write('\x1b]0;${'a' * 9000}');
+      parser.write('\x1b[8;24;80t');
+      verify(parser.handler.resize(80, 24));
+    });
+
+    test('ESC inside OSC keeps the following byte', () {
+      final parser = EscapeParser(MockEscapeHandler());
+      parser.write('\x1b]0;ti\x1b[8;24;80t');
+      verify(parser.handler.resize(80, 24));
+    });
   });
 }

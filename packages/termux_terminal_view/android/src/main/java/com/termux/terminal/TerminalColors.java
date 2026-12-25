@@ -5,8 +5,11 @@ import android.graphics.Color;
 /** Current terminal colors (if different from default). */
 public final class TerminalColors {
 
-    /** Static data - a bit ugly but ok for now. */
+    /** Static data: only the default of {@link #TerminalColors()}; a session passes its own scheme. */
     public static final TerminalColorScheme COLOR_SCHEME = new TerminalColorScheme();
+
+    /** PATCH (pve-manager): the scheme this instance resets to (one per terminal view, not a process-wide static). */
+    public final TerminalColorScheme mScheme;
 
     /**
      * The current terminal colors, which are normally set from the color theme, but may be set dynamically with the OSC
@@ -16,17 +19,22 @@ public final class TerminalColors {
 
     /** Create a new instance with default colors from the theme. */
     public TerminalColors() {
+        this(COLOR_SCHEME);
+    }
+
+    public TerminalColors(TerminalColorScheme scheme) {
+        mScheme = scheme;
         reset();
     }
 
     /** Reset a particular indexed color with the default color from the color theme. */
     public void reset(int index) {
-        mCurrentColors[index] = COLOR_SCHEME.mDefaultColors[index];
+        mCurrentColors[index] = mScheme.mDefaultColors[index];
     }
 
     /** Reset all indexed colors with the default color from the color theme. */
     public void reset() {
-        System.arraycopy(COLOR_SCHEME.mDefaultColors, 0, mCurrentColors, 0, TextStyle.NUM_INDEXED_COLORS);
+        System.arraycopy(mScheme.mDefaultColors, 0, mCurrentColors, 0, TextStyle.NUM_INDEXED_COLORS);
     }
 
     /**

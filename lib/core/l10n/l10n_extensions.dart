@@ -71,6 +71,15 @@ String _localizedError(AppLocalizations l10n, Object error) {
   if (error is HandshakeException) {
     return l10n.handshakeError;
   }
+  if (error is TlsException) {
+    return l10n.tlsError;
+  }
+  if (error is WebSocketException) {
+    return l10n.webSocketError;
+  }
+  if (error is HttpException) {
+    return l10n.httpError;
+  }
   if (error is TimeoutException) {
     return l10n.timeoutError;
   }

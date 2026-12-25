@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -174,32 +175,40 @@ void main() {
     });
   });
 
+  group('PveSnapshot.fingerprint', () {
+    test('is memoized and equals the encoded cache json', () {
+      final snap = sample();
+      expect(snap.fingerprint, jsonEncode(snap.toCacheJson()));
+      expect(identical(snap.fingerprint, snap.fingerprint), isTrue);
+    });
+  });
+
   group('SnapshotCache', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
     test('round-trips a snapshot quickly and keeps servers apart', () async {
       final cache = SnapshotCache.instance;
-      await cache.save('https://a:8006', 'root', sample());
+      await cache.save('id1', sample());
       final sw = Stopwatch()..start();
-      final loaded = await cache.load('https://a:8006', 'root');
+      final loaded = await cache.load('id1');
       sw.stop();
       expect(sw.elapsedMilliseconds, lessThan(200));
       expect(loaded, isNotNull);
       expect(loaded!.nodes.single.name, 'pve1');
       expect(loaded.resources.single.vmid, 100);
       expect(loaded.clusterName, 'lab');
-      expect(await cache.load('https://b:8006', 'root'), isNull);
+      expect(await cache.load('id2'), isNull);
     });
 
     test('too old or corrupt entries are ignored', () async {
       final cache = SnapshotCache.instance;
       final old = DateTime.now().subtract(const Duration(days: 8));
-      await cache.save('o', 'u', sample(), now: old);
-      expect(await cache.load('o', 'u'), isNull);
+      await cache.save('o', sample(), now: old);
+      expect(await cache.load('o'), isNull);
       SharedPreferences.setMockInitialValues({
-        SnapshotCache.keyFor('o', 'u'): '{not json',
+        SnapshotCache.keyFor('o'): '{not json',
       });
-      expect(await cache.load('o', 'u'), isNull);
+      expect(await cache.load('o'), isNull);
     });
   });
 }

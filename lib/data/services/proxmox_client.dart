@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:pve_manager/core/diagnostics/diagnostics_log.dart';
 import 'package:pve_manager/core/security/certificate_pin.dart';
@@ -25,15 +26,21 @@ import 'package:pve_manager/data/models/pve_storage.dart';
 import 'package:pve_manager/data/services/error_messages.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 
-/// Responses above [kIsolateJsonThreshold] characters (big task logs, long
-/// guest lists) are parsed on a worker isolate so the UI thread keeps drawing.
+/// Response bodies above [kIsolateJsonThreshold] bytes (big task logs, long
+/// guest lists) are UTF-8 decoded and parsed on a worker isolate so the UI
+/// thread keeps drawing. The bytes move by [TransferableTypedData], so the
+/// body is neither copied into the worker nor turned into a big string first.
 const kIsolateJsonThreshold = 64 * 1024;
 
-Future<Object?> decodeJsonOffThread(String content) {
-  if (content.length < kIsolateJsonThreshold) {
-    return Future.value(jsonDecode(content));
+Future<Object?> decodeJsonBytesOffThread(Uint8List bytes) {
+  if (bytes.length <= kIsolateJsonThreshold) {
+    return Future.value(jsonDecode(utf8.decode(bytes)));
   }
-  return Isolate.run(() => jsonDecode(content) as Object?);
+  final transferable = TransferableTypedData.fromList([bytes]);
+  return Isolate.run(
+    () => jsonDecode(utf8.decode(transferable.materialize().asUint8List()))
+        as Object?,
+  );
 }
 
 /// A cached value that remembers how long ago it was stored.
@@ -56,6 +63,7 @@ class ProxmoxClient {
     this.apiTokenId = '',
     this.apiTokenSecret = '',
     this.ignoreCertificateErrors = false,
+    this.serverId,
     String? certificatePin,
     this.telemetryCacheDuration = const Duration(seconds: 30),
     this.ticketRenewAfter = const Duration(minutes: 90),
@@ -69,7 +77,7 @@ class ProxmoxClient {
     _httpClient.idleTimeout = const Duration(seconds: 90);
     _httpClient.badCertificateCallback =
         (X509Certificate cert, String host, int port) =>
-            acceptCertificate(cert);
+            acceptCertificate(cert, host: host);
   }
 
   final String origin;
@@ -80,6 +88,15 @@ class ProxmoxClient {
   final String apiTokenId;
   final String apiTokenSecret;
   final bool ignoreCertificateErrors;
+
+  /// Id of the saved server this client belongs to, when it has one.
+  final int? serverId;
+
+  /// Stable key for per-server local state (snapshot cache, dashboard prefs,
+  /// display preference). The saved id keeps two servers on one host and user
+  /// (root@pam and root@pve) apart; unsaved clients fall back to origin|user.
+  String get serverKey =>
+      serverId != null ? 'id$serverId' : '$origin|$username';
 
   /// SHA-256 fingerprint of the one self-signed certificate this server may
   /// present. Empty means the next certificate is trusted and pinned.
@@ -100,10 +117,15 @@ class ProxmoxClient {
   final Duration ticketRenewAfter;
   final HttpClient _httpClient;
   final DateTime Function() _now;
+  bool _closed = false;
   String? _ticket;
   String? _csrfToken;
   DateTime? _ticketIssuedAt;
   Future<bool>? _sessionRefresh;
+  DateTime? _renewFailedAt;
+  bool _reauthRequired = false;
+  final StreamController<void> _reauthRequests =
+      StreamController<void>.broadcast();
   bool _apiTokenAuthenticated = false;
   final Map<String, _Timed<NodeThermalState>> _nodeThermalStateCache =
       <String, _Timed<NodeThermalState>>{};
@@ -125,11 +147,27 @@ class ProxmoxClient {
   static const Duration _thermalRefreshAfter = Duration(seconds: 90);
   static const Duration _guestDiskRetryAfter = Duration(minutes: 10);
   static const int _guestDiskPreloadBatch = 4;
+  // SMART reads can spin up disks, so only a few run at once per node.
+  static const int _smartConcurrency = 3;
+  Future<void> _thermalPreloadChain = Future<void>.value();
+  final Set<String> _thermalPreloadQueued = <String>{};
   static const Duration _guestAgentStatusTimeout = Duration(seconds: 3);
+
+  /// After a failed renewal no new login is tried for this long, so a dead
+  /// ticket cannot turn every poll into a password attempt.
+  static const Duration renewCooldown = Duration(seconds: 30);
+
+  /// True when the session cannot be renewed without the user, for example a
+  /// TFA account whose ticket ran out. The UI routes this to its TFA dialog;
+  /// it clears again after the next successful login.
+  bool get reauthRequired => _reauthRequired;
+
+  /// Fires once each time [reauthRequired] turns true.
+  Stream<void> get reauthRequests => _reauthRequests.stream;
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
-      usesApiToken ? _apiTokenAuthenticated : _ticket != null;
+      !_closed && (usesApiToken ? _apiTokenAuthenticated : _ticket != null);
   String get host => Uri.parse(origin).host;
   String get _configuredUserId =>
       username.contains('@') ? username : '$username@$realm';
@@ -156,6 +194,21 @@ class ProxmoxClient {
     };
   }
 
+  /// Like [consoleAuthenticationHeaders], but first renews a ticket that is
+  /// close to its two hour end, so a long console keeps working when noVNC
+  /// reconnects. A renewal that needs the user (TFA) keeps the old ticket and
+  /// raises [reauthRequired] instead of failing the connection.
+  Future<Map<String, String>> consoleAuthenticationHeadersRenewed() async {
+    if (!usesApiToken && _ticketNeedsRenewal) {
+      try {
+        await _refreshSession();
+      } on ProxmoxTfaRequiredException {
+        // reauthRequired is set; the current ticket may still be accepted.
+      }
+    }
+    return consoleAuthenticationHeaders;
+  }
+
   ProxmoxClient forkSession() {
     if (!hasActiveSession) {
       throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
@@ -170,6 +223,7 @@ class ProxmoxClient {
         apiTokenId: apiTokenId,
         apiTokenSecret: apiTokenSecret,
         ignoreCertificateErrors: ignoreCertificateErrors,
+        serverId: serverId,
         certificatePin: _certificatePin,
         now: _now,
         ticketRenewAfter: ticketRenewAfter,
@@ -477,18 +531,31 @@ class ProxmoxClient {
     for (final node in uniqueNodes) {
       final attemptedAt = _nodeThermalAttemptedAt[node];
       final cached = _nodeThermalStateCache[node];
+      // A cached state is refreshed at most every _thermalRefreshAfter, not
+      // on every 30 s cache expiry: the SMART reads are costly on the node.
       if (cached?.isFresh(telemetryCacheDuration) == true ||
+          (cached != null && !isNodeThermalStateStale(node)) ||
           _nodeThermalStateRequests.containsKey(node) ||
           (cached == null &&
               attemptedAt != null &&
               _now().difference(attemptedAt) < _thermalPreloadRetryAfter)) {
         continue;
       }
-      unawaited(
-        getNodeThermalState(node).catchError((Object _) {
-          return const NodeThermalState.empty();
-        }),
-      );
+      if (_closed || !_thermalPreloadQueued.add(node)) {
+        continue;
+      }
+      // One node after another so SMART reads never hit every node at once.
+      _thermalPreloadChain = _thermalPreloadChain.then((_) async {
+        try {
+          if (!_closed) {
+            await getNodeThermalState(node);
+          }
+        } on Object {
+          // SMART details are optional.
+        } finally {
+          _thermalPreloadQueued.remove(node);
+        }
+      });
     }
   }
 
@@ -513,6 +580,9 @@ class ProxmoxClient {
   }
 
   Future<void> preloadGuestDiskUsage(Iterable<PveResource> guests) async {
+    if (_closed) {
+      return;
+    }
     final pending = <PveResource>[];
 
     for (final guest in guests) {
@@ -536,6 +606,9 @@ class ProxmoxClient {
     }
 
     for (var i = 0; i < pending.length; i += _guestDiskPreloadBatch) {
+      if (_closed) {
+        return;
+      }
       final end = i + _guestDiskPreloadBatch > pending.length
           ? pending.length
           : i + _guestDiskPreloadBatch;
@@ -582,8 +655,12 @@ class ProxmoxClient {
         .whereType<Map<String, dynamic>>()
         .where((disk) => _diskDevicePath(disk).isNotEmpty)
         .toList();
-    final smartResults = await Future.wait(
-      disks.map((disk) async {
+    final smartResults = List<_PveDiskSmartResult?>.filled(disks.length, null);
+    var nextDisk = 0;
+    Future<void> smartWorker() async {
+      while (nextDisk < disks.length && !_closed) {
+        final index = nextDisk++;
+        final disk = disks[index];
         final device = _diskDevicePath(disk);
         try {
           final response = await _request(
@@ -591,15 +668,23 @@ class ProxmoxClient {
             '/nodes/$node/disks/smart',
             queryParameters: {'disk': device},
           );
-          return _PveDiskSmartResult(disk: disk, response: response);
+          smartResults[index] = _PveDiskSmartResult(
+            disk: disk,
+            response: response,
+          );
         } on Object {
-          return _PveDiskSmartResult(disk: disk);
+          smartResults[index] = _PveDiskSmartResult(disk: disk);
         }
-      }),
-    );
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < _smartConcurrency && i < disks.length; i++)
+        smartWorker(),
+    ]);
 
     final diskOutput = StringBuffer();
-    for (final result in smartResults) {
+    for (final result in smartResults.whereType<_PveDiskSmartResult>()) {
       _writePveDiskSmartOutput(diskOutput, result);
     }
     final diskThermalState = NodeThermalState.fromJson(diskOutput.toString());
@@ -703,7 +788,6 @@ class ProxmoxClient {
     final agentDiskUsage =
         await _getQemuGuestAgentDiskUsage(
           currentStatus,
-          useCached: false,
         ).timeout(
           _guestAgentStatusTimeout,
           onTimeout: () => _cachedGuestDiskUsage(currentStatus),
@@ -774,16 +858,16 @@ class ProxmoxClient {
         _guestDiskUsageCache[key] = _Timed(usage);
         _guestDiskUsageFailedAt.remove(key);
       } else {
-        _guestDiskUsageFailedAt[key] = _now();
+        if (!_closed) _guestDiskUsageFailedAt[key] = _now();
       }
       return usage;
     } on ProxmoxApiException catch (error) {
       if (error.code != ProxmoxErrorCode.sessionExpired) {
-        _guestDiskUsageFailedAt[key] = _now();
+        if (!_closed) _guestDiskUsageFailedAt[key] = _now();
       }
       return _guestDiskUsageCache[key]?.value;
     } on Object {
-      _guestDiskUsageFailedAt[key] = _now();
+      if (!_closed) _guestDiskUsageFailedAt[key] = _now();
       return _guestDiskUsageCache[key]?.value;
     } finally {
       _guestDiskUsageRequests.remove(key);
@@ -886,13 +970,12 @@ class ProxmoxClient {
       return const PagedResult<NodeTask>(items: <NodeTask>[], hasMore: false);
     }
 
-    final items = data
-        .whereType<Map<String, dynamic>>()
+    // The fallback answer is the whole task list, so cut it before mapping.
+    final rows = data.whereType<Map<String, dynamic>>();
+    final items = (response.usedFallback ? rows.take(limit) : rows)
         .map(NodeTask.fromJson)
         .toList();
-    final visibleItems = response.usedFallback
-        ? items.take(limit).toList()
-        : items;
+    final visibleItems = items;
 
     return PagedResult<NodeTask>(
       items: visibleItems,
@@ -911,6 +994,54 @@ class ProxmoxClient {
     }
 
     return _getNodeSyslogPage(node, end: start, limit: limit);
+  }
+
+  /// Reads [limit] journal lines, newest page first, newest line first.
+  ///
+  /// Parameters are those of `GET /nodes/{node}/journal` in pve-manager
+  /// (PVE/API2/Nodes.pm): `lastentries` limits the page to the last N lines and
+  /// `endcursor` ends it before the given cursor. The data array is
+  /// `[firstCursor, line..., lastCursor]` (mini-journalreader `-j`), so the
+  /// first element is the cursor to pass as [endCursor] for the next older
+  /// page. A page shorter than [limit] is the start of the journal.
+  Future<PagedResult<NodeLogEntry>> getNodeJournal(
+    String node, {
+    String? endCursor,
+    int limit = 100,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/nodes/$node/journal',
+      queryParameters: {
+        'lastentries': '$limit',
+        'endcursor': ?endCursor,
+      },
+    );
+    final data = body['data'];
+    if (data is! List) {
+      throw const ProxmoxApiException(
+        ProxmoxErrorCode.apiFormatInvalid,
+        values: {'statusCode': 200},
+      );
+    }
+    final strings = data.map((e) => e.toString()).toList();
+    if (strings.length < 2) {
+      return const PagedResult<NodeLogEntry>(
+        items: <NodeLogEntry>[],
+        hasMore: false,
+      );
+    }
+    final lines = strings.sublist(1, strings.length - 1);
+    final items = <NodeLogEntry>[
+      for (var i = lines.length - 1; i >= 0; i--)
+        NodeLogEntry.fromJournalLine(lines[i], lines.length - i),
+    ];
+    final more = lines.length >= limit;
+    return PagedResult<NodeLogEntry>(
+      items: items,
+      hasMore: more,
+      nextCursor: more ? strings.first : null,
+    );
   }
 
   Future<PagedResult<NodeLogEntry>> _getLatestNodeSyslog(
@@ -1173,10 +1304,15 @@ class ProxmoxClient {
     Duration interval = const Duration(seconds: 2),
     Duration timeout = const Duration(minutes: 10),
     void Function(TaskStatus status)? onStatus,
+    bool Function()? isCancelled,
   }) async {
-    final deadline = DateTime.now().add(timeout);
+    final elapsed = Stopwatch()..start();
     var failedPolls = 0;
     while (true) {
+      if (_closed || (isCancelled?.call() ?? false)) {
+        // The caller is gone; the task keeps running on the server.
+        return const TaskStatus(status: 'running');
+      }
       final TaskStatus status;
       try {
         status = await getTaskStatus(node, upid);
@@ -1189,7 +1325,7 @@ class ProxmoxClient {
       }
       failedPolls = 0;
       onStatus?.call(status);
-      if (!status.isRunning || !DateTime.now().isBefore(deadline)) {
+      if (!status.isRunning || elapsed.elapsed >= timeout) {
         return status;
       }
       await Future<void>.delayed(interval);
@@ -1501,6 +1637,25 @@ class ProxmoxClient {
     };
   }
 
+  /// Largest response body the client accepts. A real cluster answer is far
+  /// below this; the cap stops a hostile host from streaming the app out of
+  /// memory inside the request timeout.
+  static const int maxResponseBytes = 32 * 1024 * 1024;
+
+  Future<Uint8List> _readCappedBody(HttpClientResponse response) async {
+    if (response.contentLength > maxResponseBytes) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.responseTooLarge);
+    }
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response) {
+      bytes.add(chunk);
+      if (bytes.length > maxResponseBytes) {
+        throw const ProxmoxApiException(ProxmoxErrorCode.responseTooLarge);
+      }
+    }
+    return bytes.takeBytes();
+  }
+
   Future<_ApiResponse> _getWithParameterFallback(
     String path, {
     Map<String, String>? queryParameters,
@@ -1522,8 +1677,20 @@ class ProxmoxClient {
   }
 
   void close() {
+    _closed = true;
+    _ticket = null;
+    _csrfToken = null;
+    _ticketIssuedAt = null;
+    _apiTokenAuthenticated = false;
+    unawaited(_reauthRequests.close());
     _nodeThermalStateCache.clear();
     _guestDiskUsageCache.clear();
+    _nodeThermalStateRequests.clear();
+    _guestDiskUsageRequests.clear();
+    _nodeThermalAttemptedAt.clear();
+    _guestDiskUsageFailedAt.clear();
+    _editSchemaCache.clear();
+    _thermalPreloadQueued.clear();
     _httpClient.close(force: true);
   }
 
@@ -1554,9 +1721,17 @@ class ProxmoxClient {
     String? authTicket,
     String? csrfToken,
   }) async {
+    if (_closed) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+    }
     final usesSessionTicket = needsAuth && authTicket == null && !usesApiToken;
     if (usesSessionTicket && _ticketNeedsRenewal) {
-      await _refreshSession();
+      try {
+        await _refreshSession();
+      } on ProxmoxTfaRequiredException {
+        // The old ticket may still be valid; the request tries it and
+        // reauthRequired already tells the UI to ask for the code.
+      }
     }
     final sentTicket = _ticket;
 
@@ -1574,6 +1749,7 @@ class ProxmoxClient {
       return send();
     }
 
+    var retried = false;
     try {
       try {
         return await send();
@@ -1583,10 +1759,13 @@ class ProxmoxClient {
           rethrow;
         }
       }
+      retried = true;
       return await send();
     } on ProxmoxApiException catch (error) {
+      // A ticket that was just issued and still gets a 401 is dead too, so
+      // after a retry it is cleared even though it differs from sentTicket.
       if (error.code == ProxmoxErrorCode.sessionExpired &&
-          _ticket == sentTicket) {
+          (retried || _ticket == sentTicket)) {
         _ticket = null;
         _csrfToken = null;
       }
@@ -1603,11 +1782,37 @@ class ProxmoxClient {
     String? authTicket,
     String? csrfToken,
   }) async {
+    // Background work (task polls, preloads) can outlive close(); fail with a
+    // handled error instead of the raw StateError from the closed HttpClient.
+    if (_closed) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+    }
     final timeout = needsAuth && method != 'GET' && method != 'OPTIONS'
         ? _writeTimeout
         : _requestTimeout;
+    if (_closed) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+    }
     final uri = _apiUri(path, queryParameters: queryParameters);
-    final request = await _httpClient.openUrl(method, uri).timeout(timeout);
+    // Future.timeout does not cancel the connect; a late connection would
+    // otherwise leak, so abort it once the timeout already fired.
+    var abandoned = false;
+    final request = await _httpClient
+        .openUrl(method, uri)
+        .then((request) {
+          if (abandoned) {
+            request.done.ignore();
+            request.abort();
+          }
+          return request;
+        })
+        .timeout(
+          timeout,
+          onTimeout: () {
+            abandoned = true;
+            throw TimeoutException('Connecting to $uri timed out', timeout);
+          },
+        );
     request.followRedirects = false;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
 
@@ -1653,10 +1858,10 @@ class ProxmoxClient {
     }
 
     final HttpClientResponse response;
-    final String content;
+    final Uint8List content;
     try {
       response = await request.close().timeout(timeout);
-      content = await response.transform(utf8.decoder).join().timeout(timeout);
+      content = await _readCappedBody(response).timeout(timeout);
     } on TimeoutException {
       request.abort();
       rethrow;
@@ -1691,9 +1896,15 @@ class ProxmoxClient {
     try {
       decoded = content.isEmpty
           ? <String, dynamic>{}
-          : await decodeJsonOffThread(content);
+          : await decodeJsonBytesOffThread(content);
     } on FormatException {
-      throw nonJsonResponseException(uri, response, content);
+      // Only the head of the body is shown, so decode just that much.
+      final head = content.length > 4096 ? content.sublist(0, 4096) : content;
+      throw nonJsonResponseException(
+        uri,
+        response,
+        utf8.decode(head, allowMalformed: true),
+      );
     }
 
     if (decoded is! Map<String, dynamic>) {
@@ -1736,20 +1947,28 @@ class ProxmoxClient {
   }
 
   void _storeLoginData(Map<String, dynamic> data) {
-    _ticket = data['ticket']?.toString();
-    _csrfToken = data['CSRFPreventionToken']?.toString();
+    final ticket = data['ticket'];
+    final csrfToken = data['CSRFPreventionToken'];
 
-    if (_ticket == null || _csrfToken == null) {
+    // Validate first so a bad response never replaces a working session.
+    if (ticket is! String ||
+        ticket.isEmpty ||
+        csrfToken is! String ||
+        csrfToken.isEmpty) {
       throw const ProxmoxApiException(ProxmoxErrorCode.loginTicketMissing);
     }
-    _ticketIssuedAt = DateTime.now();
+    _ticket = ticket;
+    _csrfToken = csrfToken;
+    _ticketIssuedAt = _now();
+    _renewFailedAt = null;
+    _reauthRequired = false;
   }
 
   bool get _ticketNeedsRenewal {
     final issuedAt = _ticketIssuedAt;
     return _ticket != null &&
         issuedAt != null &&
-        DateTime.now().difference(issuedAt) >= ticketRenewAfter;
+        _now().difference(issuedAt) >= ticketRenewAfter;
   }
 
   /// Gets a fresh ticket without asking the user again. [failedTicket] is the
@@ -1759,6 +1978,10 @@ class ProxmoxClient {
     final current = _ticket;
     if (failedTicket != null && current != null && current != failedTicket) {
       return Future.value(true);
+    }
+    final failedAt = _renewFailedAt;
+    if (failedAt != null && _now().difference(failedAt) < renewCooldown) {
+      return Future.value(false);
     }
     return _sessionRefresh ??= _renewSession().whenComplete(() {
       _sessionRefresh = null;
@@ -1787,12 +2010,21 @@ class ProxmoxClient {
       }
     }
     if (password.isEmpty) {
+      _renewFailedAt = _now();
       return false;
     }
     try {
       await login();
       return true;
+    } on ProxmoxTfaRequiredException {
+      _renewFailedAt = _now();
+      if (!_reauthRequired && !_closed) {
+        _reauthRequired = true;
+        _reauthRequests.add(null);
+      }
+      rethrow;
     } on Object {
+      _renewFailedAt = _now();
       return false;
     }
   }
@@ -1848,12 +2080,17 @@ class ProxmoxClient {
       ..connectionTimeout = const Duration(seconds: 15)
       ..badCertificateCallback =
           (X509Certificate cert, String host, int port) =>
-              acceptCertificate(cert);
+              acceptCertificate(cert, host: host);
   }
 
   /// Decides on a certificate the system does not trust: only the pinned
   /// one passes, and only when the server allows self-signed certificates.
-  bool acceptCertificate(X509Certificate cert) {
+  /// When the callback reports a [host], it must be this server's own host:
+  /// a pin is never adopted or matched for any other host.
+  bool acceptCertificate(X509Certificate cert, {String? host}) {
+    if (host != null && host.toLowerCase() != this.host.toLowerCase()) {
+      return false;
+    }
     final fingerprint = certificateFingerprint(cert.der);
     switch (judgeCertificate(
       ignoreErrors: ignoreCertificateErrors,

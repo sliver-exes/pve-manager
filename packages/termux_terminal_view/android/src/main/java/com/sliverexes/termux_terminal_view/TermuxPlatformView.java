@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.util.Log;
@@ -26,8 +27,6 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 import com.termux.terminal.TextStyle;
-import com.termux.terminal.TerminalColors;
-import com.termux.view.TerminalRenderer;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
@@ -61,6 +60,8 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     private final FlutterPlugin.FlutterAssets assets;
     private final TerminalView view;
     private final RemoteTerminalSession session;
+    /** Set when the session is kept across views (see {@link SessionRegistry}). */
+    @Nullable private final String sessionId;
 
     private float density;
     private float fontSizeDp = 13f;
@@ -84,7 +85,13 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         if (params != null && params.get("scrollback") instanceof Number) {
             scrollback = ((Number) params.get("scrollback")).intValue();
         }
-        session = new RemoteTerminalSession(scrollback, this, this);
+        sessionId = params != null && params.get("sessionId") instanceof String
+            ? (String) params.get("sessionId") : null;
+        if (sessionId != null) {
+            session = SessionRegistry.acquire(sessionId, this, scrollback, this, this).session;
+        } else {
+            session = new RemoteTerminalSession(scrollback, this, this);
+        }
 
         view = new TerminalView(context, null);
         view.setFocusable(true);
@@ -107,7 +114,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         if (p.get("colors") instanceof Map) setColors(asMap(p.get("colors")));
         if (p.get("cursorStyle") instanceof Number) setCursorStyle(((Number) p.get("cursorStyle")).intValue());
         if (p.get("cursorBlinkRate") instanceof Number) cursorBlinkRate = ((Number) p.get("cursorBlinkRate")).intValue();
-        if (p.get("boldAsBright") instanceof Boolean) TerminalRenderer.sBoldAsBright = (Boolean) p.get("boldAsBright");
+        if (p.get("boldAsBright") instanceof Boolean) setBoldAsBright((Boolean) p.get("boldAsBright"));
         if (p.get("bell") instanceof Number) bellMode = ((Number) p.get("bell")).intValue();
         if (p.get("charBasedInput") instanceof Boolean) charBasedInput = (Boolean) p.get("charBasedInput");
     }
@@ -136,7 +143,7 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     }
 
     private void setColors(Map<String, Object> c) {
-        int[] scheme = TerminalColors.COLOR_SCHEME.mDefaultColors;
+        int[] scheme = session.getColorScheme().mDefaultColors;
         Object palette = c.get("palette");
         if (palette instanceof List) {
             List<?> l = (List<?>) palette;
@@ -152,6 +159,11 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         }
     }
 
+    private void setBoldAsBright(boolean value) {
+        session.getColorScheme().mBoldAsBright = value;
+        view.invalidate();
+    }
+
     private void setCursorStyle(int style) {
         cursorStyle = style;
         TerminalEmulator emulator = session.getEmulator();
@@ -161,9 +173,16 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         }
     }
 
+    private static final long BELL_MIN_INTERVAL_MS = 200;
+    private long lastBellUptime = -BELL_MIN_INTERVAL_MS;
+
     private void applyCursorBlink() {
         if (view.setTerminalCursorBlinkerRate(cursorBlinkRate) && cursorBlinkRate > 0) {
             view.setTerminalCursorBlinkerState(true, true);
+        } else if (cursorBlinkRate == 0) {
+            // PATCH (pve-manager): rate 0 only stops the blinker; also clear the emulator's
+            // blinking flag so the cursor is drawn solid instead of staying in the "off" phase.
+            view.setTerminalCursorBlinkerState(false, false);
         }
     }
 
@@ -405,7 +424,12 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         disposed = true;
         channel.setMethodCallHandler(null);
         view.setTerminalCursorBlinkerState(false, false);
-        session.finishIfRunning();
+        if (sessionId != null) {
+            // The emulator stays for the next view with this id; Dart releases it.
+            SessionRegistry.detach(sessionId, this);
+        } else {
+            session.finishIfRunning();
+        }
     }
 
     // ----- TerminalSessionClient ----------------------------------------------------------------
@@ -440,6 +464,10 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
 
     @Override
     public void onBell(@NonNull TerminalSession s) {
+        // PATCH (pve-manager): rate limit so a BEL flood does not hammer the vibrator and animator.
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBellUptime < BELL_MIN_INTERVAL_MS) return;
+        lastBellUptime = now;
         if (bellMode == BELL_VIBRATE) {
             Vibrator vib = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
             if (vib != null && vib.hasVibrator()) {

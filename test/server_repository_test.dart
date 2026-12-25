@@ -182,6 +182,94 @@ void main() {
     );
     expect(await repository.getServers(), isEmpty);
   });
+
+  const base = PveServerConfig(
+    name: 'Lab',
+    origin: 'https://pve.example:8006',
+    username: 'root',
+    password: 'password-secret',
+    realm: 'pam',
+    ignoreCertificateErrors: false,
+  );
+
+  test('markConnected keeps updated_at, so the list order is stable', () async {
+    final repository = ServerRepository.forTesting(databasePath: databasePath);
+    addTearDown(repository.close);
+    final saved = await repository.saveServer(base);
+    final before = await _rowOf(repository, databasePath, saved.id!);
+
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await repository.markConnected(saved);
+
+    final after = await _rowOf(repository, databasePath, saved.id!);
+    expect(after['updated_at'], before['updated_at']);
+    expect(after['last_connected_at'], isNotNull);
+  });
+
+  test('an edit save keeps the stored connect time and pin', () async {
+    final repository = ServerRepository.forTesting(databasePath: databasePath);
+    addTearDown(repository.close);
+    final saved = await repository.saveServer(base);
+    await repository.markConnected(saved);
+    await repository.updateCertPin(saved.id!, 'newpin');
+
+    // The form was opened before both writes: it still holds the old values.
+    final result = await repository.saveServer(saved.copyWith(name: 'Renamed'));
+
+    final row = await _rowOf(repository, databasePath, saved.id!);
+    expect(row['name'], 'Renamed');
+    expect(row['last_connected_at'], isNotNull);
+    expect(row['cert_sha256'], 'newpin');
+    expect(result.certSha256, 'newpin');
+    expect(result.lastConnectedAt, row['last_connected_at']);
+  });
+
+  test('writeCertPin lets the form change the pin', () async {
+    final repository = ServerRepository.forTesting(databasePath: databasePath);
+    addTearDown(repository.close);
+    final saved = await repository.saveServer(base);
+    await repository.updateCertPin(saved.id!, 'oldpin');
+
+    await repository.saveServer(
+      saved.copyWith(certSha256: ''),
+      writeCertPin: true,
+    );
+
+    final row = await _rowOf(repository, databasePath, saved.id!);
+    expect(row['cert_sha256'], '');
+  });
+
+  test('delete runs the cleanup callback with the removed server', () async {
+    PveServerConfig? removed;
+    var remainingCount = -1;
+    final repository = ServerRepository.forTesting(
+      databasePath: databasePath,
+      onServerDeleted: (r, remaining) async {
+        removed = r;
+        remainingCount = remaining.length;
+      },
+    );
+    addTearDown(repository.close);
+    final saved = await repository.saveServer(base);
+
+    await repository.deleteServer(saved.id!);
+
+    expect(removed?.origin, base.origin);
+    expect(removed?.id, saved.id);
+    expect(remainingCount, 0);
+  });
+}
+
+Future<Map<String, Object?>> _rowOf(
+  ServerRepository repository,
+  String path,
+  int id,
+) async {
+  await repository.close();
+  final database = await databaseFactoryFfi.openDatabase(path);
+  final rows = await database.query('servers', where: 'id = ?', whereArgs: [id]);
+  await database.close();
+  return rows.single;
 }
 
 Future<Database> _createLegacyDatabase(String path) {

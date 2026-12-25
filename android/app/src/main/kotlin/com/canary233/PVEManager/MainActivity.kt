@@ -1,6 +1,7 @@
 package com.canary233.PVEManager
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -11,8 +12,6 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private var activeToast: Toast? = null
-    private var consoleResult: MethodChannel.Result? = null
-    private var secureWindow = false
     private var linksChannel: MethodChannel? = null
     private var initialLink: String? = null
 
@@ -38,6 +37,14 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestHighRefreshRate()
+        // A recreated activity starts without the flag; ConsoleState still has
+        // the last value Dart sent, so there is no unprotected first frame.
+        if (ConsoleState.secure) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
+            )
+        }
     }
 
     override fun onResume() {
@@ -66,9 +73,15 @@ class MainActivity : FlutterFragmentActivity() {
                         if (text.isNullOrEmpty()) {
                             result.error("INVALID_ARGUMENT", "Text is required.", null)
                         } else {
+                            // Keep the tail of long logs; binder limits intents to ~1 MB.
+                            val shared = if (text.length > MAX_SHARE_CHARS) {
+                                text.takeLast(MAX_SHARE_CHARS)
+                            } else {
+                                text
+                            }
                             val send = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, text)
+                                putExtra(Intent.EXTRA_TEXT, shared)
                                 call.argument<String>("subject")?.let {
                                     putExtra(Intent.EXTRA_SUBJECT, it)
                                 }
@@ -77,7 +90,7 @@ class MainActivity : FlutterFragmentActivity() {
                                 startActivity(Intent.createChooser(send, null))
                                 result.success(null)
                             } catch (error: Exception) {
-                                result.error("SHARE_FAILED", error.message, null)
+                                result.error("SHARE_FAILED", error.javaClass.simpleName, null)
                             }
                         }
                     }
@@ -96,7 +109,8 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
-            secureWindow = call.argument<Boolean>("secure") == true
+            val secureWindow = call.argument<Boolean>("secure") == true
+            ConsoleState.setSecure(applicationContext, secureWindow)
             if (secureWindow) {
                 window.setFlags(
                     WindowManager.LayoutParams.FLAG_SECURE,
@@ -131,14 +145,14 @@ class MainActivity : FlutterFragmentActivity() {
                 result.error("INVALID_ARGUMENT", invalidArgumentsMessage, null)
                 return@setMethodCallHandler
             }
-            if (consoleResult != null) {
+            if (ConsoleState.isOpen) {
                 result.error("CONSOLE_BUSY", "A console is already open.", null)
                 return@setMethodCallHandler
             }
 
             val intent = Intent(this, RemoteConsoleActivity::class.java).apply {
                 putExtra(RemoteConsoleActivity.EXTRA_TITLE, title)
-                putExtra(RemoteConsoleActivity.EXTRA_SECURE, secureWindow)
+                putExtra(RemoteConsoleActivity.EXTRA_SECURE, ConsoleState.secure)
                 putExtra(RemoteConsoleActivity.EXTRA_URL, url)
                 putExtra(RemoteConsoleActivity.EXTRA_COOKIE_DOMAIN, cookieDomain)
                 putExtra(RemoteConsoleActivity.EXTRA_AUTH_COOKIE, authCookie)
@@ -167,13 +181,22 @@ class MainActivity : FlutterFragmentActivity() {
                     RemoteConsoleActivity.EXTRA_IGNORE_CERTIFICATE_ERRORS,
                     ignoreCertificateErrors
                 )
+                putExtra(
+                    RemoteConsoleActivity.EXTRA_CERTIFICATE_PIN,
+                    call.argument<String>("certificatePin")
+                )
+                putExtra(
+                    RemoteConsoleActivity.EXTRA_CONSOLE_HOST,
+                    call.argument<String>("consoleHost")
+                )
             }
-            consoleResult = result
+            // RemoteConsoleActivity completes this from its onDestroy, so the
+            // result survives MainActivity being recreated meanwhile.
+            ConsoleState.begin(result)
             try {
-                startActivityForResult(intent, CONSOLE_REQUEST_CODE)
+                startActivity(intent)
             } catch (error: Exception) {
-                consoleResult = null
-                result.error("CONSOLE_OPEN_FAILED", error.message, null)
+                ConsoleState.fail("CONSOLE_OPEN_FAILED", error.message)
             }
         }
 
@@ -209,14 +232,14 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
-            result.success(readSystemCorePalette())
+            result.success(corePalette())
         }
     }
 
     private fun linkFrom(intent: Intent?): String? {
         return when (intent?.action) {
             Intent.ACTION_VIEW -> intent?.dataString
-            Intent.ACTION_SEND -> intent?.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_SEND -> intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             else -> null
         }
     }
@@ -225,6 +248,25 @@ class MainActivity : FlutterFragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         linkFrom(intent)?.let { linksChannel?.invokeMethod("link", it) }
+    }
+
+    // Built once; a uiMode or wallpaper change arrives as a configuration
+    // change (declared in the manifest) and drops it.
+    private var cachedPalette: IntArray? = null
+    private var paletteCached = false
+
+    private fun corePalette(): IntArray? {
+        if (!paletteCached) {
+            cachedPalette = readSystemCorePalette()
+            paletteCached = true
+        }
+        return cachedPalette
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        paletteCached = false
+        cachedPalette = null
     }
 
     private fun readSystemCorePalette(): IntArray? {
@@ -258,22 +300,12 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
-        consoleResult?.error("CONSOLE_CLOSED", "Console host activity closed.", null)
-        consoleResult = null
         activeToast?.cancel()
         activeToast = null
         super.onDestroy()
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == CONSOLE_REQUEST_CODE) {
-            consoleResult?.success(null)
-            consoleResult = null
-        }
-    }
-
     companion object {
-        private const val CONSOLE_REQUEST_CODE = 401
+        private const val MAX_SHARE_CHARS = 100_000
     }
 }

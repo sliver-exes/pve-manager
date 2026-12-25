@@ -22,8 +22,11 @@ class TermuxTerminalView extends StatefulWidget {
 }
 
 class _TermuxTerminalViewState extends State<TermuxTerminalView> {
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     widget.controller.detachView();
     super.dispose();
   }
@@ -49,13 +52,18 @@ class _TermuxTerminalViewState extends State<TermuxTerminalView> {
             id: params.id,
             viewType: TermuxTerminalController.viewType,
             layoutDirection: TextDirection.ltr,
-            creationParams: widget.controller.creationParams(),
+            creationParams: {
+              ...widget.controller.creationParams(),
+              if (widget.controller.sessionId != null)
+                'sessionId': widget.controller.sessionId,
+            },
             creationParamsCodec: const StandardMessageCodec(),
             onFocus: () => params.onFocusChanged(true),
           )
           ..addOnPlatformViewCreatedListener((id) {
             params.onPlatformViewCreated(id);
-            widget.controller.attachView(id);
+            // The native view may finish creating after this widget is gone.
+            if (!_disposed) widget.controller.attachView(id);
           })
           ..create();
       },

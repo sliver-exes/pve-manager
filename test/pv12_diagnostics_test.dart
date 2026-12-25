@@ -25,6 +25,11 @@ void main() {
     expect(shown, isNot(contains('abc')));
   });
 
+  test('redact hides quoted JSON secrets', () {
+    final shown = DiagnosticsLog.redact('{"password":"hunter2","a":1}');
+    expect(shown, isNot(contains('hunter2')));
+  });
+
   testWidgets('tap copies the report', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

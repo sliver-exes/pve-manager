@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/widgets/cpu_history_chart.dart';
 import 'package:pve_manager/data/models/guest_rrd_point.dart';
 import 'package:pve_manager/data/models/node_rrd_point.dart';
@@ -13,16 +13,16 @@ import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/view/dashboard/dashboard_screen.dart';
 import 'package:pve_manager/view/guest/guest_detail_screen.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(Widget home) => MaterialApp(
-  theme: buildGlassTheme(
+  theme: buildBTheme(
     brightness: Brightness.dark,
-    accent: AccentChoice.crimson,
-    reduceTransparency: false,
+    accent: AccentChoice.crimson.color,
   ),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -257,7 +257,9 @@ void main() {
         DashboardScreen(
           client: c,
           serverName: 'Lab',
-          autoRefreshIntervalListenable: ValueNotifier(const Duration(hours: 1)),
+          autoRefreshIntervalListenable: ValueNotifier(
+            const Duration(hours: 1),
+          ),
         ),
       ),
     );
@@ -302,7 +304,9 @@ void main() {
             diskTotal: 2,
             vmid: 100,
           ),
-          autoRefreshIntervalListenable: ValueNotifier(const Duration(seconds: 1)),
+          autoRefreshIntervalListenable: ValueNotifier(
+            const Duration(seconds: 1),
+          ),
           statusPollInterval: const Duration(milliseconds: 500),
         ),
       ),
@@ -390,7 +394,28 @@ void main() {
     );
     await t.pump(const Duration(milliseconds: 300));
     stats.reset();
-    final insets = [0, 150, 400, 700, 800, 800, 800, 800, 500, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    final insets = [
+      0,
+      150,
+      400,
+      700,
+      800,
+      800,
+      800,
+      800,
+      500,
+      200,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ];
     final ms = await _frames(t, insets.length, (i) async {
       t.view.viewInsets = FakeViewPadding(bottom: insets[i].toDouble());
       await t.pump(const Duration(milliseconds: 16));

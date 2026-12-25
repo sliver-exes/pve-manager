@@ -15,36 +15,31 @@ class SnapshotCache {
   /// Older entries are ignored (the data would mislead).
   static const maxAge = Duration(days: 7);
 
-  static String keyFor(String origin, String username) =>
-      'snapshot_cache|$origin|$username';
+  /// [serverKey] is ProxmoxClient.serverKey (the saved server id).
+  static String keyFor(String serverKey) => 'snapshot_cache|$serverKey';
 
   Future<void> save(
-    String origin,
-    String username,
+    String serverKey,
     PveSnapshot snapshot, {
     DateTime? now,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    // snapshot.fingerprint is already the encoded cache JSON, so the snapshot
+    // is not encoded a second time.
+    final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
     await prefs.setString(
-      keyFor(origin, username),
-      jsonEncode({
-        'at': (now ?? DateTime.now()).millisecondsSinceEpoch,
-        'snapshot': snapshot.toCacheJson(),
-      }),
+      keyFor(serverKey),
+      '{"at":$at,"snapshot":${snapshot.fingerprint}}',
     );
   }
 
   /// The cached snapshot, or null when there is none, it is too old, or it
   /// cannot be read.
-  Future<PveSnapshot?> load(
-    String origin,
-    String username, {
-    DateTime? now,
-  }) async {
+  Future<PveSnapshot?> load(String serverKey, {DateTime? now}) async {
     final task = developer.TimelineTask()..start('snapshotCache.load');
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(keyFor(origin, username));
+      final raw = prefs.getString(keyFor(serverKey));
       if (raw == null) {
         return null;
       }
@@ -85,8 +80,8 @@ class SnapshotCache {
     return keys.length;
   }
 
-  Future<void> clear(String origin, String username) async {
+  Future<void> clear(String serverKey) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(keyFor(origin, username));
+    await prefs.remove(keyFor(serverKey));
   }
 }

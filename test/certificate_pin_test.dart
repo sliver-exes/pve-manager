@@ -175,5 +175,15 @@ void main() {
       expect(client.adoptedFingerprint, fingerprint);
       expect(client.certificatePin, fingerprint);
     });
+
+    test('adopts a pin only for the server host', () {
+      final client = _server(certSha256: adoptNextCertificate).createClient();
+      addTearDown(client.close);
+      expect(client.acceptCertificate(cert, host: 'evil.example'), isFalse);
+      expect(client.adoptedFingerprint, isNull);
+      expect(client.certificatePin, adoptNextCertificate);
+      expect(client.acceptCertificate(cert, host: 'PVE.example'), isTrue);
+      expect(client.adoptedFingerprint, fingerprint);
+    });
   });
 }

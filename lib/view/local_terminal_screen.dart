@@ -6,15 +6,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
+import 'package:pve_manager/core/terminal/debounced_save.dart';
 import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/terminal/pinch_zoom.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/data/models/node_terminal_session.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
+import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 import 'package:pve_manager/view/terminal_surface/settled_keyboard_inset.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_io.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_surface.dart';
@@ -65,16 +70,41 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   late final TerminalSurface _surface;
   late final TerminalIo _io;
 
+  static int _consoleCounter = 0;
+
+  /// Console id of this screen: what it connects to plus a counter, so a
+  /// second screen on the same guest never shares an emulator with this one
+  /// (each connection is its own shell).
+  String _consoleId() {
+    final target = widget._guest?.id ?? widget._node ?? 'console';
+    final serial = widget.serialPort ?? '';
+    return 'console:$target:$serial:${_consoleCounter++}';
+  }
+
   ProxmoxTerminalConnection? _connection;
   StreamSubscription<dynamic>? _socketSubscription;
   Timer? _pingTimer;
   Timer? _sttyTimer;
   TerminalSurfaceSize? _lastStty;
-  _TerminalConnectionState _connectionState =
-      _TerminalConnectionState.connecting;
-  String? _statusMessage;
+  // Connection state, status text, in-flight reconnect and the Ctrl/Alt
+  // arming live in notifiers so only the widgets that show them rebuild.
+  final ValueNotifier<_TerminalStatus> _status = ValueNotifier(
+    const _TerminalStatus(_TerminalConnectionState.connecting, null),
+  );
+  final ValueNotifier<bool> _reconnecting = ValueNotifier(false);
+  final ValueNotifier<(StickyState, StickyState)> _modifiers = ValueNotifier((
+    StickyState.off,
+    StickyState.off,
+  ));
+  _TerminalConnectionState get _connectionState => _status.value.state;
   bool _disposed = false;
-  bool _reconnectInFlight = false;
+  bool get _reconnectInFlight => _reconnecting.value;
+  set _reconnectInFlight(bool value) {
+    if (!_disposed) {
+      _reconnecting.value = value;
+    }
+  }
+
   int _connectGeneration = 0;
   Timer? _handshakeTimer;
   int _toastRequestId = 0;
@@ -85,6 +115,10 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   ExtraKeysBarMode _extraKeysMode = ExtraKeysBarMode.always;
   double _fontSize = terminalFontSizeDefault;
   StreamSubscription<double>? _fontSizeSub;
+  // Trailing debounce (400 ms) of the stored font size; flushed in dispose.
+  final DebouncedSave<double> _fontSizeSave = DebouncedSave<double>(
+    save: AppSettingsRepository.instance.setTerminalFontSize,
+  );
   double _zoomStartSize = terminalFontSizeDefault;
   TerminalFont _font = TerminalFont.defaultFont;
 
@@ -94,11 +128,14 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   @override
   void initState() {
     super.initState();
-    _surface = createTerminalSurface(scrollback: terminalScrollbackDefault);
+    _surface = createTerminalSurface(
+      scrollback: terminalScrollbackDefault,
+      sessionId: _consoleId(),
+    );
     // A surface that zooms by itself (Termux) reports the new size here.
     _fontSizeSub = _surface.fontSizeChanges.listen((size) {
       if (mounted) {
-        setState(() => _fontSize = size);
+        _fontSize = size;
       }
       _zoomEnd();
     });
@@ -108,11 +145,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       resizeDebounce: const Duration(milliseconds: 120),
       isConnected: () => _connectionState == _TerminalConnectionState.connected,
       sendFrame: (frame) => _connection?.socket.add(frame),
-      onModifiersChanged: () {
-        if (mounted) {
-          setState(() {});
-        }
-      },
+      onModifiersChanged: _syncModifiers,
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,12 +162,16 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     _pingTimer?.cancel();
     _sttyTimer?.cancel();
     unawaited(_fontSizeSub?.cancel());
+    _fontSizeSave.dispose();
     _handshakeTimer?.cancel();
     unawaited(_socketSubscription?.cancel());
     unawaited(_connection?.close());
     _io.dispose();
     _surface.dispose();
     super.dispose();
+    _status.dispose();
+    _reconnecting.dispose();
+    _modifiers.dispose();
   }
 
   Future<void> _loadTerminalSettings() async {
@@ -206,7 +243,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       _socketSubscription = connection.socket.listen(
         _handleSocketMessage,
         onDone: () {
-          if (!_disposed) {
+          if (!_disposed &&
+              _connectionState != _TerminalConnectionState.disconnected) {
             _setConnectionState(
               _TerminalConnectionState.disconnected,
               l10n.terminalDisconnected,
@@ -214,7 +252,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
           }
         },
         onError: (Object error) {
-          if (!_disposed) {
+          if (!_disposed &&
+              _connectionState != _TerminalConnectionState.disconnected) {
             _setConnectionState(
               _TerminalConnectionState.disconnected,
               localizedError(l10n, error),
@@ -361,7 +400,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     final next = zoomedTerminalFontSize(_zoomStartSize, scale);
     if (next != _fontSize) {
       _surface.applyFont(_font, next);
-      setState(() => _fontSize = next);
+      _fontSize = next;
     }
   }
 
@@ -369,11 +408,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   /// sent by [_sendResize]. A serial console has no resize frames, so its
   /// tty size is refreshed with stty, but only at a shell prompt.
   void _zoomEnd() {
-    unawaited(
-      AppSettingsRepository.instance
-          .setTerminalFontSize(_fontSize)
-          .catchError((Object _) {}),
-    );
+    // A pinch reports every step; the size is stored once, after it settles.
+    _fontSizeSave.schedule(_fontSize);
     if (widget.serialPort == null) {
       return;
     }
@@ -436,6 +472,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
         return;
       }
       _lastStty = null;
+      _io.resetSession();
       _io.writeLocal(terminalModeReset);
       _io.writeLocal('\r\n');
       await _connect();
@@ -448,9 +485,6 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       }
     } finally {
       _reconnectInFlight = false;
-      if (mounted) {
-        setState(() {});
-      }
     }
   }
 
@@ -528,7 +562,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       return;
     }
     _io.sendSpecialKey(key);
-    setState(() {});
+    _syncModifiers();
     _focusKeyboard(clearSelection: false);
   }
 
@@ -538,7 +572,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       return;
     }
     _io.sendShortcutText(text);
-    setState(() {});
+    _syncModifiers();
     _focusKeyboard(clearSelection: false);
   }
 
@@ -546,7 +580,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     if (!_isInputEnabled) {
       return;
     }
-    setState(_ctrl.tap);
+    _ctrl.tap();
+    _syncModifiers();
     _focusKeyboard(clearSelection: false);
   }
 
@@ -554,8 +589,19 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
     if (!_isInputEnabled) {
       return;
     }
-    setState(_alt.tap);
+    _alt.tap();
+    _syncModifiers();
     _focusKeyboard(clearSelection: false);
+  }
+
+  void _syncModifiers() {
+    if (_disposed) {
+      return;
+    }
+    final next = (_ctrl.state, _alt.state);
+    if (next != _modifiers.value) {
+      _modifiers.value = next;
+    }
   }
 
   void _focusKeyboard({bool clearSelection = true}) {
@@ -637,14 +683,11 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   }
 
   void _setConnectionState(_TerminalConnectionState state, String? message) {
-    if (!mounted) {
+    if (!mounted || _disposed) {
       return;
     }
     _syncFocusAvailability(state);
-    setState(() {
-      _connectionState = state;
-      _statusMessage = message;
-    });
+    _status.value = _TerminalStatus(state, message);
   }
 
   bool get _hasSelection => _surface.hasSelection;
@@ -653,6 +696,146 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
 
   void _syncFocusAvailability(_TerminalConnectionState state) {
     _surface.inputEnabled = state == _TerminalConnectionState.connected;
+  }
+
+  /// Below this width the app bar keeps only Reconnect and one overflow menu:
+  /// five 48 dp actions left a serial console's title about 32 dp.
+  static const double _narrowAppBarWidth = 400;
+
+  List<Widget> _wideActions() {
+    return [
+      ValueListenableBuilder<_TerminalStatus>(
+        valueListenable: _status,
+        builder: (context, _, _) => PopupMenuButton<String>(
+          key: const Key('terminalQuickCommands'),
+          tooltip: context.l10n.quickCommands,
+          enabled: _isInputEnabled,
+          icon: const Icon(Icons.bolt_rounded),
+          onSelected: _insertQuickCommand,
+          itemBuilder: (_) => [
+            for (final command in kTerminalQuickCommands)
+              PopupMenuItem<String>(
+                value: command,
+                child: MenuRow(
+                  icon: Icons.chevron_right_rounded,
+                  label: command,
+                ),
+              ),
+          ],
+        ),
+      ),
+      AnimatedBuilder(
+        animation: _surface.selectionChanges,
+        builder: (context, _) {
+          return IconButton(
+            tooltip: MaterialLocalizations.of(context).copyButtonLabel,
+            onPressed: _hasSelection ? _copySelection : null,
+            icon: const Icon(Icons.copy_rounded),
+          );
+        },
+      ),
+      IconButton(
+        tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
+        onPressed: _pasteClipboard,
+        icon: const Icon(Icons.content_paste_rounded),
+      ),
+      if (widget.serialPort != null)
+        ValueListenableBuilder<_TerminalStatus>(
+          valueListenable: _status,
+          builder: (context, status, _) => IconButton(
+            tooltip: context.l10n.fitSize,
+            onPressed: status.state == _TerminalConnectionState.connected
+                ? _fitSerialSize
+                : null,
+            icon: const Icon(Icons.fit_screen_rounded),
+          ),
+        ),
+    ];
+  }
+
+  Widget _reconnectAction() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: _reconnecting,
+      builder: (context, inFlight, _) => IconButton(
+        tooltip: context.l10n.reconnect,
+        // Stays enabled while connecting so a stalled attempt can be
+        // retried; only an in-flight reconnect locks it.
+        onPressed: inFlight ? null : () => unawaited(_reconnect()),
+        icon: const Icon(Icons.refresh_rounded),
+      ),
+    );
+  }
+
+  /// Copy, paste, fit and the quick commands in one menu.
+  List<Widget> _narrowActions() {
+    return [
+      ValueListenableBuilder<_TerminalStatus>(
+        valueListenable: _status,
+        builder: (context, status, _) => AnimatedBuilder(
+          animation: _surface.selectionChanges,
+          builder: (context, _) {
+            final l10n = context.l10n;
+            final material = MaterialLocalizations.of(context);
+            final connected =
+                status.state == _TerminalConnectionState.connected;
+            return PopupMenuButton<String>(
+              key: const Key('terminalOverflow'),
+              tooltip: l10n.terminalMoreActions,
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (value) {
+                switch (value) {
+                  case '_copy':
+                    unawaited(_copySelection());
+                  case '_paste':
+                    unawaited(_pasteClipboard());
+                  case '_fit':
+                    _fitSerialSize();
+                  default:
+                    _insertQuickCommand(value);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem<String>(
+                  value: '_copy',
+                  enabled: _hasSelection,
+                  child: MenuRow(
+                    icon: Icons.copy_rounded,
+                    label: material.copyButtonLabel,
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: '_paste',
+                  child: MenuRow(
+                    icon: Icons.content_paste_rounded,
+                    label: material.pasteButtonLabel,
+                  ),
+                ),
+                if (widget.serialPort != null)
+                  PopupMenuItem<String>(
+                    value: '_fit',
+                    enabled: connected,
+                    child: MenuRow(
+                      icon: Icons.fit_screen_rounded,
+                      label: l10n.fitSize,
+                    ),
+                  ),
+                const PopupMenuDivider(),
+                for (final command in kTerminalQuickCommands)
+                  PopupMenuItem<String>(
+                    value: command,
+                    enabled: _isInputEnabled,
+                    child: MenuRow(
+                      icon: Icons.chevron_right_rounded,
+                      label: command,
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+      _reconnectAction(),
+    ];
   }
 
   /// xterm has no pinch zoom of its own; a surface that does opts out.
@@ -675,60 +858,12 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       // The terminal and the bar follow the keyboard themselves (see
       // SettledKeyboardInset): one resize, not one per animation frame.
       resizeToAvoidBottomInset: false,
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         backgroundColor: backgroundColor,
         title: Text(widget.title),
-        actions: [
-          PopupMenuButton<String>(
-            key: const Key('terminalQuickCommands'),
-            tooltip: context.l10n.quickCommands,
-            enabled: _isInputEnabled,
-            icon: const Icon(Icons.bolt_rounded),
-            onSelected: _insertQuickCommand,
-            itemBuilder: (_) => [
-              for (final command in kTerminalQuickCommands)
-                PopupMenuItem<String>(
-                  value: command,
-                  child: MenuRow(
-                    icon: Icons.chevron_right_rounded,
-                    label: command,
-                  ),
-                ),
-            ],
-          ),
-          AnimatedBuilder(
-            animation: _surface.selectionChanges,
-            builder: (context, _) {
-              return IconButton(
-                tooltip: MaterialLocalizations.of(context).copyButtonLabel,
-                onPressed: _hasSelection ? _copySelection : null,
-                icon: const Icon(Icons.copy_rounded),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
-            onPressed: _pasteClipboard,
-            icon: const Icon(Icons.content_paste_rounded),
-          ),
-          if (widget.serialPort != null)
-            IconButton(
-              tooltip: context.l10n.fitSize,
-              onPressed: _connectionState == _TerminalConnectionState.connected
-                  ? _fitSerialSize
-                  : null,
-              icon: const Icon(Icons.fit_screen_rounded),
-            ),
-          IconButton(
-            tooltip: context.l10n.reconnect,
-            // Stays enabled while connecting so a stalled attempt can be
-            // retried; only an in-flight reconnect locks it.
-            onPressed: _reconnectInFlight
-                ? null
-                : () => unawaited(_reconnect()),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
+        actions: MediaQuery.sizeOf(context).width < _narrowAppBarWidth
+            ? _narrowActions()
+            : [..._wideActions(), _reconnectAction()],
       ),
       body: SettledKeyboardInset(
         builder: (context, raw, settled) {
@@ -736,93 +871,117 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
           const barRows = 2 * terminalShortcutCellExtent;
           // The terminal is sized from the settled inset (one resize); the
           // bar follows the live inset so it rides the keyboard animation.
-          final terminalBottom =
-              math.max(settled, navPad) +
-              (_connectionState != _TerminalConnectionState.connecting &&
-                      _extraKeysMode.visibleFor(settled)
-                  ? barRows
-                  : 0);
-          return Stack(
-            children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                bottom: terminalBottom,
-                child: SafeArea(
-                  bottom: false,
-                  child: Stack(
-                    children: [
-                      IgnorePointer(
-                        ignoring:
-                            _connectionState ==
-                            _TerminalConnectionState.connecting,
-                        child: RepaintBoundary(
-                          child: _settingsLoaded
-                              ? _withPinchZoom(
-                                  _surface.buildView(
-                                    context,
-                                    autofocus: _isInputEnabled,
-                                    onKeyEvent: _handleTerminalKeyEvent,
-                                  ),
-                                )
-                              : const SizedBox.expand(),
-                        ),
+          return ValueListenableBuilder<_TerminalStatus>(
+            valueListenable: _status,
+            builder: (context, status, _) {
+              final state = status.state;
+              final connecting = state == _TerminalConnectionState.connecting;
+              final inputEnabled =
+                  state == _TerminalConnectionState.connected && !_disposed;
+              final terminalBottom =
+                  math.max(settled, navPad) +
+                  (!connecting && _extraKeysMode.visibleFor(settled)
+                      ? barRows
+                      : 0);
+              return Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    bottom: terminalBottom,
+                    child: SafeArea(
+                      bottom: false,
+                      child: Stack(
+                        children: [
+                          IgnorePointer(
+                            ignoring: connecting,
+                            child: RepaintBoundary(
+                              child: _settingsLoaded
+                                  ? _withPinchZoom(
+                                      _surface.buildView(
+                                        context,
+                                        autofocus: inputEnabled,
+                                        onKeyEvent: _handleTerminalKeyEvent,
+                                      ),
+                                    )
+                                  : const SizedBox.expand(),
+                            ),
+                          ),
+                          if (connecting)
+                            Positioned.fill(
+                              child: _TerminalLoadingView(
+                                label: context.l10n.terminalConnecting,
+                              ),
+                            )
+                          else if (status.message != null)
+                            Positioned(
+                              left: 12,
+                              right: 12,
+                              top: 12,
+                              child: _TerminalStatusBanner(
+                                state: state,
+                                message: status.message!,
+                              ),
+                            ),
+                        ],
                       ),
-                      if (_connectionState ==
-                          _TerminalConnectionState.connecting)
-                        Positioned.fill(
-                          child: _TerminalLoadingView(
-                            label: context.l10n.terminalConnecting,
-                          ),
-                        )
-                      else if (_statusMessage != null)
-                        Positioned(
-                          left: 12,
-                          right: 12,
-                          top: 12,
-                          child: _TerminalStatusBanner(
-                            state: _connectionState,
-                            message: _statusMessage!,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              if (_connectionState != _TerminalConnectionState.connecting)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  // On the keyboard while it is up, above the navigation bar
-                  // otherwise (Termux adjustResize).
-                  bottom: math.max(raw, navPad),
-                  child: ExtraKeysBarGate(
-                    mode: _extraKeysMode,
-                    keyboardInset: raw,
-                    child: AnimatedBuilder(
-                      animation: _surface.selectionChanges,
-                      builder: (context, _) {
-                        return TerminalExtraKeysBar(
-                          ctrl: _ctrl.state,
-                          alt: _alt.state,
-                          onKey: _sendSpecialKey,
-                          onText: _sendShortcutText,
-                          onToggleCtrl: _tapCtrl,
-                          onToggleAlt: _tapAlt,
-                          onFocusKeyboard: _focusKeyboard,
-                          onToggleKeyboard: _toggleKeyboard,
-                        );
-                      },
                     ),
                   ),
-                ),
-            ],
+                  if (!connecting)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      // On the keyboard while it is up, above the navigation
+                      // bar otherwise (Termux adjustResize).
+                      bottom: math.max(raw, navPad),
+                      child: ExtraKeysBarGate(
+                        mode: _extraKeysMode,
+                        keyboardInset: raw,
+                        child:
+                            ValueListenableBuilder<(StickyState, StickyState)>(
+                              valueListenable: _modifiers,
+                              builder: (context, mods, _) {
+                                return TerminalExtraKeysBar(
+                                  ctrl: mods.$1,
+                                  alt: mods.$2,
+                                  onKey: _sendSpecialKey,
+                                  onText: _sendShortcutText,
+                                  onToggleCtrl: _tapCtrl,
+                                  onToggleAlt: _tapAlt,
+                                  onFocusKeyboard: _focusKeyboard,
+                                  onToggleKeyboard: _toggleKeyboard,
+                                );
+                              },
+                            ),
+                      ),
+                    ),
+                ],
+              );
+            },
           );
         },
       ),
     );
   }
+}
+
+/// Connection state and the text shown with it, replaced as one value.
+@immutable
+class _TerminalStatus {
+  const _TerminalStatus(this.state, this.message);
+
+  final _TerminalConnectionState state;
+  final String? message;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _TerminalStatus &&
+      other.state == state &&
+      other.message == message;
+
+  @override
+  int get hashCode => Object.hash(state, message);
 }
 
 enum _TerminalConnectionState { connecting, connected, disconnected }
@@ -841,10 +1000,11 @@ class _TerminalLoadingView extends StatelessWidget {
       child: Center(
         child: Semantics(
           label: label,
+          liveRegion: true,
           child: SizedBox.square(
-            dimension: 48,
+            dimension: 36,
             child: CircularProgressIndicator(
-              strokeWidth: 4,
+              strokeWidth: 2,
               strokeCap: StrokeCap.round,
               color: colorScheme.primary,
             ),
@@ -863,105 +1023,55 @@ class _TerminalStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final accent = switch (state) {
-      _TerminalConnectionState.connecting => colorScheme.tertiary,
-      _TerminalConnectionState.connected => colorScheme.primary,
-      _TerminalConnectionState.disconnected => colorScheme.error,
+    final b = context.b;
+    final status = context.statusColors;
+    final dot = switch (state) {
+      _TerminalConnectionState.connecting => b.accent,
+      _TerminalConnectionState.connected => status.ok,
+      _TerminalConnectionState.disconnected => status.bad,
     };
-    final foreground = switch (state) {
-      _TerminalConnectionState.connecting => colorScheme.onTertiaryContainer,
-      _TerminalConnectionState.connected => colorScheme.onPrimaryContainer,
-      _TerminalConnectionState.disconnected => colorScheme.onErrorContainer,
-    };
-    final container = switch (state) {
-      _TerminalConnectionState.connecting => colorScheme.tertiaryContainer,
-      _TerminalConnectionState.connected => colorScheme.primaryContainer,
-      _TerminalConnectionState.disconnected => colorScheme.errorContainer,
-    };
-    final background = Color.alphaBlend(
-      container.withValues(alpha: 0.72),
-      colorScheme.surfaceContainerHighest,
-    );
 
-    return Material(
-      color: Colors.transparent,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: accent.withValues(alpha: 0.16)),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.08),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 14, 10),
-              child: Row(
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
-                    child: SizedBox.square(
-                      dimension: 32,
-                      child: Center(
-                        child: state == _TerminalConnectionState.connecting
-                            ? SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.4,
-                                  strokeCap: StrokeCap.round,
-                                  color: accent,
-                                ),
-                              )
-                            : Icon(
-                                state == _TerminalConnectionState.connected
-                                    ? Icons.check_rounded
-                                    : Icons.priority_high_rounded,
-                                size: 19,
-                                color: accent,
-                              ),
+    // Flat panel: surface fill, 1 px hairline, no shadow. The state is carried
+    // by the message text as well as the dot.
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Material(
+        color: Colors.transparent,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: b.surf,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: b.line),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 14, 10),
+                child: Row(
+                  children: [
+                    BStatusDot(color: dot, glow: true),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: b.fg,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      message,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: foreground,
-                        fontWeight: FontWeight.w600,
-                        height: 1.2,
-                      ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (state == _TerminalConnectionState.connecting)
-              LinearProgressIndicator(
-                minHeight: 3,
-                color: accent,
-                backgroundColor: accent.withValues(alpha: 0.12),
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(20),
+                  ],
                 ),
               ),
-          ],
+              if (state == _TerminalConnectionState.connecting)
+                const BProgress.indeterminate(height: 2),
+            ],
+          ),
         ),
       ),
     );
@@ -996,15 +1106,18 @@ class TerminalExtraKeysBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    Widget key(String label, TerminalSpecialKey k) =>
+    final l10n = context.l10n;
+    Widget key(String label, TerminalSpecialKey k, [String? spoken]) =>
         TerminalShortcutTile.button(
           key: Key('extraKey_$label'),
           label: label,
+          semanticLabel: spoken,
           onPressed: () => onKey(k),
         );
-    Widget text(String label) => TerminalShortcutTile.button(
+    Widget text(String label, [String? spoken]) => TerminalShortcutTile.button(
       key: Key('extraKey_$label'),
       label: label,
+      semanticLabel: spoken,
       onPressed: () => onText(label),
     );
     Widget sticky(String label, StickyState state, VoidCallback onTap) =>
@@ -1012,48 +1125,58 @@ class TerminalExtraKeysBar extends StatelessWidget {
           key: Key('extraKey_$label'),
           label: label,
           active: state != StickyState.off,
+          toggle: true,
           onPressed: onTap,
         );
 
-    return ColoredBox(
-      color: terminalShortcutBarBackgroundColor(colorScheme),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _TerminalShortcutRow(
-              children: [
-                key('ESC', TerminalSpecialKey.escape),
-                text('/'),
-                text('|'),
-                key('HOME', TerminalSpecialKey.home),
-                key('↑', TerminalSpecialKey.arrowUp),
-                key('END', TerminalSpecialKey.end),
-                key('PGUP', TerminalSpecialKey.pageUp),
-                TerminalShortcutTile.button(
-                  label: 'FN',
-                  onPressed: onFocusKeyboard,
-                ),
-              ],
-            ),
-            _TerminalShortcutRow(
-              children: [
-                key('TAB', TerminalSpecialKey.tab),
-                sticky('CTRL', ctrl, onToggleCtrl),
-                sticky('ALT', alt, onToggleAlt),
-                key('←', TerminalSpecialKey.arrowLeft),
-                key('↓', TerminalSpecialKey.arrowDown),
-                key('→', TerminalSpecialKey.arrowRight),
-                key('PGDN', TerminalSpecialKey.pageDown),
-                TerminalShortcutTile.icon(
-                  icon: Icons.keyboard_alt_rounded,
-                  onPressed: onToggleKeyboard,
-                ),
-              ],
-            ),
-          ],
-        ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: terminalShortcutBarBackgroundColor(colorScheme),
+        border: Border(top: BorderSide(color: context.b.line)),
+      ),
+      // No SafeArea: the screen already seats the bar above the navigation
+      // bar (Positioned bottom = max(keyboard, nav inset)); padding again
+      // here doubled the inset.
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _TerminalShortcutRow(
+            children: [
+              key('ESC', TerminalSpecialKey.escape),
+              text('/', l10n.terminalKeySlash),
+              text('|', l10n.terminalKeyPipe),
+              key('HOME', TerminalSpecialKey.home, l10n.terminalKeyHome),
+              key('↑', TerminalSpecialKey.arrowUp, l10n.terminalKeyUp),
+              key('END', TerminalSpecialKey.end, l10n.terminalKeyEnd),
+              key('PGUP', TerminalSpecialKey.pageUp, l10n.terminalKeyPageUp),
+              TerminalShortcutTile.button(
+                label: 'FN',
+                semanticLabel: l10n.terminalKeyFocusKeyboard,
+                onPressed: onFocusKeyboard,
+              ),
+            ],
+          ),
+          _TerminalShortcutRow(
+            children: [
+              key('TAB', TerminalSpecialKey.tab),
+              sticky('CTRL', ctrl, onToggleCtrl),
+              sticky('ALT', alt, onToggleAlt),
+              key('←', TerminalSpecialKey.arrowLeft, l10n.terminalKeyLeft),
+              key('↓', TerminalSpecialKey.arrowDown, l10n.terminalKeyDown),
+              key('→', TerminalSpecialKey.arrowRight, l10n.terminalKeyRight),
+              key(
+                'PGDN',
+                TerminalSpecialKey.pageDown,
+                l10n.terminalKeyPageDown,
+              ),
+              TerminalShortcutTile.icon(
+                icon: Icons.keyboard_alt_rounded,
+                semanticLabel: l10n.terminalKeyToggleKeyboard,
+                onPressed: onToggleKeyboard,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

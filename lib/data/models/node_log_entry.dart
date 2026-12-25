@@ -22,6 +22,12 @@ class NodeLogEntry {
     );
   }
 
+  /// One rendered line of `/nodes/{node}/journal`. The journal has no line
+  /// numbers, so [lineNumber] is the position in the page.
+  factory NodeLogEntry.fromJournalLine(String line, int position) {
+    return NodeLogEntry(lineNumber: position, text: fixMojibake(line));
+  }
+
   final int lineNumber;
   final String text;
 

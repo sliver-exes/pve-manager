@@ -94,7 +94,9 @@ class GuestConfigEditSchema {
     // Plain names (the common case) cannot match anything but themselves.
     if (parameter.replaceAll('[n]', '').contains(_regexSyntax)) {
       try {
-        if (RegExp('^$parameter\$').hasMatch(key)) {
+        // `[n]` is an index wildcard here, not a character class.
+        final pattern = parameter.replaceAll('[n]', r'\d+');
+        if (RegExp('^(?:$pattern)\$').hasMatch(key)) {
           return true;
         }
       } on FormatException {

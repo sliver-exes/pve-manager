@@ -6,11 +6,7 @@ import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/alerts/node_alert_store.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
@@ -26,6 +22,16 @@ import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/node_hardware_probe.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_chip.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
+import 'package:pve_manager/ui/widgets/b_tab_bar.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:pve_manager/view/node/node_tasks_logs_screen.dart';
 
@@ -47,13 +53,84 @@ class NodeDetailScreen extends StatefulWidget {
   State<NodeDetailScreen> createState() => _NodeDetailScreenState();
 }
 
+/// Clock of the history refetch gate; tests replace it.
+@visibleForTesting
+DateTime Function() nodeHistoryNow = DateTime.now;
+
+/// Spacing of the RRD samples per timeframe, the same table as the guest
+/// detail screen (`_sampleStep` there): PVE 9 keeps 1 min, 30 min, 6 h and
+/// 1 week archives (pve-cluster src/pmxcfs/status.c:1216-1219) and serves
+/// hour/day at 1 min, week/month at 30 min, year at 6 h (src/PVE/RRD.pm:64-71).
+/// Older servers answer at coarser steps, so these only ever refetch a little
+/// early.
+const Map<String, Duration> _sampleStep = <String, Duration>{
+  'hour': Duration(minutes: 1),
+  'day': Duration(minutes: 1),
+  'week': Duration(minutes: 30),
+  'month': Duration(minutes: 30),
+  'year': Duration(hours: 6),
+};
+
+/// What the status cards show; a new instance per visible change.
+@immutable
+class _StatusView {
+  const _StatusView(this.status, this.thermal, this.diskLoading);
+
+  final NodeStatus status;
+  final NodeThermalState thermal;
+  final bool diskLoading;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _StatusView &&
+      identical(other.status, status) &&
+      identical(other.thermal, thermal) &&
+      other.diskLoading == diskLoading;
+
+  @override
+  int get hashCode => Object.hash(
+    identityHashCode(status),
+    identityHashCode(thermal),
+    diskLoading,
+  );
+}
+
+/// What the hardware probe knows right now. A new instance per change, so the
+/// notifier below only fires when something the cards show has changed.
+@immutable
+class _ProbeView {
+  const _ProbeView({
+    this.state = NodeHardwareProbeState.idle,
+    this.hardware,
+    this.failure,
+    this.alerts = const <HardwareAlert>[],
+  });
+
+  final NodeHardwareProbeState state;
+  final NodeHardware? hardware;
+  final ProbeFailure? failure;
+  final List<HardwareAlert> alerts;
+}
+
 class _NodeDetailScreenState extends State<NodeDetailScreen> {
-  late Future<_NodeDetailData> _detailFuture;
   RefreshScheduler? _scheduler;
-  bool _isDetailLoading = false;
+
+  // Loads in flight, and the id of the newest status load; only the newest may
+  // publish.
+  int _detailsInFlight = 0;
+  Future<Object?>? _inFlight;
+  int _detailGeneration = 0;
+  int _historyGeneration = 0;
+
+  NodeStatus? _status;
+  NodeThermalState _thermalState = const NodeThermalState.empty();
+  int _statusFingerprint = 0;
+  PerformanceHistoryData? _history;
+  DateTime? _historyFetchedAt;
+  Object? _error;
+
   bool _isExtendedThermalLoading = false;
   int _extendedThermalGeneration = 0;
-  _NodeDetailData? _lastDetailData;
   NodeThermalState? _extendedThermalState;
   String _timeframe = 'hour';
   NodeHardwareProbe? _probe;
@@ -61,13 +138,24 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   AlertThresholds _thresholds = const AlertThresholds();
   NodeHardware? _evaluatedHardware;
   List<HardwareAlert> _alerts = const <HardwareAlert>[];
+  final ValueNotifier<_ProbeView> _probeView = ValueNotifier<_ProbeView>(
+    const _ProbeView(),
+  );
+
+  // Ticks only touch these: the status cards and the history card listen to
+  // them, so the rest of the screen is not rebuilt.
+  final ValueNotifier<_StatusView?> _statusView = ValueNotifier<_StatusView?>(
+    null,
+  );
+  final ValueNotifier<PerformanceHistoryData?> _historyView =
+      ValueNotifier<PerformanceHistoryData?>(null);
 
   static const _timeframes = <String>['hour', 'day', 'week', 'month', 'year'];
 
   @override
   void initState() {
     super.initState();
-    _detailFuture = _loadDetailTracked();
+    unawaited(_loadInitial());
     widget.autoRefreshIntervalListenable.addListener(_startRefreshTimer);
     _startRefreshTimer();
     unawaited(_startHardwareProbe());
@@ -104,10 +192,28 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     probe.addListener(() {
       if (mounted) {
         _evaluateAlerts(probe);
-        setState(() {});
+        _publishProbe(probe);
       }
     });
     await probe.start();
+  }
+
+  /// Hands the probe's current reading to the cards that show it. Does
+  /// nothing when none of the shown values changed.
+  void _publishProbe(NodeHardwareProbe probe) {
+    final current = _probeView.value;
+    if (current.state == probe.state &&
+        identical(current.hardware, probe.hardware) &&
+        current.failure == probe.failure &&
+        identical(current.alerts, _alerts)) {
+      return;
+    }
+    _probeView.value = _ProbeView(
+      state: probe.state,
+      hardware: probe.hardware,
+      failure: probe.failure,
+      alerts: _alerts,
+    );
   }
 
   /// Evaluates each new probe reading of this visit and publishes the result
@@ -132,6 +238,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     _alerts = const <HardwareAlert>[];
     _probe?.dispose();
     _probe = null;
+    _probeView.value = const _ProbeView();
     await _startHardwareProbe();
   }
 
@@ -143,7 +250,15 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       _extendedThermalGeneration++;
       _isExtendedThermalLoading = false;
       _extendedThermalState = null;
-      _detailFuture = _loadDetailTracked();
+      _status = null;
+      _history = null;
+      _historyFetchedAt = null;
+      _statusView.value = null;
+      _historyView.value = null;
+      _historyGeneration++;
+      _error = null;
+      _statusFingerprint = 0;
+      unawaited(_loadInitial());
       unawaited(_restartHardwareProbe());
     }
     if (oldWidget.autoRefreshIntervalListenable !=
@@ -161,6 +276,9 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
     _scheduler?.stop();
     _probe?.dispose();
+    _probeView.dispose();
+    _statusView.dispose();
+    _historyView.dispose();
     super.dispose();
   }
 
@@ -168,65 +286,164 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     final scheduler = _scheduler ??= RefreshScheduler(
       interval: () => widget.autoRefreshIntervalListenable.value,
       isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
-      onTick: _refresh,
+      // A tick asks for /status, and for the history once a new RRD sample
+      // can exist (see [_historyDue]); mount, a timeframe change and a pull
+      // to refresh always fetch it.
+      onTick: () => _refresh(history: _historyDue),
     );
     scheduler.start();
   }
 
-  Future<_NodeDetailData> _loadDetail() async {
-    final results = await Future.wait<Object>([
-      widget.client.getNodeStatus(widget.node.name),
-      widget.client.getNodeRrdData(widget.node.name, timeframe: _timeframe),
-    ]);
-    final status = results[0] as NodeStatus;
-    final cachedExtendedThermalState =
+  /// A new RRD sample can only exist one step after the last successful fetch
+  /// for the shown timeframe. Stays true after a failed fetch, so the next
+  /// tick retries it.
+  bool get _historyDue {
+    final at = _historyFetchedAt;
+    if (at == null) {
+      return true;
+    }
+    final step = _sampleStep[_timeframe] ?? const Duration(minutes: 1);
+    return nodeHistoryNow().difference(at) >= step;
+  }
+
+  /// First load: status and history together. A failure only matters while
+  /// there is nothing to show yet.
+  Future<void> _loadInitial() async {
+    final failure = await _load(history: true);
+    if (failure != null && mounted && _status == null) {
+      setState(() => _error = failure);
+    }
+  }
+
+  /// Fetches /status (and the RRD history when [history]) and publishes what
+  /// changed. Returns the error, or null when it worked.
+  Future<Object?> _load({required bool history}) {
+    final future = _loadNow(history: history);
+    _inFlight = future;
+    return future;
+  }
+
+  Future<Object?> _loadNow({required bool history}) async {
+    final generation = ++_detailGeneration;
+    _detailsInFlight++;
+    try {
+      final timeframe = _timeframe;
+      // A tick that recovers from a failed first load must also bring the
+      // history, which is otherwise only fetched on mount.
+      final withHistory = history || _history == null;
+      final results = await Future.wait<Object?>([
+        widget.client.getNodeStatus(widget.node.name),
+        // A failing history fetch must not hold back the status.
+        if (withHistory)
+          _fetchHistory(
+            timeframe,
+          ).then<Object?>((_) => null, onError: (Object _) => null),
+      ]);
+      final status = results[0] as NodeStatus;
+      if (!mounted || generation != _detailGeneration) {
+        return null;
+      }
+      _publishStatus(status);
+      return null;
+    } on Object catch (error) {
+      return error;
+    } finally {
+      _detailsInFlight--;
+    }
+  }
+
+  void _publishStatus(NodeStatus status) {
+    final cached =
         _extendedThermalState ??
         widget.client.cachedNodeThermalState(widget.node.name);
-    if (_extendedThermalState == null && cachedExtendedThermalState != null) {
-      _extendedThermalState = cachedExtendedThermalState;
+    if (_extendedThermalState == null && cached != null) {
+      _extendedThermalState = cached;
     }
-    final thermalState =
-        cachedExtendedThermalState == null || cachedExtendedThermalState.isEmpty
+    final thermal = cached == null || cached.isEmpty
         ? status.thermalState
-        : cachedExtendedThermalState;
-
-    final detail = _NodeDetailData(
-      status: status,
-      thermalState: thermalState,
-      rrdPoints: results[1] as List<NodeRrdPoint>,
-    );
-    _lastDetailData = detail;
+        : cached;
+    final fingerprint = _fingerprint(status, thermal);
+    final changed = _status == null || fingerprint != _statusFingerprint;
     _loadExtendedThermalStateInBackground();
-    return detail;
-  }
-
-  Future<_NodeDetailData> _loadDetailTracked() async {
-    _isDetailLoading = true;
-    try {
-      return await _loadDetail();
-    } finally {
-      _isDetailLoading = false;
+    if (!changed && _error == null) {
+      return;
+    }
+    final first = _status == null;
+    _status = status;
+    _thermalState = thermal;
+    _statusFingerprint = fingerprint;
+    if (first || _error != null) {
+      // Leaves the spinner or the error state: the body itself changes.
+      setState(() {
+        _error = null;
+        _syncStatusView();
+      });
+    } else {
+      _syncStatusView();
     }
   }
 
-  /// Returns false when the refresh failed (drives the retry backoff).
-  Future<bool> _refresh() async {
-    if (_isDetailLoading) {
-      return true;
+  /// Hands the current status to the cards that show it; does nothing when
+  /// what they show is the same.
+  void _syncStatusView() {
+    final status = _status;
+    if (status == null) {
+      _statusView.value = null;
+      return;
     }
-
-    final future = _loadDetailTracked();
-    setState(() {
-      _detailFuture = future;
-    });
-
-    try {
-      await future;
-      return true;
-    } on Object {
-      // FutureBuilder renders the error state when there is no cached detail.
-      return false;
+    final next = _StatusView(
+      status,
+      _thermalState,
+      _isExtendedThermalLoading &&
+          _shouldLoadExtendedThermalState(_thermalState),
+    );
+    if (_statusView.value != next) {
+      _statusView.value = next;
     }
+  }
+
+  /// Fetches the RRD history for [timeframe] and swaps it in when it differs
+  /// from what is shown (equal data keeps the same series, so nothing
+  /// repaints).
+  Future<void> _fetchHistory(String timeframe) async {
+    final generation = ++_historyGeneration;
+    final points = await widget.client.getNodeRrdData(
+      widget.node.name,
+      timeframe: timeframe,
+    );
+    if (!mounted ||
+        generation != _historyGeneration ||
+        timeframe != _timeframe) {
+      return;
+    }
+    _historyFetchedAt = nodeHistoryNow();
+    final next = PerformanceHistoryData.reuse(
+      _history,
+      PerformanceHistoryData.fromPoints(_historyPoints(points)),
+    );
+    if (identical(next, _history) || _sameHistory(_history, next)) {
+      return;
+    }
+    _history = next;
+    _historyView.value = next;
+  }
+
+  /// Returns false when the refresh failed (drives the retry backoff) and
+  /// null when it was skipped because a load is already running. With [wait]
+  /// (a pull to refresh) it waits for the running load and then loads again,
+  /// so the gesture always ends with fresh data.
+  Future<bool?> _refresh({bool history = true, bool wait = false}) async {
+    while (_detailsInFlight > 0) {
+      if (!wait) {
+        return null;
+      }
+      await _inFlight;
+      if (!mounted) {
+        return null;
+      }
+    }
+    final error = await _load(history: history);
+    return error == null;
   }
 
   void _loadExtendedThermalStateInBackground() {
@@ -253,21 +470,18 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       }
 
       _extendedThermalState = extendedThermalState;
-      final lastDetailData = _lastDetailData;
-      if (lastDetailData != null) {
-        final updatedDetailData = lastDetailData.copyWith(
-          thermalState: extendedThermalState,
-        );
-        _lastDetailData = updatedDetailData;
-        _detailFuture = Future<_NodeDetailData>.value(updatedDetailData);
+      final status = _status;
+      if (status != null) {
+        _thermalState = extendedThermalState;
+        _statusFingerprint = _fingerprint(status, extendedThermalState);
       }
     } on Object {
       // Extended SMART temperatures are best-effort and should not block details.
     } finally {
       if (mounted && generation == _extendedThermalGeneration) {
-        setState(() {
-          _isExtendedThermalLoading = false;
-        });
+        // Only the system card shows this, and only when it actually changed.
+        _isExtendedThermalLoading = false;
+        _syncStatusView();
       }
     }
   }
@@ -277,10 +491,22 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       return;
     }
 
-    setState(() {
-      _timeframe = value;
-      _detailFuture = _loadDetailTracked();
-    });
+    final previous = _timeframe;
+    _historyFetchedAt = null;
+    setState(() => _timeframe = value);
+    unawaited(_reloadHistory(value, previous));
+  }
+
+  Future<void> _reloadHistory(String timeframe, String previous) async {
+    try {
+      await _fetchHistory(timeframe);
+    } on Object {
+      // The old history is still on screen: put its tab back instead of
+      // showing the new tab over the old timeframe's data.
+      if (mounted && _timeframe == timeframe) {
+        setState(() => _timeframe = previous);
+      }
+    }
   }
 
   Future<void> _openTasksLogs() async {
@@ -291,7 +517,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       ),
     );
     if (mounted) {
-      await _refresh();
+      await _refresh(history: false);
     }
   }
 
@@ -307,7 +533,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
         ),
       );
       if (mounted) {
-        await _refresh();
+        await _refresh(history: false);
       }
     } on Object catch (error) {
       if (!mounted) {
@@ -320,20 +546,21 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   }
 
   Future<void> _showPowerActions() async {
-    final action = await showGlassSheet<NodePowerAction>(
+    final action = await showBSheet<NodePowerAction>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: NodePowerAction.values.map((action) {
-            final label = action.localizedLabel(context.l10n);
-            return ListTile(
-              leading: Icon(action.icon),
-              title: Text(label),
-              onTap: () => Navigator.of(context).pop(action),
-            );
-          }).toList(),
+          children: [
+            for (final action in NodePowerAction.values)
+              BRow(
+                leading: Icon(action.icon),
+                title: Text(action.localizedLabel(context.l10n)),
+                divider: false,
+                onTap: () => Navigator.of(context).pop(action),
+              ),
+          ],
         ),
       ),
     );
@@ -342,11 +569,11 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       return;
     }
 
-    final confirmed = await showGlassDialog<bool>(
+    final confirmed = await showBDialog<bool>(
       context: context,
       builder: (context) {
         final label = action.localizedLabel(context.l10n);
-        return AlertDialog(
+        return BDialog(
           title: Text(label),
           content: Text(context.l10n.nodePowerConfirm(widget.node.name, label)),
           actions: [
@@ -379,7 +606,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
           ),
         ),
       );
-      await _refresh();
+      await _refresh(history: false);
     } on Object catch (error) {
       if (!mounted) {
         return;
@@ -390,12 +617,111 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     }
   }
 
+  Widget _body(BuildContext context, AppLocalizations l10n) {
+    final status = _status;
+    if (status == null) {
+      final error = _error;
+      if (error != null) {
+        return ErrorState(
+          message: localizedError(l10n, error),
+          onRetry: () async {
+            setState(() => _error = null);
+            await _loadInitial();
+          },
+        );
+      }
+      return Center(
+        child: CircularProgressIndicator(semanticsLabel: l10n.progressLoading),
+      );
+    }
+
+    final labels = <String>[
+      for (final value in _timeframes) _timeframeLabel(l10n, value),
+    ];
+    final sections = <Widget Function(BuildContext)>[
+      // Index 0 and 2 (banner, hardware) own their bottom gap, see
+      // [_selfSpacedSections]: when empty they leave no blank space.
+      (_) => ValueListenableBuilder<_ProbeView>(
+        valueListenable: _probeView,
+        builder: (_, view, _) =>
+            HardwareAlertBanner(alerts: view.alerts, thresholds: _thresholds),
+      ),
+      (_) => ValueListenableBuilder<_StatusView?>(
+        valueListenable: _statusView,
+        builder: (_, data, _) => data == null
+            ? const SizedBox.shrink()
+            : ValueListenableBuilder<_ProbeView>(
+                valueListenable: _probeView,
+                builder: (_, view, _) => _SystemInfoCard(
+                  status: data.status,
+                  thermalState: data.thermal,
+                  probeHardware: view.hardware,
+                  isDiskDetailsLoading: data.diskLoading,
+                ),
+              ),
+      ),
+      (_) => ValueListenableBuilder<_StatusView?>(
+        valueListenable: _statusView,
+        builder: (_, data, _) => data == null
+            ? const SizedBox.shrink()
+            : ValueListenableBuilder<_ProbeView>(
+                valueListenable: _probeView,
+                builder: (_, view, _) =>
+                    _HardwareSection(view: view, thermalState: data.thermal),
+              ),
+      ),
+      (_) => ValueListenableBuilder<_StatusView?>(
+        valueListenable: _statusView,
+        builder: (_, data, _) => data == null
+            ? const SizedBox.shrink()
+            : _ResourceUsageCard(status: data.status),
+      ),
+      (_) => BTabBar(
+        labels: labels,
+        index: _timeframes.indexOf(_timeframe),
+        onChanged: (i) => _setTimeframe(_timeframes[i]),
+      ),
+      (_) => ValueListenableBuilder<PerformanceHistoryData?>(
+        valueListenable: _historyView,
+        builder: (_, history, _) => PerformanceHistoryCard.fromData(
+          data: history ?? _emptyHistory,
+          showDiskIo: false,
+        ),
+      ),
+    ];
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _refresh(wait: true);
+      },
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: pageScrollPadding(context),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _selfSpacedSections.contains(index)
+                    ? sections[index](context)
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.md),
+                        child: sections[index](context),
+                      ),
+                childCount: sections.length,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         automaticallyImplyLeading: !widget.embedded,
         compact: widget.embedded,
         title: Text(l10n.nodeDetails),
@@ -417,74 +743,85 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<_NodeDetailData>(
-        future: _detailFuture,
-        builder: (context, snapshot) {
-          final data = snapshot.data ?? _lastDetailData;
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              data == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasError && data == null) {
-            return ErrorState(
-              message: localizedError(l10n, snapshot.error!),
-              onRetry: _refresh,
-            );
-          }
-
-          final detailData = data!;
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: pageScrollPadding(context),
-              children: [
-                HardwareAlertBanner(alerts: _alerts, thresholds: _thresholds),
-                _SystemInfoCard(
-                  status: detailData.status,
-                  thermalState: detailData.thermalState,
-                  probeHardware: _probe?.hardware,
-                  isDiskDetailsLoading:
-                      _isExtendedThermalLoading &&
-                      _shouldLoadExtendedThermalState(detailData.thermalState),
-                ),
-                _HardwareSection(
-                  probe: _probe,
-                  thermalState: detailData.thermalState,
-                ),
-                const SizedBox(height: 16),
-                _ResourceUsageCard(status: detailData.status),
-                const SizedBox(height: 16),
-                _TimeframeSelector(
-                  values: _timeframes,
-                  selected: _timeframe,
-                  onSelected: _setTimeframe,
-                ),
-                const SizedBox(height: 16),
-                PerformanceHistoryCard(
-                  showDiskIo: false,
-                  points: detailData.rrdPoints
-                      .map(
-                        (point) => PerformanceHistoryPoint(
-                          time: point.time,
-                          cpu: point.cpu,
-                          memoryUsed: point.memoryUsed,
-                          memoryTotal: point.memoryTotal,
-                          netIn: point.netIn,
-                          netOut: point.netOut,
-                          diskRead: point.diskRead,
-                          diskWrite: point.diskWrite,
-                        ),
-                      )
-                      .toList(),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+      body: _body(context, l10n),
     );
   }
+}
+
+/// Sections that can render nothing and therefore add their own bottom gap
+/// only when they show something: the alert banner and the hardware block.
+const Set<int> _selfSpacedSections = {0, 2};
+
+final PerformanceHistoryData _emptyHistory = PerformanceHistoryData.fromPoints(
+  const <PerformanceHistoryPoint>[],
+);
+
+List<PerformanceHistoryPoint> _historyPoints(List<NodeRrdPoint> points) {
+  return <PerformanceHistoryPoint>[
+    for (final point in points)
+      PerformanceHistoryPoint(
+        time: point.time,
+        cpu: point.cpu,
+        memoryUsed: point.memoryUsed,
+        memoryTotal: point.memoryTotal,
+        netIn: point.netIn,
+        netOut: point.netOut,
+        diskRead: point.diskRead,
+        diskWrite: point.diskWrite,
+      ),
+  ];
+}
+
+bool _sameHistory(PerformanceHistoryData? a, PerformanceHistoryData b) =>
+    a != null &&
+    identical(a.cpu, b.cpu) &&
+    identical(a.memory, b.memory) &&
+    identical(a.network, b.network) &&
+    identical(a.diskIo, b.diskIo) &&
+    a.memoryTotal == b.memoryTotal;
+
+/// Everything the cards show from a status reading, as one int, so a refresh
+/// with the same numbers does not rebuild.
+int _fingerprint(NodeStatus status, NodeThermalState thermal) {
+  final cpuInfo = status.cpuInfo;
+  return Object.hash(
+    status.cpu,
+    status.memoryUsed,
+    status.memoryTotal,
+    status.swapUsed,
+    status.swapTotal,
+    status.rootUsed,
+    status.rootTotal,
+    status.uptime,
+    Object.hashAll(status.loadAverage),
+    status.pveVersion,
+    status.kernelVersion,
+    Object.hash(
+      cpuInfo?.model,
+      cpuInfo?.cores,
+      cpuInfo?.cpus,
+      cpuInfo?.sockets,
+      cpuInfo?.mhz,
+      Object.hashAll([
+        for (final s in thermal.sensors)
+          Object.hash(s.label, s.celsius, s.source),
+      ]),
+      Object.hashAll([
+        for (final d in thermal.diskInfos) Object.hash(d.source, d.model),
+      ]),
+    ),
+  );
+}
+
+String _timeframeLabel(AppLocalizations l10n, String value) {
+  return switch (value) {
+    'hour' => l10n.timeframeHour,
+    'day' => l10n.timeframeDay,
+    'week' => l10n.timeframeWeek,
+    'month' => l10n.timeframeMonth,
+    'year' => l10n.timeframeYear,
+    _ => value,
+  };
 }
 
 bool _shouldLoadExtendedThermalState(NodeThermalState thermalState) {
@@ -500,26 +837,6 @@ bool _shouldLoadExtendedThermalState(NodeThermalState thermalState) {
   return !diskTemperatures.any(
     (disk) => disk.type == NodeDiskTemperatureType.sata,
   );
-}
-
-class _NodeDetailData {
-  const _NodeDetailData({
-    required this.status,
-    required this.thermalState,
-    required this.rrdPoints,
-  });
-
-  final NodeStatus status;
-  final NodeThermalState thermalState;
-  final List<NodeRrdPoint> rrdPoints;
-
-  _NodeDetailData copyWith({NodeThermalState? thermalState}) {
-    return _NodeDetailData(
-      status: status,
-      thermalState: thermalState ?? this.thermalState,
-      rrdPoints: rrdPoints,
-    );
-  }
 }
 
 class _SystemInfoCard extends StatelessWidget {
@@ -548,12 +865,11 @@ class _SystemInfoCard extends StatelessWidget {
               .join('  ');
     final diskTemperatures = thermalState.diskTemperatures;
 
-    return _DetailCard(
+    return _Section(
+      title: l10n.systemInfo,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _CardTitle(title: l10n.systemInfo, icon: Icons.info_outline_rounded),
-          const SizedBox(height: 16),
           if (cpuModel != null)
             _InfoRow(label: l10n.processor, value: cpuModel),
           _InfoRow(
@@ -736,12 +1052,11 @@ class _ResourceUsageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    return _DetailCard(
+    return _Section(
+      title: l10n.resourceUsage,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _CardTitle(title: l10n.resourceUsage, icon: Icons.speed_rounded),
-          const SizedBox(height: 16),
           UsageLine(label: 'CPU', value: status.cpu, text: percent(status.cpu)),
           const SizedBox(height: 16),
           UsageLine(
@@ -767,76 +1082,24 @@ class _ResourceUsageCard extends StatelessWidget {
   }
 }
 
-class _TimeframeSelector extends StatelessWidget {
-  const _TimeframeSelector({
-    required this.values,
-    required this.selected,
-    required this.onSelected,
-  });
+/// A mono section title over a flat panel holding the rows.
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.child});
 
-  final List<String> values;
-  final String selected;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return _DetailCard(
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: values.map((value) {
-          final active = value == selected;
-          final label = _timeframeLabel(context, value);
-          return ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 92),
-            child: active
-                ? FilledButton.tonal(
-                    onPressed: () => onSelected(value),
-                    child: Text(label),
-                  )
-                : OutlinedButton(
-                    onPressed: () => onSelected(value),
-                    child: Text(label),
-                  ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  String _timeframeLabel(BuildContext context, String value) {
-    final l10n = context.l10n;
-    return switch (value) {
-      'hour' => l10n.timeframeHour,
-      'day' => l10n.timeframeDay,
-      'week' => l10n.timeframeWeek,
-      'month' => l10n.timeframeMonth,
-      'year' => l10n.timeframeYear,
-      _ => value,
-    };
-  }
-}
-
-class _DetailCard extends StatelessWidget {
-  const _DetailCard({required this.child});
-
+  final String title;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return AppSection(padding: const EdgeInsets.all(AppSpace.lg), child: child);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BSectionHeader(title),
+        const SizedBox(height: AppSpace.sm),
+        BPanel(child: child),
+      ],
+    );
   }
-}
-
-class _CardTitle extends StatelessWidget {
-  const _CardTitle({required this.title, required this.icon});
-
-  final String title;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) =>
-      AppSectionHeader(title: title, icon: icon);
 }
 
 class _InfoRow extends StatelessWidget {
@@ -847,29 +1110,28 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final b = context.b;
+    final type = Theme.of(context).textTheme.bodyMedium;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+          Flexible(
+            flex: 2,
+            child: Text(label, style: type?.copyWith(color: b.fg2)),
           ),
           const SizedBox(width: 16),
           Expanded(
+            flex: 3,
             child: CopyableText(
               value,
               textAlign: TextAlign.right,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: type?.copyWith(
+                color: b.fg,
+                fontFamily: kMonoFamily,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -886,14 +1148,8 @@ class _DiskTemperatureRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final labelStyle = theme.textTheme.titleMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-      fontWeight: FontWeight.w700,
-    );
-    final valueStyle = theme.textTheme.titleMedium?.copyWith(
-      fontWeight: FontWeight.w700,
-    );
+    final b = context.b;
+    final type = Theme.of(context).textTheme.bodyMedium;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
@@ -905,7 +1161,7 @@ class _DiskTemperatureRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               softWrap: false,
-              style: labelStyle,
+              style: type?.copyWith(color: b.fg2),
             ),
           ),
           const SizedBox(width: 12),
@@ -915,7 +1171,11 @@ class _DiskTemperatureRow extends StatelessWidget {
             overflow: TextOverflow.visible,
             softWrap: false,
             textAlign: TextAlign.right,
-            style: valueStyle,
+            style: type?.copyWith(
+              color: b.fg,
+              fontFamily: kMonoFamily,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),
@@ -930,33 +1190,21 @@ class _DiskDetailsLoadingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: context.b.fg2),
           ),
           const SizedBox(width: 16),
-          Expanded(
+          const Expanded(
             child: Align(
               alignment: Alignment.centerRight,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 132),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    minHeight: 4,
-                    backgroundColor: colorScheme.surfaceContainerHighest,
-                  ),
-                ),
-              ),
+              child: SizedBox(width: 132, child: BProgress(height: 4)),
             ),
           ),
         ],
@@ -966,23 +1214,22 @@ class _DiskDetailsLoadingRow extends StatelessWidget {
 }
 
 class _HardwareSection extends StatelessWidget {
-  const _HardwareSection({required this.probe, required this.thermalState});
+  const _HardwareSection({required this.view, required this.thermalState});
 
-  final NodeHardwareProbe? probe;
+  final _ProbeView view;
   final NodeThermalState thermalState;
 
   @override
   Widget build(BuildContext context) {
-    final probe = this.probe;
-    if (probe == null || probe.state == NodeHardwareProbeState.idle) {
+    if (view.state == NodeHardwareProbeState.idle) {
       return const SizedBox.shrink();
     }
     final l10n = context.l10n;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    if (probe.state == NodeHardwareProbeState.unavailable) {
-      final reason = probe.failure?.label;
+    final muted = context.b.fg3Text;
+    if (view.state == NodeHardwareProbeState.unavailable) {
+      final reason = view.failure?.label;
       return Padding(
-        padding: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.only(top: 4, bottom: AppSpace.md),
         child: Text(
           reason == null
               ? l10n.hardwareUnavailable
@@ -991,7 +1238,7 @@ class _HardwareSection extends StatelessWidget {
         ),
       );
     }
-    final hardware = probe.hardware;
+    final hardware = view.hardware;
     if (hardware == null || hardware.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -1012,38 +1259,44 @@ class _HardwareSection extends StatelessWidget {
         board.isNotEmpty ||
         other.isNotEmpty;
 
-    return Column(
-      children: [
-        if (hasTemps || hardware.fans.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _DetailCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (hasTemps) ...[
-                  _CardTitle(
-                    title: l10n.temperaturesTitle,
-                    icon: Icons.thermostat_rounded,
-                  ),
-                  const SizedBox(height: 12),
+    if (!hasTemps && hardware.fans.isEmpty && hardware.nics.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hasTemps)
+            _Section(
+              title: l10n.temperaturesTitle,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   if (cpu.isNotEmpty) _CpuTemperatureRows(hardware: hardware),
                   ..._groupedRows(l10n.hwBoard, board),
                   ..._groupedRows(l10n.hwNvme, nvme),
                   ..._groupedRows(l10n.hwOther, other),
                 ],
-                if (hardware.fans.isNotEmpty) ...[
-                  if (hasTemps) const SizedBox(height: 12),
-                  _CardTitle(title: l10n.fansTitle, icon: Icons.air_rounded),
-                  const SizedBox(height: 8),
+              ),
+            ),
+          if (hardware.fans.isNotEmpty) ...[
+            if (hasTemps) const SizedBox(height: AppSpace.md),
+            _Section(
+              title: l10n.fansTitle,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   for (final fan in hardware.fans)
                     if (fan.fault)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: StatusGlowChip(
+                          child: BChip(
                             label: l10n.fanFault(_fanName(fan.label)),
-                            color: AppPalette.danger,
+                            color: context.statusColors.bad,
                             icon: Icons.warning_amber_rounded,
                           ),
                         ),
@@ -1051,24 +1304,22 @@ class _HardwareSection extends StatelessWidget {
                     else
                       _InfoRow(label: fan.label, value: '${fan.rpm} RPM'),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
-        if (hardware.nics.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _DetailCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _CardTitle(title: l10n.networkTitle, icon: Icons.lan_rounded),
-                const SizedBox(height: 12),
-                for (final nic in hardware.nics) _NicRow(nic: nic),
-              ],
+          ],
+          if (hardware.nics.isNotEmpty) ...[
+            if (hasTemps || hardware.fans.isNotEmpty)
+              const SizedBox(height: AppSpace.md),
+            _Section(
+              title: l10n.networkTitle,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [for (final nic in hardware.nics) _NicRow(nic: nic)],
+              ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -1150,18 +1401,15 @@ class _NicRow extends StatelessWidget {
       ?duplex,
       if (nic.operstate.isNotEmpty) nic.operstate,
     ].join(' · ');
-    final color = nic.isSlow
-        ? ensureContrast(
-              AppPalette.warning,
-              Theme.of(context).colorScheme.surface,
-            )
-        : Theme.of(context).colorScheme.onSurface;
+    final color = nic.isSlow ? context.statusColors.warn : context.b.fg;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Text(
         text,
         key: ValueKey('nic-${nic.name}'),
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: color, fontFamily: kMonoFamily),
       ),
     );
   }

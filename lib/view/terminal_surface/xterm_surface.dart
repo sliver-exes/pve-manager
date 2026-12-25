@@ -70,9 +70,9 @@ class XtermSurface implements TerminalSurface {
 
   @override
   void setScrollback(int lines) {
-    if (lines != _terminal.maxLines) {
-      _terminal = _createTerminal(lines);
-    }
+    // Changes the limit in place (vendored xterm patch), so output already
+    // written and the Terminal the mounted view draws are kept.
+    _terminal.maxLines = lines;
   }
 
   @override

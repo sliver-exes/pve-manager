@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/hold_to_confirm_button.dart';
 import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_storage.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
 
 /// Starts a server task with [start], follows it to the end and reports the
 /// result in a snack bar. Returns true when the task finished successfully.
@@ -31,8 +31,18 @@ Future<bool> runTaskWithFeedback(
   say(l10n.snapshotTaskRunning);
   try {
     final upid = await start();
-    final status = await client.waitForTask(node, upid, interval: pollInterval);
+    final status = await client.waitForTask(
+      node,
+      upid,
+      interval: pollInterval,
+      isCancelled: () => !context.mounted,
+    );
     if (status.isRunning) {
+      if (!context.mounted) {
+        // Polling stopped because the screen is gone; the task keeps running
+        // on the server, so a timeout message would be wrong.
+        return false;
+      }
       say(l10n.snapshotTaskTimeout);
       return false;
     }
@@ -55,9 +65,10 @@ Future<bool> confirmGuestAction(
   required String guestName,
 }) async {
   final l10n = context.l10n;
-  final ok = await showGlassDialog<bool>(
+  final ok = await showBDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => BDialog(
+      scrollable: false,
       title: Text(l10n.guestActionConfirmTitle(actionLabel, guestName)),
       content: Text(
         '${l10n.guestActionConfirmBody}\n\n${l10n.holdToConfirmHint}',
@@ -113,7 +124,8 @@ class _TypeToConfirmDialogState extends State<TypeToConfirmDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return BDialog(
+      scrollable: false,
       title: Text(widget.title),
       content: SingleChildScrollView(
         child: Column(
@@ -222,7 +234,11 @@ class _BackupDialogState extends State<BackupDialog> {
     if (_error != null) {
       body = Text(localizedError(l10n, _error!));
     } else if (storages == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.progressLoading,
+        ),
+      );
     } else if (storages.isEmpty) {
       body = Text(l10n.backupNoStorage);
     } else {
@@ -271,7 +287,8 @@ class _BackupDialogState extends State<BackupDialog> {
         ],
       );
     }
-    return AlertDialog(
+    return BDialog(
+      scrollable: false,
       title: Text(l10n.backupNow),
       content: SingleChildScrollView(child: body),
       actions: [
@@ -298,7 +315,7 @@ Future<void> startBackupFlow(
   ProxmoxClient client,
   PveResource guest,
 ) async {
-  final request = await showGlassDialog<BackupRequest>(
+  final request = await showBDialog<BackupRequest>(
     context: context,
     builder: (_) => BackupDialog(client: client, guest: guest),
   );
@@ -332,6 +349,7 @@ class _RestoreDialogState extends State<RestoreDialog> {
   List<PveNodeStorage>? _storages;
   List<PveStorageContent>? _volumes;
   Object? _error;
+  Object? _volumesError;
   String? _storage;
   String? _volume;
   final _typed = TextEditingController();
@@ -370,6 +388,7 @@ class _RestoreDialogState extends State<RestoreDialog> {
       _storage = storage;
       _volumes = null;
       _volume = null;
+      _volumesError = null;
     });
     try {
       final all = await widget.client.getBackupVolumes(
@@ -387,8 +406,8 @@ class _RestoreDialogState extends State<RestoreDialog> {
         _volume = volumes.isEmpty ? null : volumes.first.volumeId;
       });
     } on Object catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error);
+      if (!mounted || _storage != storage) return;
+      setState(() => _volumesError = error);
     }
   }
 
@@ -401,7 +420,11 @@ class _RestoreDialogState extends State<RestoreDialog> {
     if (_error != null) {
       body = Text(localizedError(l10n, _error!));
     } else if (storages == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.progressLoading,
+        ),
+      );
     } else if (storages.isEmpty) {
       body = Text(l10n.backupNoStorage);
     } else {
@@ -425,8 +448,14 @@ class _RestoreDialogState extends State<RestoreDialog> {
             },
           ),
           const SizedBox(height: 12),
-          if (volumes == null)
-            const Center(child: CircularProgressIndicator())
+          if (_volumesError != null)
+            Text(localizedError(l10n, _volumesError!))
+          else if (volumes == null)
+            Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: context.l10n.progressLoading,
+              ),
+            )
           else if (volumes.isEmpty)
             Text(l10n.restoreNoBackups)
           else
@@ -463,7 +492,8 @@ class _RestoreDialogState extends State<RestoreDialog> {
       );
     }
     final ready = _volume != null && _typed.text.trim() == vmid;
-    return AlertDialog(
+    return BDialog(
+      scrollable: false,
       title: Text(l10n.restoreBackup),
       content: SingleChildScrollView(child: body),
       actions: [
@@ -487,7 +517,7 @@ Future<bool> startRestoreFlow(
   ProxmoxClient client,
   PveResource guest,
 ) async {
-  final volume = await showGlassDialog<String>(
+  final volume = await showBDialog<String>(
     context: context,
     builder: (_) => RestoreDialog(client: client, guest: guest),
   );
@@ -517,7 +547,7 @@ Future<bool> startDeleteFlow(
   final l10n = context.l10n;
   final purge = ValueNotifier<bool>(false);
   final destroyUnreferenced = ValueNotifier<bool>(false);
-  final ok = await showGlassDialog<bool>(
+  final ok = await showBDialog<bool>(
     context: context,
     builder: (_) => TypeToConfirmDialog(
       title: l10n.deleteGuestTitle(guest.name),
@@ -620,7 +650,7 @@ Future<bool> startResizeFlow(
   PveResource guest,
   String disk,
 ) async {
-  final size = await showGlassDialog<String>(
+  final size = await showBDialog<String>(
     context: context,
     builder: (_) => _ResizeDialog(disk: disk),
   );
@@ -653,7 +683,8 @@ class _ResizeDialogState extends State<_ResizeDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return BDialog(
+      scrollable: false,
       title: Text('${l10n.diskResize} - ${widget.disk}'),
       content: TextField(
         key: const Key('resizeSizeField'),
@@ -701,7 +732,7 @@ Future<bool> startMoveFlow(
   String currentValue,
 ) async {
   final current = currentValue.split(':').first;
-  final request = await showGlassDialog<_MoveRequest>(
+  final request = await showBDialog<_MoveRequest>(
     context: context,
     builder: (_) => _MoveDialog(
       client: client,
@@ -781,7 +812,11 @@ class _MoveDialogState extends State<_MoveDialog> {
     if (_error != null) {
       body = Text(localizedError(l10n, _error!));
     } else if (storages == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.progressLoading,
+        ),
+      );
     } else if (storages.isEmpty) {
       body = Text(l10n.diskMoveNoStorage);
     } else {
@@ -809,7 +844,8 @@ class _MoveDialogState extends State<_MoveDialog> {
         ],
       );
     }
-    return AlertDialog(
+    return BDialog(
+      scrollable: false,
       title: Text('${l10n.diskMove} - ${widget.disk}'),
       content: SingleChildScrollView(child: body),
       actions: [
@@ -837,7 +873,7 @@ Future<bool> startMountIsoFlow(
   PveResource guest,
   String slot,
 ) async {
-  final volume = await showGlassDialog<String>(
+  final volume = await showBDialog<String>(
     context: context,
     builder: (_) => _IsoDialog(client: client, guest: guest, slot: slot),
   );
@@ -923,7 +959,11 @@ class _IsoDialogState extends State<_IsoDialog> {
     if (_error != null) {
       body = Text(localizedError(l10n, _error!));
     } else if (isos == null) {
-      body = const Center(child: CircularProgressIndicator());
+      body = Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: context.l10n.progressLoading,
+        ),
+      );
     } else if (isos.isEmpty) {
       body = Text(l10n.isoNone);
     } else {
@@ -942,7 +982,8 @@ class _IsoDialogState extends State<_IsoDialog> {
         onChanged: (v) => setState(() => _iso = v),
       );
     }
-    return AlertDialog(
+    return BDialog(
+      scrollable: false,
       title: Text('${l10n.isoMount} - ${widget.slot}'),
       content: SingleChildScrollView(child: body),
       actions: [
@@ -969,9 +1010,10 @@ Future<bool> startEjectIsoFlow(
   String slot,
 ) async {
   final l10n = context.l10n;
-  final ok = await showGlassDialog<bool>(
+  final ok = await showBDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => BDialog(
+      scrollable: false,
       title: Text(l10n.isoEject),
       content: Text(l10n.isoEjectConfirm(slot)),
       actions: [

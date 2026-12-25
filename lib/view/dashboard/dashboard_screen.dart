@@ -4,14 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/skeleton_list.dart';
 import 'package:pve_manager/core/widgets/stale_banner.dart';
 import 'package:pve_manager/data/models/dashboard_prefs.dart';
-import 'package:pve_manager/data/models/node_status.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_snapshot.dart';
@@ -19,6 +17,7 @@ import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/repositories/snapshot_cache.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/view/dashboard/widgets/guest_panel.dart';
 import 'package:pve_manager/view/dashboard/widgets/node_grid.dart';
 import 'package:pve_manager/view/dashboard/widgets/section_header.dart';
@@ -55,6 +54,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   RefreshScheduler? _scheduler;
   bool _isSnapshotLoading = false;
   PveSnapshot? _lastSnapshot;
+
+  /// Fingerprint of [_lastSnapshot], encoded once per load instead of once per
+  /// comparison. Null until the first live load (a cache seed has none).
+  String? _lastFingerprint;
   DateTime? _lastUpdated;
   int _failures = 0;
   bool _loadedThisSession = false;
@@ -66,7 +69,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   _DashboardSelection? _selection;
   DashboardPrefs _prefs = const DashboardPrefs();
   bool _prefsLoaded = false;
-  String get _serverKey => '${widget.client.origin}|${widget.client.username}';
+  String get _serverKey => widget.client.serverKey;
 
   @override
   void initState() {
@@ -97,6 +100,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     widget.autoRefreshIntervalListenable.removeListener(_startRefreshTimer);
     _scheduler?.stop();
+    final pending = _pendingCacheSave;
+    if (pending != null) {
+      _writeSnapshotCache(pending, DateTime.now());
+    }
     widget.client.close();
     super.dispose();
   }
@@ -165,10 +172,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// Paints the last known snapshot right away; the live refresh that is
   /// already running replaces it.
   Future<void> _seedFromCache() async {
-    final cached = await SnapshotCache.instance.load(
-      widget.client.origin,
-      widget.client.username,
-    );
+    final cached = await SnapshotCache.instance.load(widget.client.serverKey);
     if (!mounted || cached == null || _lastSnapshot != null) {
       return;
     }
@@ -202,16 +206,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final storagePermissionFuture = resourcesResult.fullResourceAccessDenied
         ? _isStoragePermissionDenied()
         : Future.value(false);
-    final loadedNodesFuture = _loadNodeUsage(
+    final storagePermissionDenied = await storagePermissionFuture;
+    final loadedNodes = _mergeNodeUsage(
       baseNodes,
-      skipStatusRequests: nodesResult.permissionDenied,
+      resources,
+      detailDenied: nodesResult.permissionDenied,
     );
-    final postLoadResults = await Future.wait<Object>([
-      storagePermissionFuture,
-      loadedNodesFuture,
-    ]);
-    final storagePermissionDenied = postLoadResults[0] as bool;
-    final loadedNodes = postLoadResults[1] as List<PveNode>;
 
     final snapshot = PveSnapshot(
       nodes: baseNodes,
@@ -227,18 +227,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
       nodePermissionDenied: snapshot.nodePermissionDenied,
       storagePermissionDenied: snapshot.storagePermissionDenied,
     );
+    final fingerprint = snapshotWithNodeUsage.fingerprint;
     _lastSnapshot = snapshotWithNodeUsage;
+    _lastFingerprint = fingerprint;
     _lastUpdated = DateTime.now();
+    _saveSnapshotCache(snapshotWithNodeUsage);
+    return snapshotWithNodeUsage;
+  }
+
+  static const _cacheSaveGap = Duration(seconds: 60);
+  String? _savedFingerprint;
+  DateTime? _savedAt;
+  PveSnapshot? _pendingCacheSave;
+
+  /// Writes the offline copy only when the numbers changed, and at most once
+  /// per [_cacheSaveGap]. A change that arrives inside the gap is kept and
+  /// written on dispose.
+  void _saveSnapshotCache(PveSnapshot snapshot) {
+    final now = DateTime.now();
+    final lastAt = _savedAt;
+    final changed = snapshot.fingerprint != _savedFingerprint;
+    // An unchanged copy is only rewritten to refresh its age stamp.
+    final gap = changed ? _cacheSaveGap : const Duration(hours: 1);
+    final due = lastAt == null || now.difference(lastAt) >= gap;
+    if (!due) {
+      _pendingCacheSave = changed ? snapshot : null;
+      return;
+    }
+    _writeSnapshotCache(snapshot, now);
+  }
+
+  void _writeSnapshotCache(PveSnapshot snapshot, DateTime now) {
+    _savedFingerprint = snapshot.fingerprint;
+    _savedAt = now;
+    _pendingCacheSave = null;
     unawaited(
       SnapshotCache.instance
-          .save(
-            widget.client.origin,
-            widget.client.username,
-            snapshotWithNodeUsage,
-          )
-          .catchError((Object _) {}),
+          .save(widget.client.serverKey, snapshot)
+          .catchError((Object _) {
+            // Not stored: let the next load try again.
+            _savedFingerprint = null;
+          }),
     );
-    return snapshotWithNodeUsage;
   }
 
   Future<_ResourcesLoadResult> _loadResources() async {
@@ -304,49 +334,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<List<PveNode>> _loadNodeUsage(
-    List<PveNode> nodes, {
-    required bool skipStatusRequests,
-  }) async {
+  /// Node CPU, memory and uptime come from the node rows of
+  /// /cluster/resources, which the refresh already fetched, so a refresh is
+  /// three requests instead of three plus one per node. Per-node status is
+  /// fetched on the node detail screen only.
+  List<PveNode> _mergeNodeUsage(
+    List<PveNode> nodes,
+    List<PveResource> resources, {
+    required bool detailDenied,
+  }) {
     if (nodes.isEmpty) {
       return nodes;
     }
-
-    if (skipStatusRequests) {
+    if (detailDenied) {
       return [
         for (final node in nodes) node.copyWith(hasDetailPermission: false),
       ];
     }
-
-    final results = await Future.wait<_NodeStatusLoadResult>(
-      nodes.map((node) async {
-        try {
-          return _NodeStatusLoadResult.success(
-            await widget.client.getNodeStatus(node.name),
-          );
-        } on ProxmoxApiException catch (error) {
-          return _isPermissionError(error)
-              ? const _NodeStatusLoadResult.permissionDenied()
-              : const _NodeStatusLoadResult.failed();
-        } on Object {
-          return const _NodeStatusLoadResult.failed();
-        }
-      }),
-    );
-
+    final byName = {
+      for (final resource in resources)
+        if (resource.type == 'node') resource.node: resource,
+    };
     return [
-      for (var index = 0; index < nodes.length; index++)
-        if (results[index].status case final status?)
-          nodes[index].copyWith(
-            cpu: status.cpu,
-            memoryUsed: status.memoryUsed,
-            memoryTotal: status.memoryTotal,
-            hasDetailPermission: true,
+      for (final node in nodes)
+        if (byName[node.name] case final usage?)
+          node.copyWith(
+            cpu: usage.cpu,
+            memoryUsed: usage.memoryUsed,
+            memoryTotal: usage.memoryTotal,
+            uptime: usage.uptime,
           )
-        else if (results[index].permissionDenied)
-          nodes[index].copyWith(hasDetailPermission: false)
         else
-          nodes[index],
+          node,
     ];
   }
 
@@ -359,10 +378,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  /// Returns false when the refresh failed (drives the retry backoff).
-  Future<bool> _refreshSnapshot() async {
+  /// Returns false when the refresh failed (drives the retry backoff) and
+  /// null when it was skipped because a load is already running.
+  Future<bool?> _refreshSnapshot() async {
     if (_isSnapshotLoading) {
-      return true;
+      return null;
     }
 
     final future = _loadSnapshotTracked();
@@ -376,14 +396,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     // A background refresh keeps the screen as is and rebuilds only when the
     // numbers actually changed.
-    final before = shown.fingerprint;
+    final before = _lastFingerprint ?? shown.fingerprint;
     PveSnapshot? fresh;
     try {
       fresh = await future;
     } on Object {
       fresh = null;
     }
-    if (mounted && fresh != null && fresh.fingerprint != before) {
+    if (mounted && fresh != null && _lastFingerprint != before) {
       setState(() {
         _snapshotFuture = future;
       });
@@ -501,7 +521,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: GlassAppBar(title: Text(widget.serverName)),
+      appBar: BAppBar(title: Text(widget.serverName)),
       body: FutureBuilder<PveSnapshot>(
         future: _snapshotFuture,
         builder: (context, snapshot) {
@@ -775,38 +795,39 @@ class _DashboardList extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
             padding: pageScrollPadding(context),
             sliver: SliverMainAxisGroup(
               slivers: [
-                SliverList(
-                  delegate: SliverChildListDelegate([
-                    SectionHeader(
-                      icon: Icons.dns_rounded,
-                      title: l10n.nodes,
-                      trailing: l10n.nodesCount(snapshot.nodes.length),
-                    ),
-                    const SizedBox(height: 8),
-                    NodeGrid(
-                      serverOrigin: serverOrigin,
-                      nodes: snapshot.nodes,
-                      permissionDenied: snapshot.nodePermissionDenied,
-                      onNodeTap: onNodeTap,
-                      selectedNodeName:
-                          selection?.type == _DashboardSelectionType.node
-                          ? selection?.id
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    SectionHeader(
-                      icon: Icons.layers_rounded,
-                      title: l10n.guests,
-                      trailing: l10n.itemsCount(guests.length),
-                    ),
-                    const SizedBox(height: 8),
-                  ]),
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    icon: Icons.dns_rounded,
+                    title: l10n.nodes,
+                    trailing: l10n.nodesCount(snapshot.nodes.length),
+                  ),
                 ),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                NodeGrid(
+                  serverOrigin: serverOrigin,
+                  nodes: snapshot.nodes,
+                  permissionDenied: snapshot.nodePermissionDenied,
+                  onNodeTap: onNodeTap,
+                  selectedNodeName:
+                      selection?.type == _DashboardSelectionType.node
+                      ? selection?.id
+                      : null,
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    icon: Icons.layers_rounded,
+                    title: l10n.guests,
+                    trailing: l10n.itemsCount(guests.length),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 8)),
                 GuestPanel(
                   key: ValueKey('guestPanel-$prefsLoaded'),
                   initial: prefs,
@@ -820,25 +841,23 @@ class _DashboardList extends StatelessWidget {
                       ? selection?.id
                       : null,
                 ),
-                SliverList(
-                  delegate: SliverChildListDelegate([
-                    const SizedBox(height: 16),
-                    SectionHeader(
-                      icon: Icons.storage_rounded,
-                      title: l10n.storage,
-                      trailing: l10n.itemsCount(storages.length),
-                    ),
-                    const SizedBox(height: 8),
-                    StorageList(
-                      storages: storages,
-                      permissionDenied: snapshot.storagePermissionDenied,
-                      onStorageTap: onStorageTap,
-                      selectedStorageId:
-                          selection?.type == _DashboardSelectionType.storage
-                          ? selection?.id
-                          : null,
-                    ),
-                  ]),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    icon: Icons.storage_rounded,
+                    title: l10n.storage,
+                    trailing: l10n.itemsCount(storages.length),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                StorageList(
+                  storages: storages,
+                  permissionDenied: snapshot.storagePermissionDenied,
+                  onStorageTap: onStorageTap,
+                  selectedStorageId:
+                      selection?.type == _DashboardSelectionType.storage
+                      ? selection?.id
+                      : null,
                 ),
               ],
             ),
@@ -863,21 +882,6 @@ class _NodesLoadResult {
   const _NodesLoadResult({required this.nodes, required this.permissionDenied});
 
   final List<PveNode> nodes;
-  final bool permissionDenied;
-}
-
-class _NodeStatusLoadResult {
-  const _NodeStatusLoadResult._({this.status, this.permissionDenied = false});
-
-  const _NodeStatusLoadResult.success(NodeStatus status)
-    : this._(status: status);
-
-  const _NodeStatusLoadResult.permissionDenied()
-    : this._(permissionDenied: true);
-
-  const _NodeStatusLoadResult.failed() : this._();
-
-  final NodeStatus? status;
   final bool permissionDenied;
 }
 

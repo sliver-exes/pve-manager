@@ -2,20 +2,29 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
-import 'package:pve_manager/core/utils/formatters.dart';
-import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
-import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/data/models/node_log_entry.dart';
 import 'package:pve_manager/data/models/node_task.dart';
+import 'package:pve_manager/data/models/paged_result.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
+import 'package:pve_manager/view/node/task_row.dart';
+
+/// Most log entries kept in memory; paging stops once the list is this long.
+const int kLogEntryCap = 2000;
+
+// Old PVE versions answer 404/501 for a route they do not have.
+bool _journalMissing(Object error) =>
+    error is ProxmoxApiException &&
+    error.code == ProxmoxErrorCode.requestFailed &&
+    (error.values['statusCode'] == 404 || error.values['statusCode'] == 501);
 
 class NodeTasksLogsScreen extends StatefulWidget {
   const NodeTasksLogsScreen({
@@ -41,7 +50,13 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
   int _logsLoadId = 0;
   int _tasksStart = 0;
   bool _failedOnly = false;
+  // A reset asked while a load was running: runs once after it. The value
+  // says whether it keeps the list on screen meanwhile.
+  bool? _tasksQueuedSilent;
+  bool _logsQueued = false;
   int? _logsNextStart;
+  String? _logsCursor;
+  bool _useSyslog = false;
   bool _tasksLoading = false;
   bool _logsLoading = false;
   bool _tasksHasMore = false;
@@ -77,7 +92,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     super.dispose();
   }
 
-  String get _serverKey => '${widget.client.origin}|${widget.client.username}';
+  String get _serverKey => widget.client.serverKey;
 
   Future<void> _restoreTab() async {
     try {
@@ -114,19 +129,28 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     }
   }
 
-  Future<void> _loadTasks({bool reset = false}) async {
+  /// With [silent] the list on screen stays while it is re-read in place
+  /// (as many rows as are loaded now); errors then keep the stale rows.
+  Future<void> _loadTasks({bool reset = false, bool silent = false}) async {
     if (_tasksLoading) {
+      if (reset) {
+        _tasksQueuedSilent = silent && (_tasksQueuedSilent ?? true);
+      }
       return;
     }
+    silent = silent && reset && (_tasks?.isNotEmpty ?? false);
 
     final loadId = ++_tasksLoadId;
     final start = reset ? 0 : _tasksStart;
+    final limit = silent && _tasks!.length > 20 ? _tasks!.length : 20;
     _tasksClient?.close();
 
     setState(() {
       _tasksLoading = true;
-      _tasksError = null;
-      if (reset) {
+      if (!silent) {
+        _tasksError = null;
+      }
+      if (reset && !silent) {
         _tasks = null;
         _tasksStart = 0;
         _tasksHasMore = false;
@@ -138,7 +162,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       client = widget.client.forkSession();
       _tasksClient = client;
       final result = await client
-          .getNodeTasks(widget.node.name, start: start)
+          .getNodeTasks(widget.node.name, start: start, limit: limit)
           .timeout(_loadTimeout);
       if (!mounted || loadId != _tasksLoadId) {
         return;
@@ -147,6 +171,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
         _tasks = <NodeTask>[if (!reset) ...?_tasks, ...result.items];
         _tasksStart = start + result.items.length;
         _tasksHasMore = result.hasMore;
+        _tasksError = null;
         _tasksLoading = false;
       });
     } on Object catch (error) {
@@ -154,7 +179,9 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
         return;
       }
       setState(() {
-        _tasksError = error;
+        if (!silent) {
+          _tasksError = error;
+        }
         _tasksLoading = false;
       });
     } finally {
@@ -162,17 +189,47 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
         _tasksClient = null;
       }
       client?.close();
+      final queued = _tasksQueuedSilent;
+      if (queued != null && mounted && loadId == _tasksLoadId) {
+        _tasksQueuedSilent = null;
+        unawaited(_loadTasks(reset: true, silent: queued));
+      }
     }
+  }
+
+  Future<PagedResult<NodeLogEntry>> _fetchLogs(
+    ProxmoxClient client, {
+    required bool reset,
+  }) async {
+    final node = widget.node.name;
+    if (!_useSyslog) {
+      try {
+        return await client
+            .getNodeJournal(node, endCursor: reset ? null : _logsCursor)
+            .timeout(_logLoadTimeout);
+      } on Object catch (error) {
+        // Keep the syslog as the fallback for PVE without the journal route.
+        if (!reset || !_journalMissing(error)) {
+          rethrow;
+        }
+        _useSyslog = true;
+      }
+    }
+    return client
+        .getNodeSyslog(node, start: reset ? null : _logsNextStart)
+        .timeout(_logLoadTimeout);
   }
 
   Future<void> _loadLogs({bool reset = false}) async {
     if (_logsLoading) {
+      if (reset) {
+        _logsQueued = true;
+      }
       return;
     }
 
     final loadId = ++_logsLoadId;
-    final start = reset ? null : _logsNextStart;
-    if (!reset && start == null) {
+    if (!reset && _logsCursor == null && _logsNextStart == null) {
       return;
     }
     _logsClient?.close();
@@ -183,6 +240,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       if (reset) {
         _logs = null;
         _logsNextStart = null;
+        _logsCursor = null;
         _logsHasMore = false;
       }
     });
@@ -191,16 +249,22 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     try {
       client = widget.client.forkSession();
       _logsClient = client;
-      final result = await client
-          .getNodeSyslog(widget.node.name, start: start)
-          .timeout(_logLoadTimeout);
+      final result = await _fetchLogs(client, reset: reset);
       if (!mounted || loadId != _logsLoadId) {
         return;
       }
       setState(() {
-        _logs = <NodeLogEntry>[if (!reset) ...?_logs, ...result.items];
+        var logs = <NodeLogEntry>[if (!reset) ...?_logs, ...result.items];
+        var more = result.hasMore;
+        if (logs.length >= kLogEntryCap) {
+          // Drop the oldest page and stop paging further back.
+          logs = logs.sublist(0, kLogEntryCap);
+          more = false;
+        }
+        _logs = logs;
         _logsNextStart = result.nextStart;
-        _logsHasMore = result.hasMore;
+        _logsCursor = result.nextCursor;
+        _logsHasMore = more;
         _logsLoading = false;
       });
     } on Object catch (error) {
@@ -216,10 +280,15 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
         _logsClient = null;
       }
       client?.close();
+      if (_logsQueued && mounted && loadId == _logsLoadId) {
+        _logsQueued = false;
+        unawaited(_loadLogs(reset: true));
+      }
     }
   }
 
   void _cancelTasks() {
+    _tasksQueuedSilent = null;
     _tasksLoadId++;
     _tasksClient?.close();
     _tasksClient = null;
@@ -231,6 +300,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
   }
 
   void _cancelLogs() {
+    _logsQueued = false;
     _logsLoadId++;
     _logsClient?.close();
     _logsClient = null;
@@ -260,7 +330,8 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       ),
     );
     if (mounted) {
-      await _loadTasks(reset: true);
+      // The list stays as it was while it refreshes behind the scenes.
+      await _loadTasks(reset: true, silent: true);
     }
   }
 
@@ -269,7 +340,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         title: Text(l10n.tasksAndLogs),
         actions: [
           IconButton(
@@ -289,43 +360,70 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          _AsyncList<NodeTask>(
-            isLoading: _tasksLoading,
-            items: _tasks,
-            error: _tasksError,
-            hasMore: _tasksHasMore,
-            onLoad: () => _loadTasks(reset: true),
-            onLoadMore: _loadTasks,
-            onCancel: _cancelTasks,
-            loadText: l10n.loadTasks,
-            loadMoreText: l10n.loadMore,
-            emptyText: l10n.noTasks,
-            builder: (items) => _TaskList(
-              tasks: _failedOnly
-                  ? items.where((task) => task.isFailed).toList()
-                  : items,
+          _KeepAlive(
+            child: _AsyncList<NodeTask>(
+              isLoading: _tasksLoading,
+              items: _tasks,
+              error: _tasksError,
+              hasMore: _tasksHasMore,
+              onLoad: () => _loadTasks(reset: true),
+              onLoadMore: _loadTasks,
+              onCancel: _cancelTasks,
+              loadText: l10n.loadTasks,
+              loadMoreText: l10n.loadMore,
               emptyText: l10n.noTasks,
-              failedOnly: _failedOnly,
-              onFailedOnlyChanged: (on) => setState(() => _failedOnly = on),
-              onOpen: _openTask,
+              builder: (items) => _TaskList(
+                tasks: _failedOnly
+                    ? items.where((task) => task.isFailed).toList()
+                    : items,
+                emptyText: l10n.noTasks,
+                failedOnly: _failedOnly,
+                onFailedOnlyChanged: (on) => setState(() => _failedOnly = on),
+                onOpen: _openTask,
+              ),
             ),
           ),
-          _AsyncList<NodeLogEntry>(
-            isLoading: _logsLoading,
-            items: _logs,
-            error: _logsError,
-            hasMore: _logsHasMore,
-            onLoad: () => _loadLogs(reset: true),
-            onLoadMore: _loadLogs,
-            onCancel: _cancelLogs,
-            loadText: l10n.loadLogs,
-            loadMoreText: l10n.loadMore,
-            emptyText: l10n.noLogs,
-            builder: (items) => _LogList(logs: items),
+          _KeepAlive(
+            child: _AsyncList<NodeLogEntry>(
+              isLoading: _logsLoading,
+              items: _logs,
+              error: _logsError,
+              hasMore: _logsHasMore,
+              onLoad: () => _loadLogs(reset: true),
+              onLoadMore: _loadLogs,
+              onCancel: _cancelLogs,
+              loadText: l10n.loadLogs,
+              loadMoreText: l10n.loadMore,
+              emptyText: l10n.noLogs,
+              builder: (items) => _LogList(logs: items),
+            ),
           ),
         ],
       ),
     );
+  }
+}
+
+/// Keeps a tab's list (scroll offset, loaded pages) alive while the other tab
+/// is shown.
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
 
@@ -461,10 +559,24 @@ class _ListFooter extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton.tonalIcon(
-            onPressed: onLoadMore,
-            icon: const Icon(Icons.refresh_rounded),
-            label: Text(context.l10n.retry),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  localizedError(context.l10n, error!),
+                  key: const Key('listLoadMoreError'),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                onPressed: onLoadMore,
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(context.l10n.retry),
+              ),
+            ],
           ),
         ),
       );
@@ -522,31 +634,12 @@ class _TaskList extends StatelessWidget {
         Expanded(
           child: tasks.isEmpty
               ? Center(child: Text(emptyText))
-              : ListView.separated(
+              : ListView.builder(
+                  key: const PageStorageKey<String>('nodeTasksList'),
                   padding: pageScrollPadding(context),
                   itemCount: tasks.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final task = tasks[index];
-                    return AppSection(
-                      child: ListTile(
-                        onTap: () => onOpen(task),
-                        onLongPress: () => copyToClipboard(context, task.upid),
-                        leading: Icon(
-                          task.isRunning
-                              ? Icons.autorenew_rounded
-                              : Icons.assignment_rounded,
-                        ),
-                        title: Text(task.type),
-                        subtitle: Text(
-                          '${task.user} · ${timestamp(task.startTime)}',
-                        ),
-                        trailing: StatusPill(
-                          status: task.isRunning ? 'running' : task.status,
-                        ),
-                      ),
-                    );
-                  },
+                  itemBuilder: (context, index) =>
+                      TaskRow(task: tasks[index], onOpen: onOpen),
                 ),
         ),
       ],
@@ -561,22 +654,25 @@ class _LogList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final base = Theme.of(
+      context,
+    ).textTheme.bodySmall!.copyWith(fontFamily: kMonoFamily);
+    final p = context.b.p;
     return SelectionArea(
-      child: ListView.separated(
+      child: ListView.builder(
+        key: const PageStorageKey<String>('nodeLogsList'),
         padding: pageScrollPadding(context),
         itemCount: logs.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final log = logs[index];
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
               log.text,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontFamily: 'monospace',
+              style: base.copyWith(
                 color: switch (log.severity) {
-                  LogSeverity.error => GlassStatusColors.error,
-                  LogSeverity.warning => GlassStatusColors.warning,
+                  LogSeverity.error => p.bad,
+                  LogSeverity.warning => p.warn,
                   LogSeverity.normal => null,
                 },
               ),

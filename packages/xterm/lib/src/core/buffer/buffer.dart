@@ -14,7 +14,8 @@ import 'package:xterm/src/utils/unicode_v11.dart';
 class Buffer {
   final TerminalState terminal;
 
-  final int maxLines;
+  /// PATCH (pve-manager): mutable, see [setMaxLines].
+  int maxLines;
 
   final bool isAltBuffer;
 
@@ -60,6 +61,14 @@ class Buffer {
   /// lines of the buffer. the length of [lines] should always be equal or
   /// greater than [viewHeight].
   late final lines = IndexAwareCircularBuffer<BufferLine>(maxLines);
+
+  /// PATCH (pve-manager): changes the scrollback limit and keeps the lines
+  /// already there (the oldest go first when the limit is lower than the
+  /// number of lines). Never less than the viewport height.
+  void setMaxLines(int value) {
+    maxLines = max(value, viewHeight);
+    lines.maxLength = maxLines;
+  }
 
   /// Total number of lines in the buffer. Always equal or greater than
   /// [viewHeight].

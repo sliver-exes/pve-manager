@@ -71,6 +71,8 @@ void main() {
           expect(arguments['authCookie'], isNot(contains('token-secret')));
           expect(arguments['authCookieName'], startsWith('PVEConsole_'));
           expect(arguments['ignoreCertificateErrors'], isFalse);
+          expect(arguments['consoleHost'], '127.0.0.1');
+          expect(arguments.containsKey('certificatePin'), isTrue);
           expect(finished, isFalse);
           final request = await browser.getUrl(uri);
           request.headers.set(

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/ui/motion.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
 
 class UsageLine extends StatelessWidget {
   const UsageLine({
@@ -25,52 +28,87 @@ class UsageLine extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final alignRight = constraints.maxWidth < _rightAlignedBreakpoint;
+        final b = context.b;
+        final type = Theme.of(context).textTheme;
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                SizedBox(
-                  width: alignRight ? null : _edgeTextWidth,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: isLoading
-                      ? _InlineUsageLoadingIndicator(alignRight: alignRight)
-                      : SmoothSwitcher(
-                          alignment: alignRight
-                              ? Alignment.centerRight
-                              : Alignment.center,
-                          child: Text(
-                            text,
-                            key: ValueKey(text),
-                            textAlign: alignRight
-                                ? TextAlign.right
-                                : TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                ),
-                if (!alignRight) const SizedBox(width: _edgeTextWidth),
-              ],
+        final clamped = value.clamp(0.0, 1.0).toDouble();
+        final valueText = SmoothSwitcher(
+          alignment: alignRight ? Alignment.centerRight : Alignment.center,
+          child: Text(
+            text,
+            key: ValueKey(text),
+            maxLines: 1,
+            textAlign: alignRight ? TextAlign.right : TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: type.bodyMedium?.copyWith(
+              fontFamily: kMonoFamily,
+              color: b.fg,
             ),
-            const SizedBox(height: 4),
-            isLoading
-                ? const LinearProgressIndicator()
-                : GlassProgressBar(value: value.clamp(0, 1)),
-          ],
+          ),
+        );
+        final labelText = Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: type.bodyMedium?.copyWith(color: b.fg2),
+        );
+
+        // One node for the row: "label, value". The bar repeats the value.
+        return Semantics(
+          container: true,
+          label: label,
+          value: isLoading ? null : text,
+          excludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (alignRight)
+                    // The label shrinks first; the value keeps up to 60 %.
+                    Flexible(child: labelText)
+                  else
+                    SizedBox(width: _edgeTextWidth, child: labelText),
+                  const SizedBox(width: 12),
+                  if (isLoading)
+                    Expanded(
+                      child: _InlineUsageLoadingIndicator(
+                        alignRight: alignRight,
+                      ),
+                    )
+                  else if (alignRight)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.6,
+                      ),
+                      child: valueText,
+                    )
+                  else
+                    Expanded(child: valueText),
+                  if (!alignRight) const SizedBox(width: _edgeTextWidth),
+                ],
+              ),
+              const SizedBox(height: 4),
+              isLoading
+                  ? const BProgress()
+                  : BProgress(
+                      value: clamped,
+                      color: AppGauge.fill(
+                        Theme.of(context).colorScheme.primary,
+                        clamped,
+                        b.p,
+                      ),
+                    ),
+            ],
+          ),
         );
       },
     );
   }
 }
 
+/// Static placeholder while the value loads: a short empty track, no
+/// repeating animation.
 class _InlineUsageLoadingIndicator extends StatelessWidget {
   const _InlineUsageLoadingIndicator({required this.alignRight});
 
@@ -82,15 +120,7 @@ class _InlineUsageLoadingIndicator extends StatelessWidget {
       alignment: alignRight ? Alignment.centerRight : Alignment.center,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 72),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
-            minHeight: 3,
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest,
-          ),
-        ),
+        child: const BProgress(height: 3),
       ),
     );
   }

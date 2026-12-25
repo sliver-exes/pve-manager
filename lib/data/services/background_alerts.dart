@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
+import 'package:pve_manager/core/security/certificate_pin.dart';
 import 'package:pve_manager/data/models/node_hardware.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
@@ -35,11 +36,12 @@ Future<void> handleAlertResponse(
   }
   if (response.actionId == alertMuteActionId) {
     final repository = settings ?? AppSettingsRepository.instance;
-    final muted = await repository.getAlertMutedUntil();
-    muted[payload.key] = (clock ?? DateTime.now)()
-        .add(alertMuteDuration)
-        .millisecondsSinceEpoch;
-    await repository.setAlertMutedUntil(muted);
+    await repository.muteAlert(
+      payload.key,
+      (clock ?? DateTime.now)()
+          .add(alertMuteDuration)
+          .millisecondsSinceEpoch,
+    );
     return;
   }
   (inbox ?? AppLinkInbox.instance).post(
@@ -129,6 +131,18 @@ class AlertNotifications {
     return await android?.requestNotificationsPermission() ?? false;
   }
 
+  /// Whether the user allows notifications. Without it a background pass
+  /// would spend a login and a shell per node for alerts nobody sees.
+  static Future<bool> areEnabled() async {
+    await _init();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    // Other platforms have no such switch to read here.
+    return await android?.areNotificationsEnabled() ?? true;
+  }
+
   static Future<void> show({
     required String key,
     required String title,
@@ -181,6 +195,9 @@ class BackgroundAlertRunner {
         !await settings.getHardwareProbeEnabled()) {
       return;
     }
+    if (notify == null && !await AlertNotifications.areEnabled()) {
+      return;
+    }
     final thresholds = await settings.getAlertThresholds();
     final l10n = lookupAppLocalizations(const Locale('en'));
     // Set per node below; the default sender attaches it to the notification.
@@ -194,7 +211,7 @@ class BackgroundAlertRunner {
           payload: payload,
         );
     var lastNotified = await settings.getLastNotified();
-    final mutedUntil = await settings.getAlertMutedUntil();
+    var writtenNotified = lastNotified;
 
     final servers = await ServerRepository.instance.getServers();
     final started = (clock ?? DateTime.now)();
@@ -203,6 +220,11 @@ class BackgroundAlertRunner {
     for (final server in servers) {
       if (outOfTime()) {
         break;
+      }
+      if (server.ignoreCertificateErrors &&
+          server.certSha256 == adoptNextCertificate) {
+        // No user is present to confirm trust in a first certificate.
+        continue;
       }
       final client = server.createClient();
       try {
@@ -227,6 +249,8 @@ class BackgroundAlertRunner {
           }
           final nodeKey = '${server.origin}|${node.name}';
           final now = (clock ?? DateTime.now)();
+          // Read per node: a "Mute 1 h" tap can arrive while this pass runs.
+          final mutedUntil = await settings.getAlertMutedUntil();
           if ((mutedUntil[nodeKey] ?? 0) > now.millisecondsSinceEpoch) {
             continue; // Muted from the notification for an hour.
           }
@@ -236,8 +260,8 @@ class BackgroundAlertRunner {
             evaluateHardware(hardware, thresholds),
             now,
           );
-          lastNotified = result.updated;
           if (result.fresh.isEmpty) {
+            lastNotified = result.updated;
             continue;
           }
           final serverId = server.id;
@@ -255,15 +279,19 @@ class BackgroundAlertRunner {
                 .map((a) => describeAlert(l10n, a, thresholds))
                 .join('\n'),
           );
+          // Only now is the alert suppressed for the dedupe window.
+          lastNotified = result.updated;
         }
       } on Object {
         // Server unreachable or login failed (for example two-factor): skip.
       } finally {
         client.close();
       }
-      await settings.setLastNotified(lastNotified);
+      if (!identical(lastNotified, writtenNotified)) {
+        await settings.setLastNotified(lastNotified);
+        writtenNotified = lastNotified;
+      }
     }
-    await settings.setLastNotified(lastNotified);
   }
 }
 
@@ -290,12 +318,20 @@ class BackgroundAlertScheduler {
       await Workmanager().cancelByUniqueName(backgroundAlertTask);
       return;
     }
+    if (!await AlertNotifications.areEnabled()) {
+      // Nothing could be shown, so do not schedule the probe.
+      await Workmanager().cancelByUniqueName(backgroundAlertTask);
+      return;
+    }
     await Workmanager().registerPeriodicTask(
       backgroundAlertTask,
       backgroundAlertTask,
       frequency: Duration(minutes: intervalMinutes),
       existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
-      constraints: Constraints(networkType: NetworkType.connected),
+      constraints: Constraints(
+        networkType: NetworkType.connected,
+        requiresBatteryNotLow: true,
+      ),
     );
   }
 

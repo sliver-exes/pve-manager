@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/theme/app_tokens.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/widgets/b_button.dart';
+import 'package:pve_manager/ui/widgets/b_empty_state.dart';
 
 class ErrorState extends StatelessWidget {
   const ErrorState({required this.message, required this.onRetry, super.key});
@@ -11,27 +13,14 @@ class ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.cloud_off_rounded,
-              size: AppIconSize.empty,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            const SizedBox(height: AppSpace.md),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpace.lg),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(context.l10n.retry),
-            ),
-          ],
-        ),
+    return BEmptyState(
+      icon: Icons.cloud_off_rounded,
+      iconColor: context.statusColors.bad,
+      text: message,
+      action: BButton(
+        label: context.l10n.retry,
+        icon: Icons.refresh_rounded,
+        onPressed: onRetry,
       ),
     );
   }

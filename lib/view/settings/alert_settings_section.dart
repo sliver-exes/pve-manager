@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/background_alerts.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_input.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
+import 'package:pve_manager/view/settings/settings_rows.dart';
 
 const alertThresholdMin = 30;
 const alertThresholdMax = 120;
@@ -55,15 +57,20 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
     required Future<void> Function(int) save,
     required void Function(int) apply,
   }) async {
-    final value = await showGlassDialog<int>(
+    final previous = current;
+    final value = await showBDialog<int>(
       context: context,
       builder: (_) => _ThresholdDialog(title: title, initial: current),
     );
-    if (value == null || value == current) {
+    if (value == null || value == current || !mounted) {
       return;
     }
     apply(value);
-    await save(value);
+    await guardedSave(
+      context,
+      () => save(value),
+      revert: () => apply(previous),
+    );
   }
 
   Future<void> _setBackground(bool value) async {
@@ -76,35 +83,42 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
     if (!mounted) {
       return;
     }
+    final previous = _backgroundEnabled;
     setState(() => _backgroundEnabled = value);
-    await _repo.setBackgroundChecksEnabled(value);
-    await _reschedule();
+    await guardedSave(
+      context,
+      () => _repo.setBackgroundChecksEnabled(value),
+      revert: () => setState(() => _backgroundEnabled = previous),
+    );
+    if (mounted && _backgroundEnabled == value) {
+      await _reschedule();
+    }
   }
 
   Future<void> _pickInterval() async {
     final l10n = context.l10n;
-    final picked = await showGlassDialog<int>(
+    final picked = await showChoiceDialog<int>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l10n.backgroundCheckInterval),
-        children: [
-          for (final m in AppSettingsRepository.backgroundIntervalOptions)
-            ListTile(
-              title: Text(l10n.minutesInterval(m)),
-              trailing: m == _intervalMinutes
-                  ? const Icon(Icons.check_rounded)
-                  : null,
-              onTap: () => Navigator.of(context).pop(m),
-            ),
-        ],
-      ),
+      title: l10n.backgroundCheckInterval,
+      selected: _intervalMinutes,
+      options: [
+        for (final m in AppSettingsRepository.backgroundIntervalOptions)
+          ChoiceOption(value: m, title: l10n.minutesInterval(m)),
+      ],
     );
-    if (picked == null || picked == _intervalMinutes) {
+    if (picked == null || picked == _intervalMinutes || !mounted) {
       return;
     }
+    final previous = _intervalMinutes;
     setState(() => _intervalMinutes = picked);
-    await _repo.setBackgroundIntervalMinutes(picked);
-    await _reschedule();
+    await guardedSave(
+      context,
+      () => _repo.setBackgroundIntervalMinutes(picked),
+      revert: () => setState(() => _intervalMinutes = previous),
+    );
+    if (mounted && _intervalMinutes == picked) {
+      await _reschedule();
+    }
   }
 
   Future<void> _reschedule() async {
@@ -122,99 +136,86 @@ class _AlertSettingsSectionState extends State<AlertSettingsSection> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-          child: Text(
-            l10n.alertsSection,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-        ),
-        AppSection(
-          child: ListTile(
-            key: const Key('cpuWarnTile'),
-            leading: const Icon(Icons.memory_rounded),
-            title: Text(l10n.alertCpuWarn),
-            subtitle: Text(l10n.alertTempValue(_thresholds.cpuWarnC)),
-            onTap: () => _editThreshold(
-              title: l10n.alertCpuWarn,
-              current: _thresholds.cpuWarnC,
-              save: _repo.setCpuWarnC,
-              apply: (v) => setState(
-                () => _thresholds = AlertThresholds(
-                  cpuWarnC: v,
-                  boardWarnC: _thresholds.boardWarnC,
-                  fanStallEnabled: _thresholds.fanStallEnabled,
-                ),
+        BSectionHeader(l10n.alertsSection),
+        SettingsNavRow(
+          key: const Key('cpuWarnTile'),
+          icon: Icons.memory_rounded,
+          title: l10n.alertCpuWarn,
+          subtitle: l10n.alertTempValue(_thresholds.cpuWarnC),
+          trailing: const SizedBox.shrink(),
+          onTap: () => _editThreshold(
+            title: l10n.alertCpuWarn,
+            current: _thresholds.cpuWarnC,
+            save: _repo.setCpuWarnC,
+            apply: (v) => setState(
+              () => _thresholds = AlertThresholds(
+                cpuWarnC: v,
+                boardWarnC: _thresholds.boardWarnC,
+                fanStallEnabled: _thresholds.fanStallEnabled,
               ),
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: ListTile(
-            key: const Key('boardWarnTile'),
-            leading: const Icon(Icons.developer_board_rounded),
-            title: Text(l10n.alertBoardWarn),
-            subtitle: Text(l10n.alertTempValue(_thresholds.boardWarnC)),
-            onTap: () => _editThreshold(
-              title: l10n.alertBoardWarn,
-              current: _thresholds.boardWarnC,
-              save: _repo.setBoardWarnC,
-              apply: (v) => setState(
-                () => _thresholds = AlertThresholds(
-                  cpuWarnC: _thresholds.cpuWarnC,
-                  boardWarnC: v,
-                  fanStallEnabled: _thresholds.fanStallEnabled,
-                ),
+        SettingsNavRow(
+          key: const Key('boardWarnTile'),
+          icon: Icons.developer_board_rounded,
+          title: l10n.alertBoardWarn,
+          subtitle: l10n.alertTempValue(_thresholds.boardWarnC),
+          trailing: const SizedBox.shrink(),
+          onTap: () => _editThreshold(
+            title: l10n.alertBoardWarn,
+            current: _thresholds.boardWarnC,
+            save: _repo.setBoardWarnC,
+            apply: (v) => setState(
+              () => _thresholds = AlertThresholds(
+                cpuWarnC: _thresholds.cpuWarnC,
+                boardWarnC: v,
+                fanStallEnabled: _thresholds.fanStallEnabled,
               ),
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: SwitchListTile(
-            key: const Key('fanStallSwitch'),
-            secondary: const Icon(Icons.mode_fan_off_rounded),
-            title: Text(l10n.alertFanStall),
-            subtitle: Text(l10n.alertFanStallSubtitle),
-            value: _thresholds.fanStallEnabled,
-            onChanged: (v) {
-              setState(
-                () => _thresholds = AlertThresholds(
-                  cpuWarnC: _thresholds.cpuWarnC,
-                  boardWarnC: _thresholds.boardWarnC,
-                  fanStallEnabled: v,
-                ),
-              );
-              unawaited(_repo.setFanStallEnabled(v));
-            },
-          ),
+        SettingsSwitchRow(
+          key: const Key('fanStallSwitch'),
+          icon: Icons.mode_fan_off_rounded,
+          title: l10n.alertFanStall,
+          subtitle: l10n.alertFanStallSubtitle,
+          value: _thresholds.fanStallEnabled,
+          onChanged: (v) {
+            final previous = _thresholds;
+            setState(
+              () => _thresholds = AlertThresholds(
+                cpuWarnC: _thresholds.cpuWarnC,
+                boardWarnC: _thresholds.boardWarnC,
+                fanStallEnabled: v,
+              ),
+            );
+            unawaited(
+              guardedSave(
+                context,
+                () => _repo.setFanStallEnabled(v),
+                revert: () => setState(() => _thresholds = previous),
+              ),
+            );
+          },
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: SwitchListTile(
-            key: const Key('backgroundChecksSwitch'),
-            secondary: const Icon(Icons.notifications_active_rounded),
-            title: Text(l10n.backgroundChecks),
-            subtitle: Text(l10n.backgroundChecksSubtitle),
-            value: _backgroundEnabled,
-            onChanged: _setBackground,
-          ),
+        SettingsSwitchRow(
+          key: const Key('backgroundChecksSwitch'),
+          icon: Icons.notifications_active_rounded,
+          title: l10n.backgroundChecks,
+          subtitle: l10n.backgroundChecksSubtitle,
+          value: _backgroundEnabled,
+          onChanged: _setBackground,
         ),
-        if (_backgroundEnabled) ...[
-          const SizedBox(height: 8),
-          AppSection(
-            child: ListTile(
-              leading: const Icon(Icons.schedule_rounded),
-              title: Text(l10n.backgroundCheckInterval),
-              subtitle: Text(l10n.minutesInterval(_intervalMinutes)),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: _pickInterval,
-            ),
+        if (_backgroundEnabled)
+          SettingsNavRow(
+            icon: Icons.schedule_rounded,
+            title: l10n.backgroundCheckInterval,
+            subtitle: l10n.minutesInterval(_intervalMinutes),
+            onTap: _pickInterval,
           ),
-        ],
       ],
     );
   }
@@ -261,16 +262,14 @@ class _ThresholdDialogState extends State<_ThresholdDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return BDialog(
       title: Text(widget.title),
-      content: TextField(
+      content: BInput(
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.number,
-        decoration: InputDecoration(
-          labelText: l10n.alertThresholdDialogTitle,
-          errorText: _error,
-        ),
+        label: l10n.alertThresholdDialogTitle,
+        errorText: _error,
         onSubmitted: (_) => _submit(),
       ),
       actions: [

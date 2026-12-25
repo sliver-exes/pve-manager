@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/utils/fix_mojibake.dart';
 import 'package:pve_manager/core/widgets/stale_banner.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/theme.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 
-ThemeData theme(Brightness b) => buildGlassTheme(
-  brightness: b,
-  accent: AccentChoice.crimson,
-  reduceTransparency: false,
-);
+ThemeData theme(Brightness b) =>
+    buildBTheme(brightness: b, accent: AccentChoice.crimson.color);
 
 Widget app(Widget home, {Brightness b = Brightness.dark}) => MaterialApp(
   theme: theme(b),
@@ -24,13 +23,18 @@ Widget app(Widget home, {Brightness b = Brightness.dark}) => MaterialApp(
 );
 
 void main() {
+  BStatusDot dot(WidgetTester tester) =>
+      tester.widget<BStatusDot>(find.byType(BStatusDot));
+
   testWidgets('P06 task OK pill uses the success colour, not danger', (
     tester,
   ) async {
-    await tester.pumpWidget(app(const Scaffold(body: StatusPill(status: 'OK'))));
-    final chip = tester.widget<StatusGlowChip>(find.byType(StatusGlowChip));
-    expect(chip.color, GlassStatusColors.running);
-    expect(chip.glow, isFalse);
+    await tester.pumpWidget(
+      app(const Scaffold(body: StatusPill(status: 'OK'))),
+    );
+    final s = tester.element(find.byType(StatusPill)).statusColors;
+    expect(dot(tester).color, s.ok);
+    expect(dot(tester).glow, isFalse);
   });
 
   testWidgets('P06 warnings are amber and real errors stay red', (
@@ -39,17 +43,12 @@ void main() {
     await tester.pumpWidget(
       app(const Scaffold(body: StatusPill(status: 'WARNINGS: 2'))),
     );
-    expect(
-      tester.widget<StatusGlowChip>(find.byType(StatusGlowChip)).color,
-      GlassStatusColors.warning,
-    );
+    final s = tester.element(find.byType(StatusPill)).statusColors;
+    expect(dot(tester).color, s.warn);
     await tester.pumpWidget(
       app(const Scaffold(body: StatusPill(status: 'command failed'))),
     );
-    expect(
-      tester.widget<StatusGlowChip>(find.byType(StatusGlowChip)).color,
-      GlassStatusColors.error,
-    );
+    expect(dot(tester).color, s.bad);
   });
 
   testWidgets('P04/P05 banner toggling keeps child state and never dims', (
@@ -64,7 +63,10 @@ void main() {
           onRetry: () {},
           child: ListView(
             controller: controller,
-            children: [for (var i = 0; i < 60; i++) SizedBox(height: 60, child: Text('row $i'))],
+            children: [
+              for (var i = 0; i < 60; i++)
+                SizedBox(height: 60, child: Text('row $i')),
+            ],
           ),
         ),
       ),
@@ -98,7 +100,10 @@ void main() {
   testWidgets('P07 status bar icons follow the theme', (tester) async {
     for (final b in Brightness.values) {
       await tester.pumpWidget(
-        app(const Scaffold(appBar: GlassAppBar(title: Text('x'))), b: b),
+        app(
+          const Scaffold(appBar: BAppBar(title: Text('x'))),
+          b: b,
+        ),
       );
       await tester.pumpAndSettle();
       final bar = tester.widget<AppBar>(find.byType(AppBar));
@@ -115,17 +120,20 @@ void main() {
     await tester.pumpWidget(
       app(
         const Scaffold(
-          appBar: GlassAppBar(title: Text('x'), backgroundColor: Colors.black),
+          appBar: BAppBar(title: Text('x'), backgroundColor: Colors.black),
         ),
       ),
     );
-    expect(tester.widget<AppBar>(find.byType(AppBar)).systemOverlayStyle, isNull);
+    expect(
+      tester.widget<AppBar>(find.byType(AppBar)).systemOverlayStyle,
+      isNull,
+    );
   });
 
   test('P17 compact app bar is slimmer than the normal one', () {
     expect(
-      const GlassAppBar(compact: true).preferredSize.height,
-      lessThan(const GlassAppBar().preferredSize.height),
+      const BAppBar(compact: true).preferredSize.height,
+      lessThan(const BAppBar().preferredSize.height),
     );
   });
 

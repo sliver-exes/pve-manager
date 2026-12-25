@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
 
 class InlineMessage extends StatelessWidget {
   const InlineMessage({
@@ -17,18 +17,24 @@ class InlineMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppSection(
-      color: color,
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color: ensureContrast(color, Theme.of(context).colorScheme.surface),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(child: Text(text)),
-        ],
+    return SizedBox(
+      width: double.infinity,
+      child: BPanel(
+        color: color,
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: ensureContrast(
+                color,
+                Theme.of(context).colorScheme.surface,
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: Text(text)),
+          ],
+        ),
       ),
     );
   }

@@ -26,6 +26,10 @@ at runtime. Files are unmodified originals.
 Cascadia Mono was dropped: its release zip is 150 MB and each static face is
 large, which would exceed the APK size budget.
 
+## Interface mono weights
+
+The interface uses JetBrains Mono (same release, 2.304, SIL OFL 1.1, JetBrains s.r.o. and the JetBrains Mono Project Authors, https://github.com/JetBrains/JetBrainsMono) for hosts, ids, paths and labels. `JetBrainsMono-Medium.ttf` (w500) and `JetBrainsMono-SemiBold.ttf` (w600) were added to the Regular and Bold files for that; unmodified originals.
+
 ## sha256 of the bundled files
 
 ```
@@ -33,6 +37,8 @@ large, which would exceed the APK size budget.
 41f6554e845e2f5b70adad3950122334b866aac436793b7742ade600067701be  FiraCode-Bold.ttf
 a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f  JetBrainsMono-Regular.ttf
 5590990c82e097397517f275f430af4546e1c45cff408bde4255dad142479dcb  JetBrainsMono-Bold.ttf
+31c92d01a8a08528b718a43addf0ad3df0af2ca4b7b3290a452f70f358e14d3d  JetBrainsMono-Medium.ttf
+1b3bfa1ed5665a4ce3f9feb68d2d4e40e70bf8b4b7d9a3edd418f321b4e166a0  JetBrainsMono-SemiBold.ttf
 74bd80d3e42a08517cd7e1108ba3d86f2da29ac0f3065be95e0357956ab9db37  SourceCodePro-Regular.ttf
 b2095e0d657e6d28dc32444a9dacabab0c9241d0bf39d96371756cc9bdbc3a5f  SourceCodePro-Bold.ttf
 b35dd9d2131d5d83a9b87fe9ad22c6288fa3d17688d43302c14da29812417d63  UbuntuMono-Regular.ttf

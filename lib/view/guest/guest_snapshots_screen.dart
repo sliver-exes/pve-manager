@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
@@ -11,6 +9,14 @@ import 'package:pve_manager/data/models/guest_snapshot.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_button.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
 
 /// True when the server refused the request for lack of permission.
 bool isPermissionError(Object error) =>
@@ -39,6 +45,8 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   Object? _loadError;
   var _loading = true;
   var _busy = false;
+  // Memoised from _entries in _load, not computed per build.
+  var _hasReal = false;
   String? _taskMessage;
   var _taskFailed = false;
 
@@ -50,22 +58,31 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
     unawaited(_load());
   }
 
+  int _loadGeneration = 0;
+
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     setState(() => _loading = true);
     try {
       final entries = await widget.client.getGuestSnapshots(widget.guest);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _entries = entries;
+        _hasReal = entries.any((e) => !e.isCurrent);
         _loadError = null;
         _loading = false;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _loadError = error;
         _loading = false;
       });
+      if (_entries != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+      }
     }
   }
 
@@ -88,6 +105,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
         widget.guest.node,
         upid,
         interval: widget.pollInterval,
+        isCancelled: () => !mounted,
       );
       if (!mounted) return;
       setState(() {
@@ -113,7 +131,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   }
 
   Future<void> _create() async {
-    final result = await showGlassDialog<_NewSnapshot>(
+    final result = await showBDialog<_NewSnapshot>(
       context: context,
       builder: (_) => _CreateDialog(isQemu: _isQemu),
     );
@@ -129,7 +147,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   }
 
   Future<void> _rollback(GuestSnapshotEntry entry) async {
-    final ok = await showGlassDialog<bool>(
+    final ok = await showBDialog<bool>(
       context: context,
       builder: (_) => _RollbackDialog(name: entry.name),
     );
@@ -141,7 +159,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
 
   Future<void> _editDescription(GuestSnapshotEntry entry) async {
     final l10n = context.l10n;
-    final result = await showGlassDialog<String>(
+    final result = await showBDialog<String>(
       context: context,
       builder: (_) => _DescriptionDialog(initial: entry.description),
     );
@@ -172,9 +190,9 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
 
   Future<void> _delete(GuestSnapshotEntry entry) async {
     final l10n = context.l10n;
-    final ok = await showGlassDialog<bool>(
+    final ok = await showBDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => BDialog(
         title: Text(l10n.snapshotDeleteTitle(entry.name)),
         content: Text(l10n.snapshotDeleteWarning),
         actions: [
@@ -182,9 +200,10 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(l10n.cancel),
           ),
-          FilledButton(
+          BButton(
+            destructive: true,
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.delete),
+            label: l10n.delete,
           ),
         ],
       ),
@@ -198,9 +217,8 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         title: Text('${l10n.snapshots} - ${widget.guest.name}'),
         actions: [
           IconButton(
@@ -210,44 +228,57 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _busy ? null : _create,
-        icon: const Icon(Icons.add_a_photo_rounded),
-        label: Text(l10n.createSnapshot),
-      ),
       body: Column(
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const BProgress.indeterminate(height: 2),
           if (_taskMessage != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Material(
-                color: _taskFailed
-                    ? scheme.errorContainer
-                    : scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _taskFailed
-                            ? Icons.error_outline_rounded
-                            : Icons.info_outline_rounded,
+            // Announced when it appears or changes: running, done, failed.
+            Semantics(
+              liveRegion: true,
+              container: true,
+              child: BPanel(
+                margin: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  AppSpace.md,
+                  AppSpace.lg,
+                  0,
+                ),
+                padding: const EdgeInsets.all(AppSpace.md),
+                color: _taskFailed ? context.statusColors.bad : null,
+                child: Row(
+                  children: [
+                    Icon(
+                      _taskFailed
+                          ? Icons.error_outline_rounded
+                          : Icons.info_outline_rounded,
+                    ),
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(
+                      child: Text(
+                        _taskMessage!,
+                        key: const Key('snapshotTaskMessage'),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          _taskMessage!,
-                          key: const Key('snapshotTaskMessage'),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           Expanded(child: _buildBody(context)),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: SizedBox(
+                width: double.infinity,
+                child: BButton(
+                  key: const Key('snapshotCreateButton'),
+                  onPressed: _busy ? null : _create,
+                  icon: Icons.add_a_photo_rounded,
+                  label: l10n.createSnapshot,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -256,35 +287,38 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   Widget _buildBody(BuildContext context) {
     final l10n = context.l10n;
     if (_loading && _entries == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: SizedBox(width: 160, child: BProgress.indeterminate()),
+      );
     }
     if (_loadError != null && _entries == null) {
       return ErrorState(message: _errorText(_loadError!), onRetry: _load);
     }
     final entries = _entries ?? const <GuestSnapshotEntry>[];
-    final real = entries.where((e) => !e.isCurrent).toList();
     return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        children: [
-          if (real.isEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Center(child: Text(l10n.snapshotsEmpty)),
-            ),
-          ],
-          for (final entry in entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _SnapshotTile(
-                entry: entry,
-                busy: _busy,
-                onRollback: () => _rollback(entry),
-                onEdit: () => _editDescription(entry),
-                onDelete: () => _delete(entry),
+      onRefresh: () async {
+        if (!_busy) await _load();
+      },
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (!_hasReal)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+                child: Center(child: Text(l10n.snapshotsEmpty)),
               ),
             ),
+          SliverList.builder(
+            itemCount: entries.length,
+            itemBuilder: (context, i) => _SnapshotTile(
+              entry: entries[i],
+              busy: _busy,
+              onRollback: () => _rollback(entries[i]),
+              onEdit: () => _editDescription(entries[i]),
+              onDelete: () => _delete(entries[i]),
+            ),
+          ),
         ],
       ),
     );
@@ -309,17 +343,14 @@ class _SnapshotTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     if (entry.isCurrent) {
-      return AppSection(
-        color: scheme.primaryContainer.withValues(alpha: 0.45),
-        child: ListTile(
-          leading: const Icon(Icons.my_location_rounded),
-          title: Text(l10n.snapshotYouAreHere),
-          subtitle: entry.parent == null
-              ? null
-              : Text(l10n.snapshotParent(entry.parent!)),
-        ),
+      return BRow(
+        selected: true,
+        leading: const Icon(Icons.my_location_rounded),
+        title: Text(l10n.snapshotYouAreHere),
+        subtitle: entry.parent == null
+            ? null
+            : Text(l10n.snapshotParent(entry.parent!)),
       );
     }
     final lines = <String>[
@@ -328,44 +359,43 @@ class _SnapshotTile extends StatelessWidget {
       if (entry.parent != null) l10n.snapshotParent(entry.parent!),
       if (entry.hasRam) l10n.snapshotIncludesRam,
     ];
-    return AppSection(
-      child: ListTile(
-        leading: const Icon(Icons.photo_camera_back_rounded),
-        title: Text(entry.name),
-        subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
-        isThreeLine: lines.length > 1,
-        trailing: PopupMenuButton<String>(
-          enabled: !busy,
-          onSelected: (value) => switch (value) {
-            'rollback' => onRollback(),
-            'edit' => onEdit(),
-            _ => onDelete(),
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              value: 'rollback',
-              child: MenuRow(
-                icon: Icons.history_rounded,
-                label: l10n.snapshotRollback,
-              ),
+    return BRow(
+      leading: const Icon(Icons.photo_camera_back_rounded),
+      title: Text(entry.name),
+      mono: true,
+      subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
+      trailing: PopupMenuButton<String>(
+        tooltip: '${l10n.moreActions}: ${entry.name}',
+        enabled: !busy,
+        onSelected: (value) => switch (value) {
+          'rollback' => onRollback(),
+          'edit' => onEdit(),
+          _ => onDelete(),
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: 'rollback',
+            child: MenuRow(
+              icon: Icons.history_rounded,
+              label: l10n.snapshotRollback,
             ),
-            PopupMenuItem(
-              value: 'edit',
-              child: MenuRow(
-                icon: Icons.edit_rounded,
-                label: l10n.snapshotEditDescription,
-              ),
+          ),
+          PopupMenuItem(
+            value: 'edit',
+            child: MenuRow(
+              icon: Icons.edit_rounded,
+              label: l10n.snapshotEditDescription,
             ),
-            PopupMenuItem(
-              value: 'delete',
-              child: MenuRow(
-                icon: Icons.delete_outline_rounded,
-                label: l10n.delete,
-                destructive: true,
-              ),
+          ),
+          PopupMenuItem(
+            value: 'delete',
+            child: MenuRow(
+              icon: Icons.delete_outline_rounded,
+              label: l10n.delete,
+              destructive: true,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -415,7 +445,7 @@ class _CreateDialogState extends State<_CreateDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return BDialog(
       title: Text(l10n.createSnapshot),
       content: SingleChildScrollView(
         child: Column(
@@ -457,7 +487,7 @@ class _CreateDialogState extends State<_CreateDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),
         ),
-        FilledButton(onPressed: _submit, child: Text(l10n.confirm)),
+        BButton(onPressed: _submit, label: l10n.confirm),
       ],
     );
   }
@@ -484,7 +514,7 @@ class _RollbackDialogState extends State<_RollbackDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return BDialog(
       title: Text(l10n.snapshotRollbackTitle(widget.name)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -508,12 +538,13 @@ class _RollbackDialogState extends State<_RollbackDialog> {
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(l10n.cancel),
         ),
-        FilledButton(
+        BButton(
           key: const Key('rollbackConfirmButton'),
+          destructive: true,
           onPressed: _typed.text == widget.name
               ? () => Navigator.of(context).pop(true)
               : null,
-          child: Text(l10n.snapshotRollback),
+          label: l10n.snapshotRollback,
         ),
       ],
     );
@@ -541,7 +572,7 @@ class _DescriptionDialogState extends State<_DescriptionDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return BDialog(
       title: Text(l10n.snapshotEditDescription),
       content: TextField(
         key: const Key('snapshotEditDescriptionField'),
@@ -555,10 +586,10 @@ class _DescriptionDialogState extends State<_DescriptionDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),
         ),
-        FilledButton(
+        BButton(
           key: const Key('snapshotEditDescriptionSave'),
           onPressed: () => Navigator.of(context).pop(_text.text.trim()),
-          child: Text(l10n.confirm),
+          label: l10n.confirm,
         ),
       ],
     );

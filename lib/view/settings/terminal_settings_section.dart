@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/settings/terminal_font.dart';
 import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/view/settings/settings_rows.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
 
 String terminalThemeLabel(AppLocalizations l10n, TerminalThemeChoice c) =>
@@ -28,7 +29,7 @@ class TerminalThemePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = buildTerminalThemeFor(choice, Theme.of(context).colorScheme);
     final base = TextStyle(
-      fontFamily: 'monospace',
+      fontFamily: kMonoFamily,
       fontSize: 11,
       color: theme.foreground,
     );
@@ -37,8 +38,8 @@ class TerminalThemePreview extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: theme.background,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadius.key),
+        border: Border.all(color: context.b.line),
       ),
       child: Text.rich(
         TextSpan(
@@ -83,13 +84,20 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   var _bellVibrate = false;
   var _extraKeys = ExtraKeysBarMode.always;
   var _font = TerminalFont.defaultFont;
-  var _fontSize = terminalFontSizeDefault;
+  final _fontSize = ValueNotifier<double>(terminalFontSizeDefault);
+  double? _fontSizeBeforeDrag;
   var _scrollback = terminalScrollbackDefault;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _fontSize.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -110,7 +118,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           _bellVibrate = bellVibrate;
           _extraKeys = extraKeys;
           _font = font;
-          _fontSize = fontSize;
+          _fontSize.value = fontSize;
           _scrollback = scrollback;
         });
       }
@@ -121,32 +129,35 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
 
   Future<void> _pick() async {
     final l10n = context.l10n;
-    final picked = await showGlassDialog<TerminalThemeChoice>(
+    final picked = await showChoiceDialog<TerminalThemeChoice>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l10n.terminalThemeSetting),
-        children: [
-          for (final c in TerminalThemeChoice.values)
-            ListTile(
-              title: Text(terminalThemeLabel(l10n, c)),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TerminalThemePreview(choice: c),
-                ),
+      title: l10n.terminalThemeSetting,
+      selected: _choice,
+      options: [
+        for (final c in TerminalThemeChoice.values)
+          ChoiceOption(
+            value: c,
+            title: terminalThemeLabel(l10n, c),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TerminalThemePreview(choice: c),
               ),
-              trailing: c == _choice ? const Icon(Icons.check_rounded) : null,
-              onTap: () => Navigator.of(context).pop(c),
             ),
-        ],
-      ),
+          ),
+      ],
     );
-    if (picked == null || picked == _choice) {
+    if (picked == null || picked == _choice || !mounted) {
       return;
     }
+    final previous = _choice;
     setState(() => _choice = picked);
-    await _repo.setTerminalTheme(picked);
+    await guardedSave(
+      context,
+      () => _repo.setTerminalTheme(picked),
+      revert: () => setState(() => _choice = previous),
+    );
   }
 
   String _fontLabel(TerminalFont f) => switch (f) {
@@ -159,191 +170,194 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
 
   Future<void> _pickFont() async {
     final l10n = context.l10n;
-    final picked = await showGlassDialog<TerminalFont>(
+    final picked = await showChoiceDialog<TerminalFont>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l10n.terminalFontSetting),
-        children: [
-          for (final f in TerminalFont.values)
-            ListTile(
-              key: Key('terminalFont_${f.name}'),
-              title: Text(_fontLabel(f)),
-              subtitle: Text(
-                l10n.terminalFontPreview,
-                style: TextStyle(fontFamily: f.family, fontSize: 13),
-              ),
-              trailing: f == _font ? const Icon(Icons.check_rounded) : null,
-              onTap: () => Navigator.of(context).pop(f),
+      title: l10n.terminalFontSetting,
+      selected: _font,
+      options: [
+        for (final f in TerminalFont.values)
+          ChoiceOption(
+            key: Key('terminalFont_${f.name}'),
+            value: f,
+            title: _fontLabel(f),
+            subtitle: Text(
+              l10n.terminalFontPreview,
+              style: TextStyle(fontFamily: f.family, fontSize: 13),
             ),
-        ],
-      ),
+          ),
+      ],
     );
-    if (picked == null || picked == _font) {
+    if (picked == null || picked == _font || !mounted) {
       return;
     }
+    final previous = _font;
     setState(() => _font = picked);
-    await _repo.setTerminalFont(picked);
+    await guardedSave(
+      context,
+      () => _repo.setTerminalFont(picked),
+      revert: () => setState(() => _font = previous),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppSection(
-          child: ListTile(
-            key: const Key('terminalThemeTile'),
-            leading: const Icon(Icons.terminal_rounded),
-            title: Text(l10n.terminalThemeSetting),
-            subtitle: Text(terminalThemeLabel(l10n, _choice)),
-            trailing: TerminalThemePreview(choice: _choice),
-            onTap: _pick,
-          ),
+        SettingsNavRow(
+          key: const Key('terminalThemeTile'),
+          icon: Icons.terminal_rounded,
+          title: l10n.terminalThemeSetting,
+          subtitle: terminalThemeLabel(l10n, _choice),
+          // The sample is dropped at large text scales: the subtitle already
+          // names the theme and the sample would squeeze the title.
+          trailing: MediaQuery.textScalerOf(context).scale(1) > 1.3
+              ? const SizedBox.shrink()
+              : TerminalThemePreview(choice: _choice),
+          onTap: _pick,
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: ListTile(
-            key: const Key('terminalFontTile'),
-            leading: const Icon(Icons.font_download_outlined),
-            title: Text(l10n.terminalFontSetting),
-            subtitle: Text(_fontLabel(_font)),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _pickFont,
-          ),
+        SettingsNavRow(
+          key: const Key('terminalFontTile'),
+          icon: Icons.font_download_outlined,
+          title: l10n.terminalFontSetting,
+          subtitle: _fontLabel(_font),
+          onTap: _pickFont,
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: ListTile(
-            leading: const Icon(Icons.format_size_rounded),
-            title: Text(l10n.terminalFontSizeSetting),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.terminalFontSizeSubtitle),
-                Slider(
-                  key: const Key('terminalFontSizeSlider'),
-                  min: terminalFontSizeMin,
-                  max: terminalFontSizeMax,
-                  divisions: (terminalFontSizeMax - terminalFontSizeMin)
-                      .round(),
-                  value: _fontSize,
-                  label: l10n.terminalFontSizeValue(
-                    _fontSize.round().toString(),
+        ValueListenableBuilder<double>(
+          valueListenable: _fontSize,
+          builder: (context, size, _) => SettingsControlRow(
+            icon: Icons.format_size_rounded,
+            title: l10n.terminalFontSizeSetting,
+            hint: l10n.terminalFontSizeSubtitle,
+            trailing: Text(l10n.terminalFontSizeValue(size.round().toString())),
+            control: Slider(
+              key: const Key('terminalFontSizeSlider'),
+              min: terminalFontSizeMin,
+              max: terminalFontSizeMax,
+              divisions: (terminalFontSizeMax - terminalFontSizeMin).round(),
+              value: size,
+              label: l10n.terminalFontSizeValue(size.round().toString()),
+              onChangeStart: (_) => _fontSizeBeforeDrag = _fontSize.value,
+              onChanged: (v) => _fontSize.value = v,
+              onChangeEnd: (v) {
+                final previous = _fontSizeBeforeDrag ?? v;
+                unawaited(
+                  guardedSave(
+                    context,
+                    () => _repo.setTerminalFontSize(v),
+                    revert: () => _fontSize.value = previous,
                   ),
-                  onChanged: (v) => setState(() => _fontSize = v),
-                  onChangeEnd: (v) => unawaited(_repo.setTerminalFontSize(v)),
-                ),
-              ],
-            ),
-            trailing: Text(
-              l10n.terminalFontSizeValue(_fontSize.round().toString()),
+                );
+              },
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: ListTile(
-            leading: const Icon(Icons.history_rounded),
-            title: Text(l10n.terminalScrollbackSetting),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.terminalScrollbackSubtitle),
-                const SizedBox(height: 8),
-                SegmentedButton<int>(
-                  key: const Key('terminalScrollbackButtons'),
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final n in terminalScrollbackOptions)
-                      ButtonSegment(value: n, label: Text('$n')),
-                  ],
-                  selected: {_scrollback},
-                  onSelectionChanged: (v) {
-                    setState(() => _scrollback = v.first);
-                    unawaited(_repo.setTerminalScrollback(v.first));
-                  },
-                ),
-              ],
+        SettingsControlRow(
+          icon: Icons.history_rounded,
+          title: l10n.terminalScrollbackSetting,
+          hint: l10n.terminalScrollbackSubtitle,
+          control: Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: SettingsSegments<int>(
+              key: const Key('terminalScrollbackButtons'),
+              pickerTitle: l10n.terminalScrollbackSetting,
+              options: [for (final n in terminalScrollbackOptions) (n, '$n')],
+              selected: _scrollback,
+              onChanged: (v) {
+                final previous = _scrollback;
+                setState(() => _scrollback = v);
+                unawaited(
+                  guardedSave(
+                    context,
+                    () => _repo.setTerminalScrollback(v),
+                    revert: () => setState(() => _scrollback = previous),
+                  ),
+                );
+              },
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: SwitchListTile(
-            key: const Key('ubuntuPromptSwitch'),
-            secondary: const Icon(Icons.format_color_text_rounded),
-            title: Text(l10n.ubuntuPromptSetting),
-            subtitle: Text(l10n.ubuntuPromptSettingSubtitle),
-            value: _prompt,
-            onChanged: (v) {
-              setState(() => _prompt = v);
-              unawaited(_repo.setUbuntuPrompt(v));
-            },
-          ),
+        SettingsSwitchRow(
+          key: const Key('ubuntuPromptSwitch'),
+          icon: Icons.format_color_text_rounded,
+          title: l10n.ubuntuPromptSetting,
+          subtitle: l10n.ubuntuPromptSettingSubtitle,
+          value: _prompt,
+          onChanged: (v) {
+            final previous = _prompt;
+            setState(() => _prompt = v);
+            unawaited(
+              guardedSave(
+                context,
+                () => _repo.setUbuntuPrompt(v),
+                revert: () => setState(() => _prompt = previous),
+              ),
+            );
+          },
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: SwitchListTile(
-            key: const Key('brightBoldSwitch'),
-            secondary: const Icon(Icons.format_bold_rounded),
-            title: Text(l10n.brightBoldSetting),
-            subtitle: Text(l10n.brightBoldSettingSubtitle),
-            value: _brightBold,
-            onChanged: (v) {
-              setState(() => _brightBold = v);
-              unawaited(_repo.setBrightBold(v));
-            },
-          ),
+        SettingsSwitchRow(
+          key: const Key('brightBoldSwitch'),
+          icon: Icons.format_bold_rounded,
+          title: l10n.brightBoldSetting,
+          subtitle: l10n.brightBoldSettingSubtitle,
+          value: _brightBold,
+          onChanged: (v) {
+            final previous = _brightBold;
+            setState(() => _brightBold = v);
+            unawaited(
+              guardedSave(
+                context,
+                () => _repo.setBrightBold(v),
+                revert: () => setState(() => _brightBold = previous),
+              ),
+            );
+          },
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: SwitchListTile(
-            key: const Key('bellVibrateSwitch'),
-            secondary: const Icon(Icons.vibration_rounded),
-            title: Text(l10n.bellVibrateSetting),
-            subtitle: Text(l10n.bellVibrateSettingSubtitle),
-            value: _bellVibrate,
-            onChanged: (v) {
-              setState(() => _bellVibrate = v);
-              unawaited(_repo.setBellVibrate(v));
-            },
-          ),
+        SettingsSwitchRow(
+          key: const Key('bellVibrateSwitch'),
+          icon: Icons.vibration_rounded,
+          title: l10n.bellVibrateSetting,
+          subtitle: l10n.bellVibrateSettingSubtitle,
+          value: _bellVibrate,
+          onChanged: (v) {
+            final previous = _bellVibrate;
+            setState(() => _bellVibrate = v);
+            unawaited(
+              guardedSave(
+                context,
+                () => _repo.setBellVibrate(v),
+                revert: () => setState(() => _bellVibrate = previous),
+              ),
+            );
+          },
         ),
-        const SizedBox(height: 8),
-        AppSection(
-          child: ListTile(
-            leading: const Icon(Icons.keyboard_alt_outlined),
-            title: Text(l10n.extraKeysBarSetting),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.extraKeysBarSubtitle),
-                const SizedBox(height: 8),
-                SegmentedButton<ExtraKeysBarMode>(
-                  key: const Key('extraKeysBarButtons'),
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: ExtraKeysBarMode.auto,
-                      label: Text(l10n.extraKeysBarAuto),
-                    ),
-                    ButtonSegment(
-                      value: ExtraKeysBarMode.always,
-                      label: Text(l10n.extraKeysBarAlways),
-                    ),
-                    ButtonSegment(
-                      value: ExtraKeysBarMode.never,
-                      label: Text(l10n.extraKeysBarNever),
-                    ),
-                  ],
-                  selected: {_extraKeys},
-                  onSelectionChanged: (v) {
-                    setState(() => _extraKeys = v.first);
-                    unawaited(_repo.setExtraKeysBarMode(v.first));
-                  },
-                ),
+        SettingsControlRow(
+          icon: Icons.keyboard_alt_outlined,
+          title: l10n.extraKeysBarSetting,
+          hint: l10n.extraKeysBarSubtitle,
+          control: Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: SettingsSegments<ExtraKeysBarMode>(
+              key: const Key('extraKeysBarButtons'),
+              pickerTitle: l10n.extraKeysBarSetting,
+              options: [
+                (ExtraKeysBarMode.auto, l10n.extraKeysBarAuto),
+                (ExtraKeysBarMode.always, l10n.extraKeysBarAlways),
+                (ExtraKeysBarMode.never, l10n.extraKeysBarNever),
               ],
+              selected: _extraKeys,
+              onChanged: (v) {
+                final previous = _extraKeys;
+                setState(() => _extraKeys = v);
+                unawaited(
+                  guardedSave(
+                    context,
+                    () => _repo.setExtraKeysBarMode(v),
+                    revert: () => setState(() => _extraKeys = previous),
+                  ),
+                );
+              },
             ),
           ),
         ),

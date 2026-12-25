@@ -6,6 +6,102 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 
+/// Compares two strings without returning early at the first difference, so
+/// the time taken does not reveal how much of a guessed token matched.
+@visibleForTesting
+bool constantTimeEquals(String a, String b) {
+  final x = utf8.encode(a);
+  final y = utf8.encode(b);
+  var diff = x.length ^ y.length;
+  if (y.isEmpty) {
+    return diff == 0;
+  }
+  for (var i = 0; i < x.length; i++) {
+    diff |= x[i] ^ y[i % y.length];
+  }
+  return diff == 0;
+}
+
+// What the console pages request, read from the Proxmox sources on
+// git.proxmox.com (line numbers are lines of the quoted file):
+// - novnc-pve debian/patches/0001-add-PVE-specific-JS-code.patch (adds
+//   app/pve.js): POST <base>/vncproxy | vncshell (l.53-72, 385-387), GET
+//   /cluster/resources (l.174, 225), GET lxc <base>/config (l.205), POST
+//   qemu|lxc <base>/status/<cmd> for start, shutdown, stop, reset, suspend,
+//   resume (l.258-264, 292-293), websocket api2/json<base>/vncwebsocket
+//   (l.397). Patch 0018 l.84 adds GET <base>/status/current.
+// - pve-xtermjs xterm.js/src/main.js: GET <base>/status/current (l.62, 227,
+//   292), POST <base>/status/start (l.63, 165-167), POST <base>/termproxy
+//   (l.145), GET /cluster/resources (l.323-326), websocket
+//   /api2/json<base>/vncwebsocket (l.149); util.js l.123 prefixes "/api2/json".
+// - pve-manager PVE/Service/pveproxy.pm l.258-317: GET "/?console=...&novnc=1"
+//   or "&xtermjs=1" renders the page; assets come from /novnc/ and /xtermjs/
+//   (l.81, 95). Neither page loads /pve2/ or /pwt/ (grep of the patches,
+//   main.js, util.js, style.css and both templates), so those are not listed.
+// The remote (PDM) variants under /<type>/remotes/ are not PVE paths.
+final _consoleGuestWebsocket = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+(?:/(?:qemu|lxc)/[0-9]+)?/vncwebsocket$',
+);
+final _consoleTicketCall = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+/'
+  r'(?:(?:qemu|lxc)/[0-9]+/(?:vncproxy|termproxy)|vncshell|termproxy)$',
+);
+final _consoleGuestStatus = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+/(?:qemu|lxc)/[0-9]+/status/current$',
+);
+final _consoleLxcConfig = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+/lxc/[0-9]+/config$',
+);
+final _consolePowerCommand = RegExp(
+  r'^/api2/json/nodes/[A-Za-z0-9._-]+/(?:qemu|lxc)/[0-9]+/status/'
+  r'(?:start|shutdown|stop|reset|suspend|resume)$',
+);
+const _consoleClusterResources = '/api2/json/cluster/resources';
+final _consoleAssetPrefixes = ['/novnc/', '/xtermjs/'];
+
+/// Whether the console proxy may forward a request with the user's
+/// credentials. Only what the noVNC / xterm.js page needs passes: the console
+/// document, its static assets, the status, config and resource reads, the
+/// ticket calls (`vncproxy`, `termproxy`, `vncshell`), the power commands the
+/// noVNC menu and the "Start Now" button send, and the console websocket.
+/// Any other API path or method is refused.
+@visibleForTesting
+bool isAllowedConsoleRequest(
+  String method,
+  Uri uri, {
+  required bool websocket,
+}) {
+  final path = uri.path;
+  // No encoded or relative segments: they could hide a path from the checks.
+  if (path.contains('%') ||
+      path.contains('\\') ||
+      path.split('/').any((segment) => segment == '.' || segment == '..')) {
+    return false;
+  }
+  if (websocket) {
+    return method == 'GET' && _consoleGuestWebsocket.hasMatch(path);
+  }
+  if (method == 'GET' || method == 'HEAD') {
+    if (path == '/') {
+      return uri.queryParameters.containsKey('console');
+    }
+    if (method == 'GET' &&
+        (path == _consoleClusterResources ||
+            _consoleGuestStatus.hasMatch(path) ||
+            _consoleLxcConfig.hasMatch(path))) {
+      return true;
+    }
+    return _consoleAssetPrefixes.any(
+      (prefix) => path.startsWith(prefix) && path.length > prefix.length,
+    );
+  }
+  if (method == 'POST') {
+    return _consoleTicketCall.hasMatch(path) ||
+        _consolePowerCommand.hasMatch(path);
+  }
+  return false;
+}
+
 /// Keeps PVE credentials and certificate handling out of the embedded browser.
 class ProxmoxConsoleProxy {
   ProxmoxConsoleProxy._(this._server, this._client)
@@ -85,10 +181,11 @@ class ProxmoxConsoleProxy {
     );
   }
 
-  Future<void> close() async {
-    if (_closed) {
-      return;
-    }
+  Future<void>? _closeFuture;
+
+  Future<void> close() => _closeFuture ??= _close();
+
+  Future<void> _close() async {
     _closed = true;
     _httpClient.close(force: true);
     await Future.wait(_sockets.toList().map(_closeSocket));
@@ -99,12 +196,23 @@ class ProxmoxConsoleProxy {
     try {
       final requestOrigin = request.headers.value('origin');
       final authorized = request.cookies.any(
-        (cookie) => cookie.name == authCookieName && cookie.value == authCookie,
+        (cookie) => cookie.name == authCookieName &&
+            constantTimeEquals(cookie.value, authCookie),
       );
       if (_closed ||
           !authorized ||
           request.headers.value(HttpHeaders.hostHeader) != origin.authority ||
           (requestOrigin != null && requestOrigin != origin.origin)) {
+        request.response.statusCode = HttpStatus.forbidden;
+        await request.response.close();
+        return;
+      }
+
+      if (!isAllowedConsoleRequest(
+        request.method,
+        request.uri,
+        websocket: WebSocketTransformer.isUpgradeRequest(request),
+      )) {
         request.response.statusCode = HttpStatus.forbidden;
         await request.response.close();
         return;
@@ -168,14 +276,19 @@ class ProxmoxConsoleProxy {
     final referer = request.headers.value(HttpHeaders.refererHeader);
     if (referer != null) {
       final localReferer = Uri.tryParse(referer);
-      if (localReferer != null && localReferer.origin == origin.origin) {
+      if (localReferer != null &&
+          localReferer.hasAuthority &&
+          (localReferer.scheme == 'http' || localReferer.scheme == 'https') &&
+          localReferer.origin == origin.origin) {
         upstream.headers.set(
           HttpHeaders.refererHeader,
           _origin.replace(path: localReferer.path, query: localReferer.query),
         );
       }
     }
-    _client.consoleAuthenticationHeaders.forEach(upstream.headers.set);
+    (await _client.consoleAuthenticationHeadersRenewed()).forEach(
+      upstream.headers.set,
+    );
     if (consoleDocument) {
       upstream.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
     }
@@ -246,15 +359,20 @@ class ProxmoxConsoleProxy {
         .map((value) => value.trim())
         .where((value) => value.isNotEmpty)
         .toList();
+    final authHeaders = await _client.consoleAuthenticationHeadersRenewed();
     final upstream = await WebSocket.connect(
       uri.replace(scheme: uri.scheme == 'https' ? 'wss' : 'ws').toString(),
       protocols: protocols,
       headers: {
-        ..._client.consoleAuthenticationHeaders,
+        ...authHeaders,
         'origin': _origin.origin,
       },
       customClient: _httpClient,
+      compression: CompressionOptions.compressionOff,
     ).timeout(_timeout);
+    // Detects a half-open link (Wi-Fi/mobile handover) that noVNC would never
+    // notice on its own.
+    upstream.pingInterval = ProxmoxClient.terminalPingInterval;
     _sockets.add(upstream);
     WebSocket? downstream;
     final subscriptions = <StreamSubscription<dynamic>>[];
@@ -267,6 +385,7 @@ class ProxmoxConsoleProxy {
         request,
         protocolSelector: (offered) =>
             offered.contains(upstream.protocol) ? upstream.protocol : null,
+        compression: CompressionOptions.compressionOff,
       );
       _sockets.add(downstream);
       // Each message is handed to the target with addStream, which only

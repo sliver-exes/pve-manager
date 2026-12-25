@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/data/models/guest_snapshot.dart';
 import 'package:pve_manager/data/models/node_task.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
@@ -9,6 +9,7 @@ import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_storage.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/view/dashboard/widgets/guest_panel.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 import 'package:pve_manager/view/guest/guest_config_screen.dart';
@@ -34,6 +35,7 @@ class FakeClient extends ProxmoxClient {
   ];
   List<PveStorageContent> contents = [];
   String? failStorage;
+  String? failBackups;
   List<TaskLogLine> log = const [
     TaskLogLine(number: 1, text: 'starting backup'),
     TaskLogLine(number: 2, text: 'transferred 50%'),
@@ -69,6 +71,9 @@ class FakeClient extends ProxmoxClient {
     int? vmid,
   }) async {
     calls.add('backups:$storage:$vmid');
+    if (storage == failBackups) {
+      throw StateError('backups offline');
+    }
     return contents;
   }
 
@@ -91,13 +96,11 @@ class FakeClient extends ProxmoxClient {
   }
 
   @override
-  Future<List<GuestSnapshotEntry>> getGuestSnapshots(PveResource guest) async =>
-      [
-        GuestSnapshotEntry.fromJson(const {
-          'name': 'one',
-          'description': 'first',
-        }),
-      ];
+  Future<List<GuestSnapshotEntry>> getGuestSnapshots(
+    PveResource guest,
+  ) async => [
+    GuestSnapshotEntry.fromJson(const {'name': 'one', 'description': 'first'}),
+  ];
 
   @override
   Future<void> updateSnapshotDescription(
@@ -131,10 +134,9 @@ PveResource _guest(
 );
 
 Widget _host(Widget home) => MaterialApp(
-  theme: buildGlassTheme(
+  theme: buildBTheme(
     brightness: Brightness.dark,
-    accent: AccentChoice.crimson,
-    reduceTransparency: false,
+    accent: AccentChoice.crimson.color,
   ),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -284,7 +286,8 @@ void main() {
           builder: (context) => TextButton(
             onPressed: () async => request = await showDialog<BackupRequest>(
               context: context,
-              builder: (_) => BackupDialog(client: client, guest: _guest('web')),
+              builder: (_) =>
+                  BackupDialog(client: client, guest: _guest('web')),
             ),
             child: const Text('go'),
           ),
@@ -320,7 +323,10 @@ void main() {
     );
     await tester.tap(find.text('go'));
     await tester.pumpAndSettle();
-    expect(find.text('No storage on this node accepts backups.'), findsOneWidget);
+    expect(
+      find.text('No storage on this node accepts backups.'),
+      findsOneWidget,
+    );
     expect(
       tester
           .widget<FilledButton>(find.byKey(const Key('backupStartButton')))
@@ -369,6 +375,31 @@ void main() {
     await tester.tap(find.byKey(const Key('restoreConfirmButton')));
     await tester.pumpAndSettle();
     expect(picked, 'local:backup/vzdump-qemu-100-2026.vma.zst');
+  });
+
+  testWidgets('restore keeps the storage picker when the backup list fails', (
+    tester,
+  ) async {
+    final client = FakeClient()..failBackups = 'local';
+    await tester.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) =>
+                  RestoreDialog(client: client, guest: _guest('web')),
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('restoreStorageField')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(const Key('typeToConfirmField')), findsOneWidget);
   });
 
   testWidgets('task log shows lines and stops a running task', (tester) async {
@@ -472,7 +503,8 @@ void main() {
       _host(
         Builder(
           builder: (context) => TextButton(
-            onPressed: () => startMountIsoFlow(context, client, _guest('w'), 'ide2'),
+            onPressed: () =>
+                startMountIsoFlow(context, client, _guest('w'), 'ide2'),
             child: const Text('go'),
           ),
         ),
@@ -538,8 +570,12 @@ void main() {
       _host(
         Builder(
           builder: (context) => TextButton(
-            onPressed: () async =>
-                done = await startEjectIsoFlow(context, client, _guest('w'), 'ide2'),
+            onPressed: () async => done = await startEjectIsoFlow(
+              context,
+              client,
+              _guest('w'),
+              'ide2',
+            ),
             child: const Text('go'),
           ),
         ),

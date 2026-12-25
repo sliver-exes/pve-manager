@@ -2,8 +2,12 @@ package com.canary233.PVEManager
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
+import android.content.Intent
 import android.net.Uri
+import android.net.http.SslCertificate
 import android.net.http.SslError
 import android.os.Bundle
 import android.os.Build
@@ -30,6 +34,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import java.security.MessageDigest
 
 class RemoteConsoleActivity : Activity() {
     private val webViews = mutableListOf<WebView>()
@@ -39,6 +44,9 @@ class RemoteConsoleActivity : Activity() {
     private lateinit var errorText: TextView
     private lateinit var cookieDomain: String
     private var ignoreCertificateErrors = false
+    private var certificatePin = ""
+    private var consoleHost = ""
+    private var consoleUrl = ""
     private var terminalMode = false
     private var ctrlLatch = false
     private var altLatch = false
@@ -49,20 +57,41 @@ class RemoteConsoleActivity : Activity() {
     private lateinit var certificateErrorMessage: String
     private lateinit var errorHint: String
     private var backCallback: OnBackInvokedCallback? = null
+    private var cookieUrls: List<String> = emptyList()
+    private var cookieName = "PVEAuthCookie"
+
+    private val secureReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            applySecure(ConsoleState.secure)
+        }
+    }
+
+    private fun applySecure(secure: Boolean) {
+        if (secure) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
+            )
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
-        if (intent.getBooleanExtra(EXTRA_SECURE, false)) {
-            window.setFlags(
-                WindowManager.LayoutParams.FLAG_SECURE,
-                WindowManager.LayoutParams.FLAG_SECURE
-            )
+        applySecure(intent.getBooleanExtra(EXTRA_SECURE, false) || ConsoleState.secure)
+        val secureFilter = IntentFilter(ConsoleState.ACTION_SECURE_CHANGED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(secureReceiver, secureFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(secureReceiver, secureFilter)
         }
 
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "Console"
         val url = intent.getStringExtra(EXTRA_URL) ?: ""
+        consoleUrl = url
         val authCookie = intent.getStringExtra(EXTRA_AUTH_COOKIE) ?: ""
         val authCookieName = intent.getStringExtra(EXTRA_AUTH_COOKIE_NAME) ?: "PVEAuthCookie"
         cookieDomain = intent.getStringExtra(EXTRA_COOKIE_DOMAIN) ?: ""
@@ -80,6 +109,8 @@ class RemoteConsoleActivity : Activity() {
                 ?: "Tap the title bar to return, or use the system back button."
         ignoreCertificateErrors =
             intent.getBooleanExtra(EXTRA_IGNORE_CERTIFICATE_ERRORS, false)
+        certificatePin = intent.getStringExtra(EXTRA_CERTIFICATE_PIN) ?: ""
+        consoleHost = intent.getStringExtra(EXTRA_CONSOLE_HOST) ?: ""
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -87,7 +118,9 @@ class RemoteConsoleActivity : Activity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 setOnApplyWindowInsetsListener { view, insets ->
                     val bars = insets.getInsets(
-                        WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                        WindowInsets.Type.systemBars() or
+                            WindowInsets.Type.displayCutout() or
+                            WindowInsets.Type.ime()
                     )
                     view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
                     insets
@@ -173,8 +206,20 @@ class RemoteConsoleActivity : Activity() {
                 )
             )
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        }
         setContentView(root)
         registerBackCallback()
+
+        val unsafeCookie = Regex("[;,\\s\\u0000-\\u001f\\u007f]")
+        if (authCookie.isEmpty() || unsafeCookie.containsMatchIn(authCookie) ||
+            authCookieName.isEmpty() || unsafeCookie.containsMatchIn(authCookieName)
+        ) {
+            showError(unknownErrorMessage)
+            return
+        }
+        cookieName = authCookieName
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -187,20 +232,32 @@ class RemoteConsoleActivity : Activity() {
             val cookie = "$authCookieName=$authCookie; Path=/; HttpOnly; SameSite=Strict$secureAttribute"
             val originUrl = consoleOrigin(url)
             val domainUrl = consoleDomainUrl(url, cookieDomain)
-            val loadConsole = {
+            cookieUrls = listOf(originUrl, domainUrl).distinct()
+            // Drop any ticket left by a killed process before setting the new one.
+            for (cookieUrl in cookieUrls) {
+                setCookie(cookieUrl, "$authCookieName=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
+            }
+            val loadConsole = { accepted: Boolean ->
                 flush()
                 runOnUiThread {
-                    webView.loadUrl(url)
+                    if (isFinishing || isDestroyed) {
+                        return@runOnUiThread
+                    }
+                    if (accepted) {
+                        webView.loadUrl(url)
+                    } else {
+                        showError(unknownErrorMessage)
+                    }
                 }
             }
             if (domainUrl == originUrl) {
-                setCookie(originUrl, cookie) {
-                    loadConsole()
+                setCookie(originUrl, cookie) { ok ->
+                    loadConsole(ok)
                 }
             } else {
-                setCookie(domainUrl, cookie) {
-                    setCookie(originUrl, cookie) {
-                        loadConsole()
+                setCookie(domainUrl, cookie) { domainOk ->
+                    setCookie(originUrl, cookie) { originOk ->
+                        loadConsole(domainOk && originOk)
                     }
                 }
             }
@@ -216,14 +273,20 @@ class RemoteConsoleActivity : Activity() {
                 javaScriptCanOpenWindowsAutomatically = true
                 setSupportMultipleWindows(true)
                 domStorageEnabled = true
-                databaseEnabled = true
+                databaseEnabled = false
+                allowFileAccess = false
+                allowContentAccess = false
+                @Suppress("DEPRECATION")
+                allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION")
+                allowUniversalAccessFromFileURLs = false
                 loadsImagesAutomatically = true
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 builtInZoomControls = true
                 displayZoomControls = false
                 cacheMode = WebSettings.LOAD_DEFAULT
-                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 textZoom = 100
             }
             isFocusable = true
@@ -254,6 +317,9 @@ class RemoteConsoleActivity : Activity() {
                 if (isFinishing || isDestroyed) {
                     return false
                 }
+                if (!isUserGesture || webViews.size > MAX_POPUPS) {
+                    return false
+                }
                 val transport = resultMsg?.obj as? WebView.WebViewTransport
                     ?: return false
                 val popup = createConsoleWebView()
@@ -282,6 +348,27 @@ class RemoteConsoleActivity : Activity() {
                 }
             }
 
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                val target = request?.url ?: return true
+                if (sameOrigin(target)) {
+                    return false
+                }
+                if (target.scheme.equals("http", true) || target.scheme.equals("https", true)) {
+                    try {
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW, target)
+                                .addCategory(Intent.CATEGORY_BROWSABLE)
+                        )
+                    } catch (ignored: Exception) {
+                        // No browser to hand the link to; drop it.
+                    }
+                }
+                return true
+            }
+
             override fun onReceivedError(
                 view: WebView?,
                 request: WebResourceRequest?,
@@ -299,7 +386,7 @@ class RemoteConsoleActivity : Activity() {
                 handler: SslErrorHandler?,
                 error: SslError?
             ) {
-                if (ignoreCertificateErrors) {
+                if (trustedCertificate(error)) {
                     handler?.proceed()
                     return
                 }
@@ -308,6 +395,44 @@ class RemoteConsoleActivity : Activity() {
                 showError(certificateErrorMessage)
             }
         }
+    }
+
+    // A certificate error is accepted only for the console host and only when
+    // the certificate is the one the user pinned. Anything else (another host
+    // reached by redirect or popup, or a swapped certificate) is cancelled.
+    private fun trustedCertificate(error: SslError?): Boolean {
+        if (!ignoreCertificateErrors || error == null) {
+            return false
+        }
+        if (certificatePin.isEmpty() || consoleHost.isEmpty()) {
+            return false
+        }
+        val host = Uri.parse(error.url ?: return false).host ?: return false
+        if (!host.equals(consoleHost, ignoreCase = true)) {
+            return false
+        }
+        val digest = certificateDigest(error.certificate) ?: return false
+        return digest.equals(certificatePin, ignoreCase = true)
+    }
+
+    private fun certificateDigest(certificate: SslCertificate?): String? {
+        if (certificate == null) {
+            return null
+        }
+        val der: ByteArray? = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                certificate.x509Certificate?.encoded
+            } else {
+                SslCertificate.saveState(certificate).getByteArray("x509-certificate")
+            }
+        } catch (ignored: Exception) {
+            null
+        }
+        if (der == null) {
+            return null
+        }
+        return MessageDigest.getInstance("SHA-256").digest(der)
+            .joinToString(":") { "%02X".format(it) }
     }
 
     private fun createTerminalShortcutBar(): LinearLayout {
@@ -441,12 +566,22 @@ class RemoteConsoleActivity : Activity() {
         next.requestFocus()
     }
 
+    // Stop pending loads and drop the clients first so no callback reaches a
+    // destroyed view.
+    private fun releaseWebView(view: WebView) {
+        view.stopLoading()
+        view.webChromeClient = null
+        view.webViewClient = WebViewClient()
+        view.loadUrl("about:blank")
+        view.destroy()
+    }
+
     private fun detachWebView(target: WebView) {
         if (!webViews.remove(target)) {
             return
         }
         content.removeView(target)
-        target.destroy()
+        releaseWebView(target)
         val previous = webViews.lastOrNull()
         if (previous != null) {
             webView = previous
@@ -492,17 +627,46 @@ class RemoteConsoleActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        for (view in webViews) {
+            view.onPause()
+        }
+        if (webViews.isNotEmpty()) {
+            webViews.first().pauseTimers()
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (webViews.isNotEmpty()) {
+            webViews.first().resumeTimers()
+        }
+        for (view in webViews) {
+            view.onResume()
+        }
+    }
+
     override fun onDestroy() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             backCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
         }
         backCallback = null
+        unregisterReceiver(secureReceiver)
         for (view in webViews.toList()) {
             content.removeView(view)
-            view.destroy()
+            releaseWebView(view)
         }
         webViews.clear()
+        // Do not leave the login ticket in the shared WebView cookie store.
+        CookieManager.getInstance().apply {
+            for (cookieUrl in cookieUrls) {
+                setCookie(cookieUrl, "$cookieName=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
+            }
+            flush()
+        }
         super.onDestroy()
+        ConsoleState.finish()
     }
 
     private fun showError(message: String) {
@@ -513,6 +677,20 @@ class RemoteConsoleActivity : Activity() {
 
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
+    }
+
+    private fun sameOrigin(target: Uri): Boolean {
+        val console = Uri.parse(consoleUrl)
+        return target.scheme.equals(console.scheme, true) &&
+            target.host.equals(console.host, true) &&
+            effectivePort(target) == effectivePort(console)
+    }
+
+    private fun effectivePort(uri: Uri): Int {
+        if (uri.port != -1) {
+            return uri.port
+        }
+        return if (uri.scheme.equals("https", true)) 443 else 80
     }
 
     private fun consoleOrigin(url: String): String {
@@ -544,10 +722,14 @@ class RemoteConsoleActivity : Activity() {
         const val EXTRA_TERMINAL_MODE = "terminalMode"
         const val EXTRA_SECURE = "secure"
         const val EXTRA_IGNORE_CERTIFICATE_ERRORS = "ignoreCertificateErrors"
+        const val EXTRA_CERTIFICATE_PIN = "certificatePin"
+        const val EXTRA_CONSOLE_HOST = "consoleHost"
         const val EXTRA_LOAD_FAILED_TEMPLATE = "loadFailedTemplate"
         const val EXTRA_UNKNOWN_ERROR_MESSAGE = "unknownErrorMessage"
         const val EXTRA_CERTIFICATE_ERROR_MESSAGE = "certificateErrorMessage"
         const val EXTRA_ERROR_HINT = "errorHint"
+        // Popups allowed on top of the console view.
+        private const val MAX_POPUPS = 3
         private val TERMINAL_BACKGROUND = 0xff063f49.toInt()
         private val TERMINAL_SHORTCUT_BACKGROUND = 0xff174f59.toInt()
     }

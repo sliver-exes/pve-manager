@@ -1,30 +1,23 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/app/pve_manager_app.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
-import 'package:pve_manager/core/ui/glass_background.dart';
-import 'package:pve_manager/core/ui/glass_card.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
-import 'package:pve_manager/core/ui/status_glow_chip.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/theme.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Widget host(
-  Widget home, {
-  bool reduce = false,
-  Brightness b = Brightness.dark,
-}) {
+Widget host(Widget home, {Brightness b = Brightness.dark}) {
   return MaterialApp(
-    theme: buildGlassTheme(
-      brightness: b,
-      accent: AccentChoice.crimson,
-      reduceTransparency: reduce,
-    ),
+    theme: buildBTheme(brightness: b, accent: AccentChoice.crimson.color),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     locale: const Locale('en'),
@@ -35,133 +28,120 @@ Widget host(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  for (final reduce in [false, true]) {
-    group('glass theme, reduce transparency = $reduce', () {
-      testWidgets('app home renders', (tester) async {
-        await tester.pumpWidget(const PveManagerApp());
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(find.text('PVE Manager'), findsOneWidget);
-        expect(find.byType(GlassBackground), findsWidgets);
-      });
-
-      testWidgets('settings screen renders with appearance controls', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(800, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        await tester.pumpWidget(
-          host(
-            SettingsScreen(
-              autoRefreshIntervalListenable: ValueNotifier(
-                const Duration(seconds: 10),
-              ),
-              onAutoRefreshIntervalChanged: (_) {},
-            ),
-            reduce: reduce,
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(
-          find.byKey(const Key('reduceTransparencySwitch')),
-          findsOneWidget,
-        );
-        expect(find.byKey(const Key('accent_crimson')), findsOneWidget);
-        expect(find.byKey(const Key('terminalFontTile')), findsOneWidget);
-        expect(find.byKey(const Key('displaySizeSlider')), findsOneWidget);
-      });
-
-      testWidgets('cards, chips and banners render in both brightnesses', (
-        tester,
-      ) async {
-        for (final b in Brightness.values) {
-          await tester.pumpWidget(
-            host(
-              Scaffold(
-                appBar: const GlassAppBar(title: Text('Title')),
-                body: ListView(
-                  children: [
-                    const GlassCard(child: Text('card')),
-                    const StatusPill(status: 'running'),
-                    const StatusPill(status: 'stopped'),
-                    const StatusGlowChip(
-                      label: 'warn',
-                      color: GlassStatusColors.warning,
-                    ),
-                    const GlassProgressBar(value: 0.4),
-                  ],
-                ),
-              ),
-              reduce: reduce,
-              b: b,
-            ),
-          );
-          await tester.pump();
-          expect(find.text('card'), findsOneWidget);
-          expect(find.text('Running'), findsOneWidget);
-          // App bars never blur live content (it re-runs every frame while a
-          // list scrolls); a real blur is only drawn behind modals.
-          final blurs = tester.widgetList<BackdropFilter>(
-            find.byType(BackdropFilter),
-          );
-          expect(blurs, isEmpty);
-          for (final f in blurs) {
-            expect(f.filter, isA<ImageFilter>());
-          }
-        }
-      });
-
-      testWidgets('dialog and sheet open', (tester) async {
-        late BuildContext ctx;
-        await tester.pumpWidget(
-          host(
-            Builder(
-              builder: (c) {
-                ctx = c;
-                return const Scaffold(body: SizedBox());
-              },
-            ),
-            reduce: reduce,
-          ),
-        );
-        showGlassDialog<void>(
-          context: ctx,
-          builder: (_) => const AlertDialog(content: Text('dialog body')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('dialog body'), findsOneWidget);
-        expect(find.byType(BackdropFilter).evaluate().isEmpty, reduce);
-        Navigator.of(ctx).pop();
-        await tester.pumpAndSettle();
-        showGlassSheet<void>(
-          context: ctx,
-          builder: (_) => const SizedBox(height: 80, child: Text('sheet body')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('sheet body'), findsOneWidget);
-        expect(find.byType(BackdropFilter).evaluate().isEmpty, reduce);
-      });
+  group('glass theme', () {
+    testWidgets('app home renders', (tester) async {
+      await tester.pumpWidget(const PveManagerApp());
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('PVE Manager'), findsOneWidget);
+      // Direction B: a flat near-black page, no gradient backdrop.
+      final ctx = tester.element(find.text('PVE Manager'));
+      expect(
+        Theme.of(ctx).scaffoldBackgroundColor,
+        Theme.of(ctx).brightness == Brightness.dark
+            ? BPalette.dark.bg
+            : BPalette.light.bg,
+      );
     });
-  }
 
-  testWidgets('accent and reduce transparency settings apply live', (
-    tester,
-  ) async {
+    testWidgets('settings screen renders with appearance controls', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        host(
+          SettingsScreen(
+            autoRefreshIntervalListenable: ValueNotifier(
+              const Duration(seconds: 10),
+            ),
+            onAutoRefreshIntervalChanged: (_) {},
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('reduceTransparencySwitch')), findsNothing);
+      expect(find.byKey(const Key('accent_crimson')), findsOneWidget);
+      expect(find.byKey(const Key('terminalFontTile')), findsOneWidget);
+      expect(find.byKey(const Key('displaySizeSlider')), findsOneWidget);
+    });
+
+    testWidgets('cards, chips and banners render in both brightnesses', (
+      tester,
+    ) async {
+      for (final b in Brightness.values) {
+        await tester.pumpWidget(
+          host(
+            Scaffold(
+              appBar: const BAppBar(title: Text('Title')),
+              body: ListView(
+                children: [
+                  const BPanel(child: Text('card')),
+                  const StatusPill(status: 'running'),
+                  const StatusPill(status: 'stopped'),
+                  const StatusPill(status: 'WARNINGS: 1'),
+                  const BProgress(value: 0.4),
+                ],
+              ),
+            ),
+            b: b,
+          ),
+        );
+        await tester.pump();
+        expect(find.text('card'), findsOneWidget);
+        expect(find.text('Running'), findsOneWidget);
+        // Direction B draws no blur anywhere.
+        expect(find.byType(BackdropFilter), findsNothing);
+      }
+    });
+
+    testWidgets('dialog and sheet open', (tester) async {
+      late BuildContext ctx;
+      await tester.pumpWidget(
+        host(
+          Builder(
+            builder: (c) {
+              ctx = c;
+              return const Scaffold(body: SizedBox());
+            },
+          ),
+        ),
+      );
+      showBDialog<void>(
+        context: ctx,
+        builder: (_) => const AlertDialog(content: Text('dialog body')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('dialog body'), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+      Navigator.of(ctx).pop();
+      await tester.pumpAndSettle();
+      showBSheet<void>(
+        context: ctx,
+        builder: (_) => const SizedBox(height: 80, child: Text('sheet body')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('sheet body'), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+  });
+
+  testWidgets('accent setting applies live', (tester) async {
     final prefs = AppPreferences.instance;
     prefs.setAccent(AccentChoice.cyan);
-    prefs.setReduceTransparency(true);
     await tester.pumpWidget(const PveManagerApp());
     await tester.pump(const Duration(milliseconds: 500));
     final ctx = tester.element(find.text('PVE Manager'));
-    expect(ctx.glass.reduceTransparency, isTrue);
     expect(
-      ctx.glass.accent.toARGB32(),
+      Theme.of(ctx).colorScheme.primary.toARGB32(),
       isNot(AccentChoice.crimson.color.toARGB32()),
     );
-    prefs
-      ..setAccent(AccentChoice.defaultChoice)
-      ..setReduceTransparency(false);
+    prefs.setAccent(AccentChoice.defaultChoice);
+  });
+
+  test('the default accent is the PVE brand orange', () {
+    expect(AccentChoice.defaultChoice.color, AppAccent.color);
   });
 
   test('accent names round-trip and default is crimson', () {

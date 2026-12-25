@@ -9,6 +9,15 @@ import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/data/services/proxmox_console_proxy.dart';
 
 void main() {
+  test('constantTimeEquals matches only identical strings', () {
+    expect(constantTimeEquals('abc', 'abc'), isTrue);
+    expect(constantTimeEquals('abc', 'abd'), isFalse);
+    expect(constantTimeEquals('abc', 'abcd'), isFalse);
+    expect(constantTimeEquals('', 'a'), isFalse);
+    expect(constantTimeEquals('a', ''), isFalse);
+    expect(constantTimeEquals('', ''), isTrue);
+  });
+
   for (final authMode in ProxmoxAuthMode.values) {
     group(authMode.name, () {
       test('authenticates the noVNC page and static assets upstream', () async {
@@ -131,7 +140,10 @@ void main() {
     };
     final socket = await WebSocket.connect(
       fixture.proxy.origin
-          .replace(scheme: 'ws', path: '/api2/json/vncwebsocket')
+          .replace(
+            scheme: 'ws',
+            path: '/api2/json/nodes/pve/qemu/100/vncwebsocket',
+          )
           .toString(),
       headers: {HttpHeaders.cookieHeader: fixture.cookie},
     );
@@ -165,7 +177,10 @@ void main() {
     };
     final socket = await WebSocket.connect(
       fixture.proxy.origin
-          .replace(scheme: 'ws', path: '/api2/json/vncwebsocket')
+          .replace(
+            scheme: 'ws',
+            path: '/api2/json/nodes/pve/qemu/100/vncwebsocket',
+          )
           .toString(),
       headers: {HttpHeaders.cookieHeader: fixture.cookie},
     );
@@ -303,7 +318,10 @@ void main() {
         ..cookies.add(Cookie('PVEAuthCookie', 'must-not-reach-browser'));
       await request.response.close();
     };
-    final response = await fixture.request('/redirect', followRedirects: false);
+    final response = await fixture.request(
+      '/novnc/redirect',
+      followRedirects: false,
+    );
     expect(response.statusCode, HttpStatus.found);
     expect(
       response.headers.value(HttpHeaders.locationHeader),
@@ -321,7 +339,10 @@ void main() {
         ..headers.set(HttpHeaders.locationHeader, 'https://other.example/');
       await request.response.close();
     };
-    final response = await fixture.request('/redirect', followRedirects: false);
+    final response = await fixture.request(
+      '/novnc/redirect',
+      followRedirects: false,
+    );
     expect(response.statusCode, HttpStatus.badGateway);
     expect(response.headers.value(HttpHeaders.locationHeader), isNull);
     await response.drain<void>();
@@ -339,7 +360,7 @@ void main() {
       await request.response.close();
     };
     final response = await fixture.request(
-      '/api2/json/nodes/pve/qemu/100/status/current',
+      '/novnc/status.json',
     );
     expect(response.statusCode, HttpStatus.ok);
     expect(response.headers.value('x-internal'), isNull);
@@ -370,6 +391,83 @@ void main() {
       await other.close();
     },
   );
+
+  test('refuses paths and methods the console does not need', () async {
+    final fixture = await _Fixture.create(ProxmoxAuthMode.password);
+    fixture.handle = (request) async {
+      request.response.write('reached');
+      await request.response.close();
+    };
+    for (final (method, path) in [
+      ('DELETE', '/api2/json/nodes/pve/qemu/100'),
+      ('POST', '/api2/json/nodes/pve/qemu/100/status/reboot'),
+      ('GET', '/pve2/js/pvemanagerlib.js'),
+      ('GET', '/api2/json/access/users'),
+      ('GET', '/novnc/../api2/json/access/users'),
+      ('POST', '/novnc/app.js'),
+    ]) {
+      final response = await fixture.request(path, method: method);
+      expect(
+        response.statusCode,
+        HttpStatus.forbidden,
+        reason: '$method $path',
+      );
+      await response.drain<void>();
+    }
+    expect(fixture.forwardedRequests, 0);
+  });
+
+  test('isAllowedConsoleRequest lists the console paths only', () {
+    bool ok(String method, String url, {bool ws = false}) =>
+        isAllowedConsoleRequest(method, Uri.parse(url), websocket: ws);
+    expect(ok('GET', '/?console=kvm&novnc=1'), isTrue);
+    expect(ok('GET', '/'), isFalse);
+    expect(ok('GET', '/novnc/app.js'), isTrue);
+    expect(ok('GET', '/xtermjs/main.js'), isTrue);
+    expect(ok('POST', '/api2/json/nodes/pve/lxc/101/termproxy'), isTrue);
+    expect(ok('POST', '/api2/json/nodes/pve/qemu/100/vncproxy'), isTrue);
+    expect(ok('POST', '/api2/json/nodes/pve/vncshell'), isTrue);
+    expect(ok('POST', '/api2/json/nodes/pve/termproxy'), isTrue);
+    // Power commands the noVNC menu and the "Start Now" button send.
+    for (final cmd in [
+      'start',
+      'shutdown',
+      'stop',
+      'reset',
+      'suspend',
+      'resume',
+    ]) {
+      expect(ok('POST', '/api2/json/nodes/pve/qemu/100/status/$cmd'), isTrue);
+      expect(ok('POST', '/api2/json/nodes/pve/lxc/101/status/$cmd'), isTrue);
+      expect(ok('GET', '/api2/json/nodes/pve/qemu/100/status/$cmd'), isFalse);
+    }
+    expect(ok('POST', '/api2/json/nodes/pve/qemu/100/status/reboot'), isFalse);
+    expect(ok('POST', '/api2/json/nodes/pve/qemu/100/status/current'), isFalse);
+    expect(ok('POST', '/api2/json/nodes/pve/status/shutdown'), isFalse);
+    // Reads the pages make.
+    expect(ok('GET', '/api2/json/nodes/pve/qemu/100/status/current'), isTrue);
+    expect(ok('GET', '/api2/json/nodes/pve/lxc/101/status/current'), isTrue);
+    expect(ok('GET', '/api2/json/nodes/pve/lxc/101/config?x=1'), isTrue);
+    expect(ok('GET', '/api2/json/nodes/pve/qemu/100/config'), isFalse);
+    expect(ok('GET', '/api2/json/cluster/resources?type=vm'), isTrue);
+    expect(ok('GET', '/api2/json/cluster/status'), isFalse);
+    expect(ok('GET', '/api2/json/nodes/pve/status/current'), isFalse);
+    expect(ok('GET', '/api2/json/nodes/pve/qemu/abc/status/current'), isFalse);
+    expect(ok('PUT', '/api2/json/cluster/resources'), isFalse);
+    expect(ok('DELETE', '/api2/json/nodes/pve/qemu/100/status/stop'), isFalse);
+    // Not requested by either page.
+    expect(ok('GET', '/pve2/js/pvemanagerlib.js'), isFalse);
+    expect(ok('GET', '/pwt/css/x.css'), isFalse);
+    expect(ok('PUT', '/api2/json/nodes/pve/qemu/100/vncproxy'), isFalse);
+    expect(
+      ok('GET', '/api2/json/nodes/pve/qemu/100/vncwebsocket', ws: true),
+      isTrue,
+    );
+    expect(ok('GET', '/api2/json/nodes/pve/vncwebsocket', ws: true), isTrue);
+    expect(ok('GET', '/api2/json/nodes/pve/qemu/100/vncwebsocket'), isFalse);
+    expect(ok('GET', '/api2/json/access/users', ws: true), isFalse);
+    expect(ok('GET', '/novnc/%2e%2e/x'), isFalse);
+  });
 }
 
 class _Fixture {

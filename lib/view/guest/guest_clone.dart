@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/data/models/node_task.dart';
 import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart'
     show diskContentType, runTaskWithFeedback;
 import 'package:pve_manager/view/node/task_log_screen.dart';
@@ -47,34 +48,58 @@ bool isValidNewVmid(String text) {
   return n != null && n >= 100 && n <= 999999999;
 }
 
+/// True from the moment the clone request is sent until the server answers,
+/// so a second clone cannot be started while the first is still being asked.
+var _cloneRequestInFlight = false;
+
 /// Opens the Clone sheet, starts the clone and shows its task log. Returns
-/// true when a clone task was started.
+/// true when a clone task was started. While the request is on its way a
+/// snack bar says so, and a second clone is refused.
 Future<bool> startCloneFlow(
   BuildContext context,
   ProxmoxClient client,
   PveResource guest,
 ) async {
-  final request = await showGlassSheet<CloneRequest>(
+  if (_cloneRequestInFlight) return false;
+  final request = await showBSheet<CloneRequest>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
+    surfaceKey: const Key('glassSheetSurface'),
     builder: (_) => CloneSheet(client: client, guest: guest),
   );
-  if (request == null || !context.mounted) return false;
+  if (request == null || !context.mounted || _cloneRequestInFlight) {
+    return false;
+  }
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
   final l10n = context.l10n;
-  try {
-    final upid = await client.cloneGuest(
-      guest,
-      newVmid: request.newVmid,
-      name: request.name,
-      full: request.full,
-      storage: request.storage,
-      target: request.target,
-      pool: request.pool,
+  _cloneRequestInFlight = true;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(l10n.cloneStarting),
+        duration: const Duration(minutes: 5),
+      ),
     );
+  try {
+    final String upid;
+    try {
+      upid = await client.cloneGuest(
+        guest,
+        newVmid: request.newVmid,
+        name: request.name,
+        full: request.full,
+        storage: request.storage,
+        target: request.target,
+        pool: request.pool,
+      );
+    } finally {
+      _cloneRequestInFlight = false;
+      messenger.hideCurrentSnackBar();
+    }
     await navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (_) => TaskLogScreen(
@@ -108,9 +133,10 @@ Future<bool> startConvertFlow(
   PveResource guest,
 ) async {
   final l10n = context.l10n;
-  final ok = await showGlassDialog<bool>(
+  final ok = await showBDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
+    builder: (dialogContext) => BDialog(
+      scrollable: false,
       title: Text(l10n.convertTemplateTitle),
       content: Text(l10n.convertTemplateBody(guest.name)),
       actions: [
@@ -218,8 +244,7 @@ class _CloneSheetState extends State<CloneSheet> {
   }
 
   bool get _vmidOk => isValidNewVmid(_vmid.text);
-  bool get _nameOk =>
-      _name.text.trim().isEmpty || isValidCloneName(_name.text);
+  bool get _nameOk => _name.text.trim().isEmpty || isValidCloneName(_name.text);
 
   void _submit() {
     setState(() => _submitted = true);
@@ -286,6 +311,9 @@ class _CloneSheetState extends State<CloneSheet> {
             controller: _vmid,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (_submitted) setState(() {});
+            },
             decoration: InputDecoration(
               labelText: l10n.cloneNewId,
               errorText: _submitted && !_vmidOk ? l10n.cloneNewIdInvalid : null,
@@ -295,6 +323,9 @@ class _CloneSheetState extends State<CloneSheet> {
           TextField(
             key: const Key('cloneNameField'),
             controller: _name,
+            onChanged: (_) {
+              if (_submitted) setState(() {});
+            },
             decoration: InputDecoration(
               labelText: l10n.cloneName,
               errorText: _submitted && !_nameOk ? l10n.cloneNameInvalid : null,

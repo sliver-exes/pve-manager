@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// Standard motion: 200 ms state changes, 280 ms page changes, emphasized
-/// easing. Every duration collapses to zero when the system "Remove
+import 'package:pve_manager/ui/tokens.dart';
+
+/// Standard motion of direction B: 150 ms for state and page changes (90 ms
+/// out), one curve. Every duration collapses to zero when the system "Remove
 /// animations" setting is on.
-const Duration kStateMotion = Duration(milliseconds: 200);
-const Duration kPageMotion = Duration(milliseconds: 280);
+const Duration kStateMotion = BMotion.enter;
+const Duration kPageMotion = BMotion.enter;
+
 /// Content swaps (loading -> content, text changes): a plain short fade.
-const Duration kSwapMotion = Duration(milliseconds: 150);
-const Curve kEmphasized = Curves.easeInOutCubicEmphasized;
+const Duration kSwapMotion = kStateMotion;
+const Curve kEmphasized = BMotion.curve;
 
 Duration motionDuration(
   BuildContext context, [
@@ -29,7 +32,7 @@ class SmoothSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: motionDuration(context, kSwapMotion),
+    duration: motionDuration(context),
     switchInCurve: Curves.easeOut,
     switchOutCurve: Curves.easeOut,
     layoutBuilder: (current, previous) => Stack(

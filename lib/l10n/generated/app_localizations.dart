@@ -208,6 +208,24 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get retry;
 
+  /// No description provided for @progressLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get progressLoading;
+
+  /// No description provided for @progressSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving'**
+  String get progressSaving;
+
+  /// No description provided for @cloneStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting clone...'**
+  String get cloneStarting;
+
   /// No description provided for @refresh.
   ///
   /// In en, this message translates to:
@@ -1558,6 +1576,30 @@ abstract class AppLocalizations {
   /// **'The response is not valid JSON. Check that the address points to the Proxmox API.'**
   String get formatError;
 
+  /// No description provided for @httpError.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent a malformed HTTP response. Check that the address points to the Proxmox API.'**
+  String get httpError;
+
+  /// No description provided for @webSocketError.
+  ///
+  /// In en, this message translates to:
+  /// **'The console connection was interrupted. Close the console and open it again.'**
+  String get webSocketError;
+
+  /// No description provided for @tlsError.
+  ///
+  /// In en, this message translates to:
+  /// **'A secure connection could not be established. Check the certificate settings and retry.'**
+  String get tlsError;
+
+  /// No description provided for @responseTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The server response is too large to load (over 32 MiB).'**
+  String get responseTooLarge;
+
   /// No description provided for @sessionExpired.
   ///
   /// In en, this message translates to:
@@ -1689,6 +1731,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Alerts'**
   String get alertsSection;
+
+  /// No description provided for @settingsGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGeneral;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// No description provided for @settingsSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get settingsSecurity;
+
+  /// No description provided for @settingsData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get settingsData;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get settingsAbout;
 
   /// No description provided for @alertCpuWarn.
   ///
@@ -2167,7 +2239,7 @@ abstract class AppLocalizations {
   /// No description provided for @accentCrimson.
   ///
   /// In en, this message translates to:
-  /// **'Crimson red'**
+  /// **'Orange'**
   String get accentCrimson;
 
   /// No description provided for @accentCyan.
@@ -2193,18 +2265,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dynamic (Material You)'**
   String get accentDynamic;
-
-  /// No description provided for @reduceTransparencySetting.
-  ///
-  /// In en, this message translates to:
-  /// **'Reduce transparency'**
-  String get reduceTransparencySetting;
-
-  /// No description provided for @reduceTransparencySettingSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Solid surfaces instead of blur and glass. Faster on older devices and easier to read.'**
-  String get reduceTransparencySettingSubtitle;
 
   /// No description provided for @terminalScrollbackSetting.
   ///
@@ -2698,6 +2758,18 @@ abstract class AppLocalizations {
   /// **'Follow'**
   String get taskFollow;
 
+  /// No description provided for @taskFollowPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause following'**
+  String get taskFollowPause;
+
+  /// No description provided for @taskMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get taskMoreActions;
+
   /// No description provided for @taskCopyLog.
   ///
   /// In en, this message translates to:
@@ -3009,6 +3081,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Convert'**
   String get convertAction;
+
+  /// No description provided for @licensesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source licences'**
+  String get licensesTitle;
+
+  /// No description provided for @licensesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes Termux terminal-emulator and terminal-view (Apache-2.0)'**
+  String get licensesSubtitle;
+
+  /// No description provided for @terminalKeySlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Slash'**
+  String get terminalKeySlash;
+
+  /// No description provided for @terminalKeyPipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical bar'**
+  String get terminalKeyPipe;
+
+  /// No description provided for @terminalKeyUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up arrow'**
+  String get terminalKeyUp;
+
+  /// No description provided for @terminalKeyDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Down arrow'**
+  String get terminalKeyDown;
+
+  /// No description provided for @terminalKeyLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left arrow'**
+  String get terminalKeyLeft;
+
+  /// No description provided for @terminalKeyRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right arrow'**
+  String get terminalKeyRight;
+
+  /// No description provided for @terminalKeyPageUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Page up'**
+  String get terminalKeyPageUp;
+
+  /// No description provided for @terminalKeyPageDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Page down'**
+  String get terminalKeyPageDown;
+
+  /// No description provided for @terminalKeyHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get terminalKeyHome;
+
+  /// No description provided for @terminalKeyEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get terminalKeyEnd;
+
+  /// No description provided for @terminalKeyFocusKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Show keyboard'**
+  String get terminalKeyFocusKeyboard;
+
+  /// No description provided for @terminalKeyToggleKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Show or hide keyboard'**
+  String get terminalKeyToggleKeyboard;
+
+  /// No description provided for @terminalMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get terminalMoreActions;
 }
 
 class _AppLocalizationsDelegate
