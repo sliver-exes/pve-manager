@@ -152,10 +152,11 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     return history;
   }
 
-  /// Returns false when the refresh failed (drives the retry backoff).
-  Future<bool> _refreshData() async {
+  /// Returns false when the refresh failed (drives the retry backoff) and
+  /// null when it was skipped because a load is already running.
+  Future<bool?> _refreshData() async {
     if (_isRefreshing) {
-      return true;
+      return null;
     }
 
     _isRefreshing = true;
@@ -271,7 +272,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     }
     try {
       prefer = await AppSettingsRepository.instance.getPreferDisplay(
-        widget.client.origin,
+        widget.client.serverKey,
         vmid,
       );
     } on Object {
@@ -295,7 +296,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     }
     try {
       await AppSettingsRepository.instance.setPreferDisplay(
-        widget.client.origin,
+        widget.client.serverKey,
         vmid,
         value,
       );

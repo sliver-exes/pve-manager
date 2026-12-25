@@ -188,12 +188,19 @@ class _HomeScreenState extends State<HomeScreen> {
               id: server?.id,
               lastConnectedAt: server?.lastConnectedAt,
             );
-      final saved = await _repository.saveServer(serverToSave);
+      final saved = await _repository.saveServer(
+        serverToSave,
+        // Only a pin change made in the form is written; otherwise the stored
+        // pin (maybe adopted since the form opened) stays.
+        writeCertPin: server != null && result.certSha256 != server.certSha256,
+      );
+      final savedId = saved.id;
       if (server != null &&
+          savedId != null &&
           (server.origin != saved.origin ||
               server.username != saved.username)) {
         // The old address's cached inventory would otherwise stay on disk.
-        await SnapshotCache.instance.clear(server.origin, server.username);
+        await SnapshotCache.instance.clear('id$savedId');
       }
       if (!mounted) {
         return;
@@ -354,7 +361,6 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       if (id != null) {
         await _repository.deleteServer(id);
-        await SnapshotCache.instance.clear(server.origin, server.username);
       }
     } on Object catch (error) {
       failure = error;
@@ -536,9 +542,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<PveServerConfig> _savePin(PveServerConfig server, String pin) {
     final pinned = server.copyWith(certSha256: pin);
-    return server.id == null
-        ? Future.value(pinned)
-        : _repository.saveServer(pinned);
+    final id = server.id;
+    if (id == null) {
+      return Future.value(pinned);
+    }
+    return _repository.updateCertPin(id, pin).then((_) => pinned);
   }
 
   Future<bool> _loginWithOptionalTfa(ProxmoxClient client) async {

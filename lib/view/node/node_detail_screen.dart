@@ -215,10 +215,11 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     }
   }
 
-  /// Returns false when the refresh failed (drives the retry backoff).
-  Future<bool> _refresh() async {
+  /// Returns false when the refresh failed (drives the retry backoff) and
+  /// null when it was skipped because a load is already running.
+  Future<bool?> _refresh() async {
     if (_detailsInFlight > 0) {
-      return true;
+      return null;
     }
 
     final future = _loadDetailTracked();

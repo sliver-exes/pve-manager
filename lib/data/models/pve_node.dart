@@ -8,6 +8,7 @@ class PveNode {
     required this.memoryUsed,
     required this.memoryTotal,
     this.hasDetailPermission = true,
+    this.uptime = 0,
   });
 
   factory PveNode.fromJson(Map<String, dynamic> json) {
@@ -17,6 +18,7 @@ class PveNode {
       cpu: asDouble(json['cpu']),
       memoryUsed: asInt(json['mem']),
       memoryTotal: asInt(json['maxmem']),
+      uptime: asInt(json['uptime']),
     );
   }
 
@@ -28,6 +30,7 @@ class PveNode {
     memoryUsed: asInt(json['memoryUsed']),
     memoryTotal: asInt(json['memoryTotal']),
     hasDetailPermission: json['perm'] != false,
+    uptime: asInt(json['uptime']),
   );
 
   Map<String, dynamic> toCacheJson() => {
@@ -37,6 +40,7 @@ class PveNode {
     'memoryUsed': memoryUsed,
     'memoryTotal': memoryTotal,
     'perm': hasDetailPermission,
+    'uptime': uptime,
   };
 
   final String name;
@@ -45,6 +49,9 @@ class PveNode {
   final int memoryUsed;
   final int memoryTotal;
   final bool hasDetailPermission;
+
+  /// Seconds since boot, from /cluster/resources.
+  final int uptime;
 
   double get memoryRatio =>
       memoryTotal == 0 ? 0 : (memoryUsed / memoryTotal).clamp(0, 1);
@@ -56,6 +63,7 @@ class PveNode {
     int? memoryUsed,
     int? memoryTotal,
     bool? hasDetailPermission,
+    int? uptime,
   }) {
     return PveNode(
       name: name ?? this.name,
@@ -64,6 +72,7 @@ class PveNode {
       memoryUsed: memoryUsed ?? this.memoryUsed,
       memoryTotal: memoryTotal ?? this.memoryTotal,
       hasDetailPermission: hasDetailPermission ?? this.hasDetailPermission,
+      uptime: uptime ?? this.uptime,
     );
   }
 }

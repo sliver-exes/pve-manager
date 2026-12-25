@@ -76,7 +76,13 @@ class _FakeRepo implements ServerRepository {
   Future<void> deleteServer(int id) async => deleted.add(id);
 
   @override
-  Future<PveServerConfig> saveServer(PveServerConfig server) async => server;
+  Future<PveServerConfig> saveServer(
+    PveServerConfig server, {
+    bool writeCertPin = false,
+  }) async => server;
+
+  @override
+  Future<void> updateCertPin(int id, String pin) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -519,8 +525,7 @@ void main() {
     ) async {
       final client = _DashClient();
       await SnapshotCache.instance.save(
-        client.origin,
-        client.username,
+        client.serverKey,
         const PveSnapshot(nodes: [], resources: [], clusterStatus: {}),
       );
       await tester.pumpWidget(

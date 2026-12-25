@@ -11,7 +11,6 @@ import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/skeleton_list.dart';
 import 'package:pve_manager/core/widgets/stale_banner.dart';
 import 'package:pve_manager/data/models/dashboard_prefs.dart';
-import 'package:pve_manager/data/models/node_status.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/models/pve_snapshot.dart';
@@ -70,7 +69,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   _DashboardSelection? _selection;
   DashboardPrefs _prefs = const DashboardPrefs();
   bool _prefsLoaded = false;
-  String get _serverKey => '${widget.client.origin}|${widget.client.username}';
+  String get _serverKey => widget.client.serverKey;
 
   @override
   void initState() {
@@ -173,10 +172,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// Paints the last known snapshot right away; the live refresh that is
   /// already running replaces it.
   Future<void> _seedFromCache() async {
-    final cached = await SnapshotCache.instance.load(
-      widget.client.origin,
-      widget.client.username,
-    );
+    final cached = await SnapshotCache.instance.load(widget.client.serverKey);
     if (!mounted || cached == null || _lastSnapshot != null) {
       return;
     }
@@ -210,16 +206,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final storagePermissionFuture = resourcesResult.fullResourceAccessDenied
         ? _isStoragePermissionDenied()
         : Future.value(false);
-    final loadedNodesFuture = _loadNodeUsage(
+    final storagePermissionDenied = await storagePermissionFuture;
+    final loadedNodes = _mergeNodeUsage(
       baseNodes,
-      skipStatusRequests: nodesResult.permissionDenied,
+      resources,
+      detailDenied: nodesResult.permissionDenied,
     );
-    final postLoadResults = await Future.wait<Object>([
-      storagePermissionFuture,
-      loadedNodesFuture,
-    ]);
-    final storagePermissionDenied = postLoadResults[0] as bool;
-    final loadedNodes = postLoadResults[1] as List<PveNode>;
 
     final snapshot = PveSnapshot(
       nodes: baseNodes,
@@ -271,7 +263,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _pendingCacheSave = null;
     unawaited(
       SnapshotCache.instance
-          .save(widget.client.origin, widget.client.username, snapshot)
+          .save(widget.client.serverKey, snapshot)
           .catchError((Object _) {
             // Not stored: let the next load try again.
             _savedFingerprint = null;
@@ -342,49 +334,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<List<PveNode>> _loadNodeUsage(
-    List<PveNode> nodes, {
-    required bool skipStatusRequests,
-  }) async {
+  /// Node CPU, memory and uptime come from the node rows of
+  /// /cluster/resources, which the refresh already fetched, so a refresh is
+  /// three requests instead of three plus one per node. Per-node status is
+  /// fetched on the node detail screen only.
+  List<PveNode> _mergeNodeUsage(
+    List<PveNode> nodes,
+    List<PveResource> resources, {
+    required bool detailDenied,
+  }) {
     if (nodes.isEmpty) {
       return nodes;
     }
-
-    if (skipStatusRequests) {
+    if (detailDenied) {
       return [
         for (final node in nodes) node.copyWith(hasDetailPermission: false),
       ];
     }
-
-    final results = await Future.wait<_NodeStatusLoadResult>(
-      nodes.map((node) async {
-        try {
-          return _NodeStatusLoadResult.success(
-            await widget.client.getNodeStatus(node.name),
-          );
-        } on ProxmoxApiException catch (error) {
-          return _isPermissionError(error)
-              ? const _NodeStatusLoadResult.permissionDenied()
-              : const _NodeStatusLoadResult.failed();
-        } on Object {
-          return const _NodeStatusLoadResult.failed();
-        }
-      }),
-    );
-
+    final byName = {
+      for (final resource in resources)
+        if (resource.type == 'node') resource.node: resource,
+    };
     return [
-      for (var index = 0; index < nodes.length; index++)
-        if (results[index].status case final status?)
-          nodes[index].copyWith(
-            cpu: status.cpu,
-            memoryUsed: status.memoryUsed,
-            memoryTotal: status.memoryTotal,
-            hasDetailPermission: true,
+      for (final node in nodes)
+        if (byName[node.name] case final usage?)
+          node.copyWith(
+            cpu: usage.cpu,
+            memoryUsed: usage.memoryUsed,
+            memoryTotal: usage.memoryTotal,
+            uptime: usage.uptime,
           )
-        else if (results[index].permissionDenied)
-          nodes[index].copyWith(hasDetailPermission: false)
         else
-          nodes[index],
+          node,
     ];
   }
 
@@ -397,10 +378,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  /// Returns false when the refresh failed (drives the retry backoff).
-  Future<bool> _refreshSnapshot() async {
+  /// Returns false when the refresh failed (drives the retry backoff) and
+  /// null when it was skipped because a load is already running.
+  Future<bool?> _refreshSnapshot() async {
     if (_isSnapshotLoading) {
-      return true;
+      return null;
     }
 
     final future = _loadSnapshotTracked();
@@ -901,21 +883,6 @@ class _NodesLoadResult {
   const _NodesLoadResult({required this.nodes, required this.permissionDenied});
 
   final List<PveNode> nodes;
-  final bool permissionDenied;
-}
-
-class _NodeStatusLoadResult {
-  const _NodeStatusLoadResult._({this.status, this.permissionDenied = false});
-
-  const _NodeStatusLoadResult.success(NodeStatus status)
-    : this._(status: status);
-
-  const _NodeStatusLoadResult.permissionDenied()
-    : this._(permissionDenied: true);
-
-  const _NodeStatusLoadResult.failed() : this._();
-
-  final NodeStatus? status;
   final bool permissionDenied;
 }
 

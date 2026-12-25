@@ -142,6 +142,7 @@ class PveServerConfig {
           ? tokenCredentials.secret
           : apiTokenSecret,
       ignoreCertificateErrors: ignoreCertificateErrors,
+      serverId: id,
       certificatePin: certSha256,
     );
   }
