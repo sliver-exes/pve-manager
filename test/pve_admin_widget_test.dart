@@ -73,7 +73,7 @@ class FakeClient extends ProxmoxClient {
     String upid, {
     int start = 0,
     int limit = 500,
-  }) async => log;
+  }) async => log.skip(start).take(limit).toList();
 
   @override
   Future<TaskStatus> getTaskStatus(String node, String upid) async =>

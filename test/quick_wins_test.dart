@@ -146,7 +146,7 @@ class _TaskClient extends ProxmoxClient {
   }) async => const [
     TaskLogLine(number: 1, text: 'starting backup'),
     TaskLogLine(number: 2, text: 'transferred 50%'),
-  ];
+  ].skip(start).take(limit).toList();
 
   @override
   Future<TaskStatus> getTaskStatus(String node, String upid) async =>
