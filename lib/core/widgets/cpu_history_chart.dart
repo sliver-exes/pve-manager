@@ -1,32 +1,50 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
-import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/data/models/node_rrd_point.dart';
+import 'package:pve_manager/ui/charts/b_line_chart.dart';
+import 'package:pve_manager/ui/charts/chart_data.dart';
 
-class CpuHistoryChart extends StatelessWidget {
+class CpuHistoryChart extends StatefulWidget {
   const CpuHistoryChart({required this.points, super.key});
 
   final List<NodeRrdPoint> points;
 
   @override
-  Widget build(BuildContext context) {
-    final maxValue = points
-        .map((point) => point.cpu)
-        .fold<double>(0, (max, value) => value > max ? value : max)
-        .clamp(0.08, 1)
-        .toDouble();
-
-    return MetricHistoryChart(
-      values: points.map((point) => point.cpu).toList(),
-      timestamps: points.map((point) => point.time).toList(),
-      maxValue: maxValue,
-      valueLabelBuilder: percent,
-    );
-  }
+  State<CpuHistoryChart> createState() => _CpuHistoryChartState();
 }
 
-class MetricHistoryChart extends StatelessWidget {
+class _CpuHistoryChartState extends State<CpuHistoryChart> {
+  late ChartSeries _series = _build();
+
+  ChartSeries _build() {
+    final points = widget.points;
+    final values = [for (final p in points) p.cpu];
+    final peak = values.fold<double>(0, (m, v) => v > m ? v : m);
+    return ChartSeries(
+      values: values,
+      timestamps: [for (final p in points) p.time],
+      maxValue: peak.clamp(0.08, 1).toDouble(),
+    );
+  }
+
+  @override
+  void didUpdateWidget(CpuHistoryChart old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.points, widget.points)) {
+      // Same numbers keep the same series (and its painter caches).
+      _series = ChartSeries.reuse(_series, _build());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BLineChart(series: [_series], valueLabelBuilder: percent);
+}
+
+/// One metric over time. Takes plain lists (kept API) or a prebuilt
+/// [ChartSeries] via [MetricHistoryChart.series], which skips the copy.
+class MetricHistoryChart extends StatefulWidget {
   const MetricHistoryChart({
     required this.values,
     required this.valueLabelBuilder,
@@ -36,7 +54,19 @@ class MetricHistoryChart extends StatelessWidget {
     this.fillColor,
     this.semanticTitle,
     super.key,
-  });
+  }) : prebuilt = null;
+
+  const MetricHistoryChart.series({
+    required ChartSeries series,
+    required this.valueLabelBuilder,
+    this.lineColor,
+    this.semanticTitle,
+    super.key,
+  }) : prebuilt = series,
+       values = const <double>[],
+       timestamps = const <int>[],
+       maxValue = null,
+       fillColor = null;
 
   /// Spoken name of the chart; when set, TalkBack reads a text summary.
   final String? semanticTitle;
@@ -45,298 +75,49 @@ class MetricHistoryChart extends StatelessWidget {
   final String Function(double value) valueLabelBuilder;
   final double? maxValue;
   final Color? lineColor;
+
+  /// Kept for API compatibility. Direction B draws one flat 10% fill in the
+  /// line colour, so this is ignored.
   final Color? fillColor;
+  final ChartSeries? prebuilt;
+
+  @override
+  State<MetricHistoryChart> createState() => _MetricHistoryChartState();
+}
+
+class _MetricHistoryChartState extends State<MetricHistoryChart> {
+  late ChartSeries _series = _build();
+
+  ChartSeries _build() =>
+      widget.prebuilt ??
+      ChartSeries(
+        values: widget.values,
+        timestamps: widget.timestamps,
+        maxValue: widget.maxValue,
+      );
+
+  @override
+  void didUpdateWidget(MetricHistoryChart old) {
+    super.didUpdateWidget(old);
+    final p = widget.prebuilt;
+    if (p != null) {
+      _series = p;
+    } else if (old.prebuilt != null ||
+        old.maxValue != widget.maxValue ||
+        !listEquals(old.values, widget.values) ||
+        !listEquals(old.timestamps, widget.timestamps)) {
+      _series = _build();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (values.isEmpty) {
-      return SizedBox(
-        height: 180,
-        child: Center(
-          child: Text(
-            context.l10n.noData,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      );
-    }
-
-    final computedMaxValue = values.fold<double>(
-      0,
-      (max, value) => value > max ? value : max,
+    final color = widget.lineColor;
+    return BLineChart(
+      series: [_series],
+      valueLabelBuilder: widget.valueLabelBuilder,
+      semanticTitle: widget.semanticTitle,
+      colors: color == null ? null : [color],
     );
-    final visibleMaxValue = (maxValue ?? computedMaxValue).clamp(
-      0.0001,
-      double.infinity,
-    );
-    final colorScheme = Theme.of(context).colorScheme;
-
-    final title = semanticTitle;
-    final summary = title == null
-        ? null
-        : context.l10n.chartSummary(
-            title,
-            valueLabelBuilder(values.last),
-            valueLabelBuilder(computedMaxValue),
-            valueLabelBuilder(values.reduce((a, b) => a + b) / values.length),
-          );
-
-    return Semantics(
-      container: summary != null,
-      label: summary,
-      excludeSemantics: summary != null,
-      child: SizedBox(
-        width: double.infinity,
-        height: 210,
-        child: RepaintBoundary(
-          child: CustomPaint(
-            painter: _MetricHistoryPainter(
-              values: values,
-              timestamps: timestamps,
-              maxValue: visibleMaxValue,
-              valueLabelBuilder: valueLabelBuilder,
-              lineColor: lineColor ?? colorScheme.primary,
-              fillColor:
-                  fillColor ??
-                  (lineColor ?? colorScheme.primary).withValues(alpha: 0.2),
-              gridColor: colorScheme.outlineVariant.withValues(alpha: 0.8),
-              labelColor: colorScheme.onSurfaceVariant,
-              textStyle: Theme.of(context).textTheme.labelSmall,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MetricHistoryPainter extends CustomPainter {
-  const _MetricHistoryPainter({
-    required this.values,
-    required this.timestamps,
-    required this.maxValue,
-    required this.valueLabelBuilder,
-    required this.lineColor,
-    required this.fillColor,
-    required this.gridColor,
-    required this.labelColor,
-    required this.textStyle,
-  });
-
-  final List<double> values;
-  final List<int> timestamps;
-  final double maxValue;
-  final String Function(double value) valueLabelBuilder;
-  final Color lineColor;
-  final Color fillColor;
-  final Color gridColor;
-  final Color labelColor;
-  final TextStyle? textStyle;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final compact = size.width < 360;
-    const bottomPadding = 46.0;
-    const topPadding = 12.0;
-    final rightPadding = compact ? 2.0 : 10.0;
-    const horizontalLines = 4;
-    final leftPadding = compact ? 38.0 : 46.0;
-
-    final chartRect = Rect.fromLTWH(
-      leftPadding,
-      topPadding,
-      size.width - leftPadding - rightPadding,
-      size.height - topPadding - bottomPadding,
-    );
-    if (chartRect.width <= 0 || chartRect.height <= 0) {
-      return;
-    }
-
-    final gridPaint = Paint()
-      ..color = gridColor
-      ..strokeWidth = 1;
-
-    for (var i = 0; i <= horizontalLines; i++) {
-      final y = chartRect.top + chartRect.height * i / horizontalLines;
-      canvas.drawLine(
-        Offset(chartRect.left, y),
-        Offset(chartRect.right, y),
-        gridPaint,
-      );
-
-      final value = maxValue * (1 - i / horizontalLines);
-      _drawYAxisLabel(
-        canvas,
-        chartRect,
-        y,
-        valueLabelBuilder(value),
-        compact: compact,
-      );
-    }
-
-    for (var i = 0; i <= 6; i++) {
-      final x = chartRect.left + chartRect.width * i / 6;
-      canvas.drawLine(
-        Offset(x, chartRect.top),
-        Offset(x, chartRect.bottom),
-        gridPaint,
-      );
-    }
-    _drawXAxisLabels(canvas, chartRect, compact: compact);
-
-    final path = Path();
-    final fillPath = Path();
-    final singlePoint = values.length == 1;
-    for (var i = 0; i < values.length; i++) {
-      final x = singlePoint
-          ? (i == 0 ? chartRect.left : chartRect.right)
-          : chartRect.left + chartRect.width * i / (values.length - 1);
-      final ratio = (values[i] / maxValue).clamp(0, 1).toDouble();
-      final y = chartRect.bottom - ratio * chartRect.height;
-      final point = Offset(x, y);
-
-      if (i == 0) {
-        path.moveTo(point.dx, point.dy);
-        fillPath.moveTo(point.dx, chartRect.bottom);
-        fillPath.lineTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-        fillPath.lineTo(point.dx, point.dy);
-      }
-    }
-
-    if (singlePoint) {
-      final y = path.getBounds().top;
-      path.lineTo(chartRect.right, y);
-      fillPath.lineTo(chartRect.right, y);
-    }
-
-    fillPath.lineTo(chartRect.right, chartRect.bottom);
-    fillPath.close();
-
-    canvas.save();
-    canvas.clipRect(chartRect);
-    // Gradient fill: strong under the line, fading to nothing at the axis.
-    canvas.drawPath(
-      fillPath,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            fillColor.withValues(alpha: (fillColor.a * 2.2).clamp(0.0, 0.6)),
-            fillColor.withValues(alpha: 0),
-          ],
-        ).createShader(chartRect),
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = lineColor
-        ..strokeWidth = 2.5
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-    canvas.restore();
-  }
-
-  void _drawYAxisLabel(
-    Canvas canvas,
-    Rect chartRect,
-    double centerY,
-    String text, {
-    required bool compact,
-  }) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style:
-            textStyle?.copyWith(
-              color: labelColor,
-              fontSize: compact ? 10 : textStyle?.fontSize,
-            ) ??
-            TextStyle(color: labelColor, fontSize: 11),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final y = (centerY - painter.height / 2).clamp(
-      0,
-      chartRect.bottom - painter.height,
-    );
-    final offset = Offset(chartRect.left - 8 - painter.width, y.toDouble());
-    painter.paint(canvas, offset);
-  }
-
-  void _drawXAxisLabels(
-    Canvas canvas,
-    Rect chartRect, {
-    required bool compact,
-  }) {
-    if (timestamps.isEmpty) {
-      return;
-    }
-
-    final labelIndexes = _xAxisLabelIndexes();
-    for (final index in labelIndexes) {
-      final timestampSeconds = timestamps[index];
-      if (timestampSeconds <= 0) {
-        continue;
-      }
-
-      final ratio = timestamps.length == 1
-          ? 0.5
-          : index / (timestamps.length - 1);
-      final x = chartRect.left + chartRect.width * ratio;
-      final text = _timeLabel(timestampSeconds);
-      final painter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style:
-              textStyle?.copyWith(
-                color: labelColor,
-                fontSize: compact ? 10 : textStyle?.fontSize,
-              ) ??
-              TextStyle(color: labelColor, fontSize: compact ? 10 : 11),
-        ),
-        textDirection: TextDirection.ltr,
-        maxLines: 2,
-        textAlign: TextAlign.center,
-      )..layout(maxWidth: compact ? 46 : 58);
-      final left = (x - painter.width / 2).clamp(
-        chartRect.left,
-        chartRect.right - painter.width,
-      );
-      painter.paint(canvas, Offset(left.toDouble(), chartRect.bottom + 8));
-    }
-  }
-
-  List<int> _xAxisLabelIndexes() {
-    final lastIndex = timestamps.length - 1;
-    if (lastIndex <= 0) {
-      return const <int>[0];
-    }
-    return <int>{0, lastIndex ~/ 2, lastIndex}.toList()..sort();
-  }
-
-  String _timeLabel(int seconds) {
-    final dateTime = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
-    String twoDigits(int value) => value.toString().padLeft(2, '0');
-    return '${twoDigits(dateTime.month)}-${twoDigits(dateTime.day)}\n'
-        '${twoDigits(dateTime.hour)}:${twoDigits(dateTime.minute)}';
-  }
-
-  @override
-  bool shouldRepaint(covariant _MetricHistoryPainter oldDelegate) {
-    // Compare contents: a refresh that brings the same points repaints nothing.
-    return !listEquals(oldDelegate.values, values) ||
-        !listEquals(oldDelegate.timestamps, timestamps) ||
-        oldDelegate.maxValue != maxValue ||
-        oldDelegate.lineColor != lineColor ||
-        oldDelegate.fillColor != fillColor ||
-        oldDelegate.gridColor != gridColor;
   }
 }

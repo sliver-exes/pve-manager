@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
 
 class UsageLine extends StatelessWidget {
   const UsageLine({
@@ -25,6 +28,8 @@ class UsageLine extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final alignRight = constraints.maxWidth < _rightAlignedBreakpoint;
+        final b = context.b;
+        final type = Theme.of(context).textTheme;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -37,6 +42,7 @@ class UsageLine extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: type.bodyMedium?.copyWith(color: b.fg2),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -54,6 +60,10 @@ class UsageLine extends StatelessWidget {
                                 ? TextAlign.right
                                 : TextAlign.center,
                             overflow: TextOverflow.ellipsis,
+                            style: type.bodyMedium?.copyWith(
+                              fontFamily: kMonoFamily,
+                              color: b.fg,
+                            ),
                           ),
                         ),
                 ),
@@ -62,7 +72,7 @@ class UsageLine extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             isLoading
-                ? const LinearProgressIndicator()
+                ? const BProgress()
                 : GlassProgressBar(value: value.clamp(0, 1)),
           ],
         );
@@ -71,6 +81,8 @@ class UsageLine extends StatelessWidget {
   }
 }
 
+/// Static placeholder while the value loads: a short empty track, no
+/// repeating animation.
 class _InlineUsageLoadingIndicator extends StatelessWidget {
   const _InlineUsageLoadingIndicator({required this.alignRight});
 
@@ -82,15 +94,7 @@ class _InlineUsageLoadingIndicator extends StatelessWidget {
       alignment: alignRight ? Alignment.centerRight : Alignment.center,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 72),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
-            minHeight: 3,
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest,
-          ),
-        ),
+        child: const BProgress(height: 3),
       ),
     );
   }
