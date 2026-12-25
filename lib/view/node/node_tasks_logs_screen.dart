@@ -40,7 +40,6 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
   int _logsLoadId = 0;
   int _tasksStart = 0;
   int? _logsNextStart;
-  int? _logsNextLimit;
   bool _tasksLoading = false;
   bool _logsLoading = false;
   bool _tasksHasMore = false;
@@ -171,7 +170,6 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
 
     final loadId = ++_logsLoadId;
     final start = reset ? null : _logsNextStart;
-    final limit = reset ? null : _logsNextLimit;
     if (!reset && start == null) {
       return;
     }
@@ -183,7 +181,6 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       if (reset) {
         _logs = null;
         _logsNextStart = null;
-        _logsNextLimit = null;
         _logsHasMore = false;
       }
     });
@@ -193,11 +190,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       client = widget.client.forkSession();
       _logsClient = client;
       final result = await client
-          .getNodeSyslog(
-            widget.node.name,
-            start: start,
-            limit: limit ?? 30,
-          )
+          .getNodeSyslog(widget.node.name, start: start)
           .timeout(_logLoadTimeout);
       if (!mounted || loadId != _logsLoadId) {
         return;
@@ -205,7 +198,6 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       setState(() {
         _logs = <NodeLogEntry>[if (!reset) ...?_logs, ...result.items];
         _logsNextStart = result.nextStart;
-        _logsNextLimit = result.nextLimit;
         _logsHasMore = result.hasMore;
         _logsLoading = false;
       });
@@ -356,7 +348,9 @@ class _AsyncList<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading && items == null) {
+    // Pages already on screen stay put while more are loading; the footer
+    // shows the progress.
+    if (isLoading && (items == null || items!.isEmpty)) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

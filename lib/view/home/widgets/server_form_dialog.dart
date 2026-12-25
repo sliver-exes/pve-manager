@@ -19,7 +19,7 @@ class ServerFormDialog extends StatefulWidget {
 }
 
 class _ServerFormDialogState extends State<ServerFormDialog> {
-  static const _realmOptions = ['pam', 'pve'];
+  static const _builtInRealms = ['pam', 'pve'];
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
@@ -30,6 +30,8 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
   late final TextEditingController _apiTokenSecretController;
   late ProxmoxAuthMode _authMode;
   late String _realm;
+  // A server saved with another realm (LDAP, AD, ...) keeps it on edit.
+  late final List<String> _realmOptions;
   late bool _ignoreCertificateErrors;
 
   @override
@@ -51,7 +53,17 @@ class _ServerFormDialogState extends State<ServerFormDialog> {
       text: server?.apiTokenSecret ?? '',
     );
     _authMode = server?.authMode ?? ProxmoxAuthMode.password;
-    _realm = _realmOptions.contains(server?.realm) ? server!.realm : 'pam';
+    final savedRealm = server?.realm;
+    _realmOptions = [
+      ..._builtInRealms,
+      if (savedRealm != null &&
+          savedRealm.isNotEmpty &&
+          !_builtInRealms.contains(savedRealm))
+        savedRealm,
+    ];
+    _realm = savedRealm != null && _realmOptions.contains(savedRealm)
+        ? savedRealm
+        : 'pam';
     _ignoreCertificateErrors = server?.ignoreCertificateErrors ?? false;
   }
 

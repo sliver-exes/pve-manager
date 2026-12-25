@@ -1569,7 +1569,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloneName => 'Name';
 
   @override
-  String get cloneNameInvalid => 'Letters, digits and hyphens only';
+  String get cloneNameInvalid => 'Letters, digits, hyphens and dots only';
 
   @override
   String get cloneModeLinked => 'Linked clone';

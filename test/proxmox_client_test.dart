@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -152,6 +153,141 @@ void main() {
       expect(client.hasActiveSession, isFalse);
     },
   );
+
+  group('ticket renewal', () {
+    late HttpServer server;
+    late List<String> calls;
+    late Map<String, String> lastBody;
+    late String? resourcesTicket;
+    var validTicket = 'ticket-1';
+    var renewable = true;
+    var loginNeedsTfa = false;
+
+    setUp(() async {
+      calls = [];
+      lastBody = {};
+      validTicket = 'ticket-1';
+      renewable = true;
+      loginNeedsTfa = false;
+      resourcesTicket = null;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        calls.add('${request.method} ${request.uri.path}');
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/api2/json/access/ticket') {
+          lastBody = Uri.splitQueryString(
+            await utf8.decoder.bind(request).join(),
+          );
+          final renewing = lastBody['password']!.startsWith('ticket-');
+          if (loginNeedsTfa || (renewing && !renewable)) {
+            request.response.statusCode = HttpStatus.unauthorized;
+            request.response.write(jsonEncode({'message': 'no'}));
+          } else {
+            validTicket = 'ticket-${calls.length}';
+            request.response.write(
+              jsonEncode({
+                'data': {
+                  'ticket': validTicket,
+                  'CSRFPreventionToken': 'csrf',
+                },
+              }),
+            );
+          }
+        } else {
+          final cookie = request.headers.value(HttpHeaders.cookieHeader);
+          resourcesTicket = cookie?.replaceFirst('PVEAuthCookie=', '');
+          if (resourcesTicket != validTicket) {
+            request.response.statusCode = HttpStatus.unauthorized;
+          }
+          request.response.write(jsonEncode({'data': []}));
+        }
+        await request.response.close();
+      });
+    });
+
+    tearDown(() => server.close(force: true));
+
+    ProxmoxClient newClient({
+      Duration renewAfter = const Duration(minutes: 90),
+    }) => ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+      ticketRenewAfter: renewAfter,
+    );
+
+    test('renews an old ticket before the next request', () async {
+      final client = newClient(renewAfter: Duration.zero);
+      addTearDown(client.close);
+      await client.login();
+      await client.getResources();
+
+      expect(calls, [
+        'POST /api2/json/access/ticket',
+        'POST /api2/json/access/ticket',
+        'GET /api2/json/cluster/resources',
+      ]);
+      expect(lastBody['password'], 'ticket-1');
+      expect(resourcesTicket, validTicket);
+    });
+
+    test('renews with the ticket after a 401 and retries once', () async {
+      final client = newClient();
+      addTearDown(client.close);
+      await client.login();
+      validTicket = 'ticket-server-side';
+
+      await client.getResources();
+
+      expect(calls, [
+        'POST /api2/json/access/ticket',
+        'GET /api2/json/cluster/resources',
+        'POST /api2/json/access/ticket',
+        'GET /api2/json/cluster/resources',
+      ]);
+      expect(client.hasActiveSession, isTrue);
+    });
+
+    test('falls back to the stored password when renewal is refused', () async {
+      final client = newClient();
+      addTearDown(client.close);
+      await client.login();
+      validTicket = 'ticket-server-side';
+      renewable = false;
+
+      await client.getResources();
+
+      expect(lastBody['password'], 'secret');
+      expect(client.hasActiveSession, isTrue);
+    });
+
+    test('accounts that need a second factor end in sessionExpired', () async {
+      final client = newClient();
+      addTearDown(client.close);
+      await client.login();
+      validTicket = 'ticket-server-side';
+      loginNeedsTfa = true;
+
+      await expectLater(
+        client.getResources(),
+        throwsA(
+          isA<ProxmoxApiException>().having(
+            (error) => error.code,
+            'code',
+            ProxmoxErrorCode.sessionExpired,
+          ),
+        ),
+      );
+      expect(client.hasActiveSession, isFalse);
+
+      calls.clear();
+      await expectLater(
+        client.getResources(),
+        throwsA(isA<ProxmoxApiException>()),
+      );
+      expect(calls, isEmpty);
+    });
+  });
 
   test('api token loads disk temperatures through PVE disk APIs', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -874,6 +1010,100 @@ void main() {
     expect(guest.diskTotal, 24 * 1024 * 1024 * 1024);
   });
 
+  test('does not probe a failing guest agent again within the retry window',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+
+    var active = 0;
+    var peak = 0;
+    final probed = <String>[];
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path == '/api2/json/access/ticket') {
+        request.response.write(
+          jsonEncode({
+            'data': {'ticket': 'PVE:root@pam:test', 'CSRFPreventionToken': 't'},
+          }),
+        );
+      } else {
+        probed.add(request.uri.path);
+        active += 1;
+        if (active > peak) {
+          peak = active;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        active -= 1;
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write(jsonEncode({'message': 'agent not running'}));
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+    );
+    addTearDown(client.close);
+    await client.login();
+
+    final guests = [
+      for (var vmid = 100; vmid < 112; vmid++)
+        _qemuGuest(vmid),
+    ];
+    await client.preloadGuestDiskUsage(guests);
+    await client.preloadGuestDiskUsage(guests);
+
+    expect(probed, hasLength(guests.length));
+    expect(peak, lessThanOrEqualTo(4));
+  });
+
+  test('a slow guest agent does not delay the current status', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+
+    final release = Completer<void>();
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      switch (request.uri.path) {
+        case '/api2/json/access/ticket':
+          request.response.write(
+            jsonEncode({
+              'data': {
+                'ticket': 'PVE:root@pam:test',
+                'CSRFPreventionToken': 't',
+              },
+            }),
+          );
+        case '/api2/json/nodes/pve/qemu/100/status/current':
+          request.response.write(
+            jsonEncode({
+              'data': {'status': 'running', 'cpu': 0.1},
+            }),
+          );
+        default:
+          await release.future;
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+    );
+    addTearDown(client.close);
+    addTearDown(release.complete);
+    await client.login();
+
+    final watch = Stopwatch()..start();
+    final status = await client.getGuestCurrentStatus(_qemuGuest());
+
+    expect(status.status, 'running');
+    expect(watch.elapsed, lessThan(const Duration(seconds: 6)));
+  });
+
   test(
     'qemu current status keeps api disk usage when guest agent fails',
     () async {
@@ -1192,11 +1422,7 @@ void main() {
     var page = await client.getNodeSyslog('pve');
     lines.addAll(page.items.map((entry) => entry.lineNumber));
     while (page.hasMore) {
-      page = await client.getNodeSyslog(
-        'pve',
-        start: page.nextStart,
-        limit: page.nextLimit ?? 30,
-      );
+      page = await client.getNodeSyslog('pve', start: page.nextStart);
       lines.addAll(page.items.map((entry) => entry.lineNumber));
     }
 
@@ -1526,9 +1752,9 @@ void main() {
   });
 }
 
-PveResource _qemuGuest() {
-  return const PveResource(
-    id: 'qemu/100',
+PveResource _qemuGuest([int vmid = 100]) {
+  return PveResource(
+    id: 'qemu/$vmid',
     type: 'qemu',
     name: 'Test VM',
     node: 'pve',
@@ -1538,6 +1764,6 @@ PveResource _qemuGuest() {
     memoryTotal: 0,
     diskUsed: 0,
     diskTotal: 0,
-    vmid: 100,
+    vmid: vmid,
   );
 }

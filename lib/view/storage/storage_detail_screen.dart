@@ -40,6 +40,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   late Future<PveStorageDetail> _detailFuture;
   final Map<_StorageSection, Future<List<PveStorageContent>>> _contentFutures =
       {};
+  final Map<_StorageSection, List<PveStorageContent>> _lastContent = {};
   RefreshScheduler? _scheduler;
   PveStorageDetail? _lastDetail;
   _StorageSection _section = _StorageSection.overview;
@@ -60,6 +61,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
         oldWidget.storage.node != widget.storage.node ||
         oldWidget.client != widget.client) {
       _contentFutures.clear();
+      _lastContent.clear();
       _section = _StorageSection.overview;
       _detailFuture = _loadDetail();
     }
@@ -115,11 +117,19 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
       content: contentType,
     );
     _contentFutures[section] = future;
+    unawaited(
+      future.then<void>(
+        (items) => _lastContent[section] = items,
+        onError: (Object _) {},
+      ),
+    );
     return future;
   }
 
   /// Returns false when the refresh failed (drives the retry backoff).
-  Future<bool> _refresh() async {
+  /// The periodic tick only refreshes the overview; listing a storage's
+  /// volumes is heavy, so [content] is set by the user's own refresh.
+  Future<bool> _refresh({bool content = false}) async {
     if (_isRefreshing) {
       return true;
     }
@@ -127,13 +137,14 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     _isRefreshing = true;
     final detailFuture = _loadDetail();
     final section = _section;
-    if (section.contentType != null) {
+    final reloadContent = content && section.contentType != null;
+    if (reloadContent) {
       _contentFutures.remove(section);
     }
     if (mounted) {
       setState(() {
         _detailFuture = detailFuture;
-        if (section.contentType != null) {
+        if (reloadContent) {
           _loadContent(section);
         }
       });
@@ -141,7 +152,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
 
     try {
       await detailFuture;
-      if (section.contentType != null) {
+      if (reloadContent) {
         await _loadContent(section);
       }
       return true;
@@ -177,7 +188,9 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
         actions: [
           IconButton(
             tooltip: l10n.refresh,
-            onPressed: _isRefreshing ? null : () => unawaited(_refresh()),
+            onPressed: _isRefreshing
+                ? null
+                : () => unawaited(_refresh(content: true)),
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
@@ -193,11 +206,14 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
           if (snapshot.hasError && detail == null) {
             return ErrorState(
               message: localizedError(l10n, snapshot.error!),
-              onRetry: _refresh,
+              onRetry: () => unawaited(_refresh(content: true)),
             );
           }
           if (detail == null) {
-            return ErrorState(message: l10n.noData, onRetry: _refresh);
+            return ErrorState(
+              message: l10n.noData,
+              onRetry: () => unawaited(_refresh(content: true)),
+            );
           }
 
           return LayoutBuilder(
@@ -339,29 +355,33 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     return FutureBuilder<List<PveStorageContent>>(
       future: _loadContent(section),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
+        // A failed refresh keeps the rows that were already loaded.
+        final content = snapshot.data ?? _lastContent[section];
+        final waiting = snapshot.connectionState == ConnectionState.waiting;
+        if (content == null) {
+          if (snapshot.hasError && !waiting) {
+            return ErrorState(
+              message: localizedError(context.l10n, snapshot.error!),
+              onRetry: () {
+                setState(() {
+                  _contentFutures.remove(section);
+                });
+              },
+            );
+          }
           return const Center(child: CircularProgressIndicator());
         }
-        if (snapshot.hasError) {
-          return ErrorState(
-            message: localizedError(context.l10n, snapshot.error!),
-            onRetry: () {
-              setState(() {
-                _contentFutures.remove(section);
-              });
-            },
-          );
-        }
-
-        final content = snapshot.data ?? const <PveStorageContent>[];
         if (content.isEmpty) {
           return EmptyState(
             text: context.l10n.storageNoContent,
             icon: Icons.folder_open_rounded,
           );
         }
-        return _buildContentList(context, content);
+        return _buildContentList(
+          context,
+          content,
+          error: waiting ? null : snapshot.error,
+        );
       },
     );
   }
@@ -452,8 +472,9 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
 
   Widget _buildContentList(
     BuildContext context,
-    List<PveStorageContent> content,
-  ) {
+    List<PveStorageContent> content, {
+    Object? error,
+  }) {
     final l10n = context.l10n;
     return ListView(
       padding: pageScrollPadding(context),
@@ -463,6 +484,13 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
           icon: Icons.folder_open_rounded,
         ),
         const SizedBox(height: 12),
+        if (error != null) ...[
+          Text(
+            localizedError(l10n, error),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          const SizedBox(height: 12),
+        ],
         AppSection(
           color: Theme.of(context).colorScheme.surface,
           child: ListView.separated(

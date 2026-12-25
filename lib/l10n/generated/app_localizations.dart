@@ -2869,7 +2869,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloneNameInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Letters, digits and hyphens only'**
+  /// **'Letters, digits, hyphens and dots only'**
   String get cloneNameInvalid;
 
   /// No description provided for @cloneModeLinked.

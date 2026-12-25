@@ -32,7 +32,10 @@ class TaskLogScreen extends StatefulWidget {
 }
 
 class _TaskLogScreenState extends State<TaskLogScreen> {
+  static const int _pageSize = 2000;
+
   List<TaskLogLine>? _lines;
+  var _loading = false;
   Object? _error;
   late bool _running = widget.task.isRunning;
   var _stopping = false;
@@ -59,12 +62,14 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
   }
 
   Future<void> _load() async {
+    // A slow poll must not be overtaken by the next tick.
+    if (_loading) {
+      return;
+    }
+    _loading = true;
     try {
-      final lines = await widget.client.getTaskLog(
-        widget.node,
-        widget.task.upid,
-        limit: 2000,
-      );
+      // Status first: a task that ends during this poll then has its last
+      // lines in the log we read next.
       var running = _running;
       String? exit;
       if (running) {
@@ -75,9 +80,23 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
         running = status.isRunning;
         exit = status.exitStatus;
       }
+      final known = _lines?.length ?? 0;
+      final fresh = <TaskLogLine>[];
+      while (true) {
+        final page = await widget.client.getTaskLog(
+          widget.node,
+          widget.task.upid,
+          start: known + fresh.length,
+          limit: _pageSize,
+        );
+        fresh.addAll(page);
+        if (page.length < _pageSize) {
+          break;
+        }
+      }
       if (!mounted) return;
       setState(() {
-        _lines = lines;
+        _lines = (_lines ?? <TaskLogLine>[])..addAll(fresh);
         _error = null;
         _running = running;
         _exitStatus = exit ?? _exitStatus;
@@ -89,6 +108,8 @@ class _TaskLogScreenState extends State<TaskLogScreen> {
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _error = error);
+    } finally {
+      _loading = false;
     }
   }
 

@@ -147,6 +147,17 @@ void main() {
     },
   );
 
+  test('clone names follow the dns-name format', () {
+    expect(isValidCloneName('web01.lab.local'), isTrue);
+    expect(isValidCloneName('web-01'), isTrue);
+    expect(isValidCloneName('a_b'), isFalse);
+    expect(isValidCloneName('-a'), isFalse);
+    expect(isValidCloneName('a..b'), isFalse);
+    expect(isValidCloneName('a.'), isFalse);
+    expect(isValidCloneName('${'a' * 64}.lab'), isFalse);
+    expect(isValidCloneName('${'a' * 63}.lab'), isTrue);
+  });
+
   test('clone request params: linked and full', () async {
     final (client, calls) = await fixture((_) async => (200, 'UPID:x'));
     final tpl = res(9000, template: true);

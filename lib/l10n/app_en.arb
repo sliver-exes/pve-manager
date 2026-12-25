@@ -859,7 +859,7 @@
   "cloneNewId": "New VMID",
   "cloneNewIdInvalid": "Enter a free VMID of 100 or more",
   "cloneName": "Name",
-  "cloneNameInvalid": "Letters, digits and hyphens only",
+  "cloneNameInvalid": "Letters, digits, hyphens and dots only",
   "cloneModeLinked": "Linked clone",
   "cloneModeFull": "Full clone",
   "cloneTargetStorage": "Target storage",

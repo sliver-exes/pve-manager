@@ -241,6 +241,41 @@ void main() {
     });
 
     test(
+      'polling survives transient errors but not a lost permission',
+      () async {
+        var polls = 0;
+        final (client, _) = await fixture((_) async {
+          polls++;
+          return polls <= 2
+              ? (500, 'blip')
+              : (200, {'status': 'stopped', 'exitstatus': 'OK'});
+        });
+        final status = await client.waitForTask(
+          'pve1',
+          'UPID:r',
+          interval: const Duration(milliseconds: 5),
+        );
+        expect(status.isOk, isTrue);
+        expect(polls, 3);
+
+        var denied = 0;
+        final (forbidden, _) = await fixture((_) async {
+          denied++;
+          return (403, 'Permission check failed');
+        });
+        await expectLater(
+          forbidden.waitForTask(
+            'pve1',
+            'UPID:d',
+            interval: const Duration(milliseconds: 5),
+          ),
+          throwsA(isA<ProxmoxApiException>()),
+        );
+        expect(denied, 1);
+      },
+    );
+
+    test(
       'failed task reports the exit status; timeout returns running',
       () async {
         final (client, _) = await fixture(

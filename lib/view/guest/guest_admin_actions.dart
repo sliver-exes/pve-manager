@@ -880,15 +880,30 @@ class _IsoDialogState extends State<_IsoDialog> {
         widget.guest.node,
         content: 'iso',
       );
-      final isos = <String>[];
-      for (final s in storages) {
-        final volumes = await widget.client.getNodeStorageContent(
-          widget.guest.node,
-          s.storage,
-          content: 'iso',
-        );
-        isos.addAll(volumes.map((v) => v.volumeId));
+      // One unreachable storage must not hide the ISOs of the others.
+      Object? firstError;
+      var failed = 0;
+      final perStorage = await Future.wait([
+        for (final s in storages)
+          widget.client
+              .getNodeStorageContent(
+                widget.guest.node,
+                s.storage,
+                content: 'iso',
+              )
+              .then<List<String>>(
+                (volumes) => [for (final v in volumes) v.volumeId],
+                onError: (Object error) {
+                  firstError ??= error;
+                  failed++;
+                  return <String>[];
+                },
+              ),
+      ]);
+      if (storages.isNotEmpty && failed == storages.length) {
+        throw firstError!;
       }
+      final isos = [for (final list in perStorage) ...list];
       if (!mounted) return;
       setState(() {
         _isos = isos;

@@ -11,6 +11,7 @@ import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/dashboard/widgets/guest_panel.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
+import 'package:pve_manager/view/guest/guest_config_screen.dart';
 import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
 
@@ -32,6 +33,7 @@ class FakeClient extends ProxmoxClient {
     const PveNodeStorage(storage: 'local', type: 'dir', content: ['backup']),
   ];
   List<PveStorageContent> contents = [];
+  String? failStorage;
   List<TaskLogLine> log = const [
     TaskLogLine(number: 1, text: 'starting backup'),
     TaskLogLine(number: 2, text: 'transferred 50%'),
@@ -54,6 +56,9 @@ class FakeClient extends ProxmoxClient {
     String? content,
   }) async {
     calls.add('content:$storage:$content');
+    if (storage == failStorage) {
+      throw StateError('storage offline');
+    }
     return contents;
   }
 
@@ -73,7 +78,7 @@ class FakeClient extends ProxmoxClient {
     String upid, {
     int start = 0,
     int limit = 500,
-  }) async => log;
+  }) async => log.skip(start).take(limit).toList();
 
   @override
   Future<TaskStatus> getTaskStatus(String node, String upid) async =>
@@ -442,6 +447,85 @@ void main() {
     await tester.tap(find.byKey(const Key('resizeConfirmButton')));
     await tester.pumpAndSettle();
     expect(find.text('Enter a size such as +10G.'), findsOneWidget);
+  });
+
+  testWidgets('mount ISO still lists the reachable storages', (tester) async {
+    final client = FakeClient()
+      ..storages = const [
+        PveNodeStorage(storage: 'local', type: 'dir', content: ['iso']),
+        PveNodeStorage(storage: 'cifs', type: 'cifs', content: ['iso']),
+      ]
+      ..failStorage = 'cifs'
+      ..contents = const [
+        PveStorageContent(
+          volumeId: 'local:iso/debian.iso',
+          contentType: 'iso',
+          format: 'iso',
+          size: 1,
+          used: 0,
+        ),
+      ];
+    await tester.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => startMountIsoFlow(context, client, _guest('w'), 'ide2'),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('isoField')), findsOneWidget);
+    expect(find.text('local:iso/debian.iso'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('isoConfirmButton')))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  group('memory dialog balloon value', () {
+    String? balloon({
+      Map<String, String> original = const {'memory': '4096'},
+      String memory = '4096',
+      String minimum = '4096',
+      bool ballooning = true,
+      bool edited = false,
+    }) => memoryBalloonValue(
+      original: original,
+      memory: memory,
+      minimumMemory: minimum,
+      ballooning: ballooning,
+      edited: edited,
+    );
+
+    test('no balloon key and an untouched minimum sends nothing', () {
+      expect(balloon(), isNull);
+      expect(balloon(memory: '2048'), isNull);
+    });
+
+    test('an existing minimum is capped when memory is lowered', () {
+      expect(
+        balloon(
+          original: const {'memory': '4096', 'balloon': '3072'},
+          memory: '2048',
+          minimum: '3072',
+        ),
+        '2048',
+      );
+    });
+
+    test('an edited minimum is sent, capped at the memory size', () {
+      expect(balloon(minimum: '1024', edited: true), '1024');
+      expect(balloon(memory: '2048', minimum: '3000', edited: true), '2048');
+    });
+
+    test('turning the device off sends 0', () {
+      expect(balloon(ballooning: false, edited: true), '0');
+    });
   });
 
   testWidgets('eject asks for confirmation', (tester) async {

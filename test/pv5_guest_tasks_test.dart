@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pve_manager/data/models/guest_snapshot.dart';
 import 'package:pve_manager/data/models/node_task.dart';
 import 'package:pve_manager/data/models/paged_result.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
+import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/guest/guest_tasks_screen.dart';
+import 'package:pve_manager/view/node/task_log_screen.dart';
 
 const _a = 'UPID:pve:0001:0002:65000000:qmstart:101:root@pam:';
 const _b = 'UPID:pve:0001:0003:65000100:vzdump:102:root@pam:';
@@ -39,6 +42,98 @@ void main() {
     expect(find.text('qmstart'), findsOneWidget);
     expect(find.text('vzdump'), findsNothing);
   });
+
+  testWidgets('task log polls one at a time and reaches the end of a long log', (
+    tester,
+  ) async {
+    final client = _LongLogClient(4500);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TaskLogScreen(
+          client: client,
+          node: 'pve',
+          refreshInterval: const Duration(milliseconds: 50),
+          task: NodeTask.fromJson({
+            'upid': _a,
+            'type': 'vzdump',
+            'status': 'running',
+          }),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(client.starts.take(3), [0, 2000, 4000]);
+    expect(client.starts.skip(3), everyElement(4500));
+    expect(client.peak, 1);
+    final list = tester.widget<ListView>(find.byType(ListView));
+    expect(
+      (list.childrenDelegate as SliverChildBuilderDelegate).estimatedChildCount,
+      4500,
+    );
+
+    client.append(3);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(
+      (tester.widget<ListView>(find.byType(ListView)).childrenDelegate
+              as SliverChildBuilderDelegate)
+          .estimatedChildCount,
+      4503,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+}
+
+class _LongLogClient extends ProxmoxClient {
+  _LongLogClient(int count)
+    : _lines = [
+        for (var i = 0; i < count; i++)
+          TaskLogLine(number: i + 1, text: 'line ${i + 1}'),
+      ],
+      super(
+        origin: 'http://127.0.0.1:1',
+        username: 'root',
+        password: '',
+        authMode: ProxmoxAuthMode.apiToken,
+        apiTokenId: 'root@pam!t',
+        apiTokenSecret: 's',
+      );
+
+  final List<TaskLogLine> _lines;
+  final List<int> starts = [];
+  var _active = 0;
+  var peak = 0;
+
+  void append(int count) {
+    for (var i = 0; i < count; i++) {
+      _lines.add(TaskLogLine(number: _lines.length + 1, text: 'more'));
+    }
+  }
+
+  @override
+  Future<TaskStatus> getTaskStatus(String node, String upid) async =>
+      const TaskStatus(status: 'running');
+
+  @override
+  Future<List<TaskLogLine>> getTaskLog(
+    String node,
+    String upid, {
+    int start = 0,
+    int limit = 500,
+  }) async {
+    starts.add(start);
+    _active += 1;
+    if (_active > peak) {
+      peak = _active;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    _active -= 1;
+    return _lines.skip(start).take(limit).toList();
+  }
 }
 
 class _Fake extends ProxmoxClient {

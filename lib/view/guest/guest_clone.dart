@@ -30,7 +30,16 @@ class CloneRequest {
   final String? pool;
 }
 
-final _dnsName = RegExp(r'^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$');
+final _dnsLabel = RegExp(r'^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$');
+
+/// PVE's dns-name: dot-separated labels of at most 63 characters, 253 in all.
+bool isValidCloneName(String text) {
+  final name = text.trim();
+  return name.length <= 253 &&
+      name
+          .split('.')
+          .every((label) => label.length <= 63 && _dnsLabel.hasMatch(label));
+}
 
 /// Whether [text] is a usable new VMID (100 or more).
 bool isValidNewVmid(String text) {
@@ -145,6 +154,7 @@ class _CloneSheetState extends State<CloneSheet> {
   late String _target = widget.guest.node;
   List<String> _nodes = const [];
   List<PveNodeStorage> _storages = const [];
+  int _storagesGeneration = 0;
   String? _storage;
   bool _submitted = false;
 
@@ -179,6 +189,8 @@ class _CloneSheetState extends State<CloneSheet> {
   }
 
   Future<void> _loadStorages() async {
+    // Only the answer for the node picked last may fill the list.
+    final generation = ++_storagesGeneration;
     try {
       final all = await widget.client.getNodeStorages(
         _target,
@@ -189,7 +201,7 @@ class _CloneSheetState extends State<CloneSheet> {
           : const <PveNodeStorage>[];
       final want = diskContentType(widget.guest);
       final list = widget.guest.type == 'lxc' ? ct : all;
-      if (mounted) {
+      if (mounted && generation == _storagesGeneration) {
         setState(() {
           _storages = list.where((s) => s.content.contains(want)).toList();
           if (_storage != null &&
@@ -199,13 +211,15 @@ class _CloneSheetState extends State<CloneSheet> {
         });
       }
     } on Object {
-      if (mounted) setState(() => _storages = const []);
+      if (mounted && generation == _storagesGeneration) {
+        setState(() => _storages = const []);
+      }
     }
   }
 
   bool get _vmidOk => isValidNewVmid(_vmid.text);
   bool get _nameOk =>
-      _name.text.trim().isEmpty || _dnsName.hasMatch(_name.text.trim());
+      _name.text.trim().isEmpty || isValidCloneName(_name.text);
 
   void _submit() {
     setState(() => _submitted = true);

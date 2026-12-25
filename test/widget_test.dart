@@ -175,6 +175,44 @@ void main() {
     );
   });
 
+  testWidgets('editing a server keeps a realm outside pam and pve', (
+    WidgetTester tester,
+  ) async {
+    PveServerConfig? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => saved = await showDialog<PveServerConfig>(
+              context: context,
+              builder: (_) => const ServerFormDialog(
+                server: PveServerConfig(
+                  name: 'Corp',
+                  origin: 'https://pve.example:8006',
+                  username: 'alice',
+                  password: 'secret',
+                  realm: 'corp',
+                  ignoreCertificateErrors: false,
+                ),
+              ),
+            ),
+            child: const Text('edit'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('corp'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved?.realm, 'corp');
+  });
+
   testWidgets('storage list opens storage details when tapped', (
     WidgetTester tester,
   ) async {

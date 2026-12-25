@@ -56,6 +56,7 @@ class ProxmoxClient {
     this.apiTokenSecret = '',
     this.ignoreCertificateErrors = false,
     this.telemetryCacheDuration = const Duration(seconds: 30),
+    this.ticketRenewAfter = const Duration(minutes: 90),
     DateTime Function()? now,
   }) : _httpClient = HttpClient(),
        _now = now ?? DateTime.now {
@@ -80,10 +81,15 @@ class ProxmoxClient {
   /// How long guest disk usage and node thermal data count as fresh. Older
   /// entries are still used for instant paint but get refetched.
   final Duration telemetryCacheDuration;
+
+  /// PVE tickets are valid for two hours; renew well before that.
+  final Duration ticketRenewAfter;
   final HttpClient _httpClient;
   final DateTime Function() _now;
   String? _ticket;
   String? _csrfToken;
+  DateTime? _ticketIssuedAt;
+  Future<bool>? _sessionRefresh;
   bool _apiTokenAuthenticated = false;
   final Map<String, _Timed<NodeThermalState>> _nodeThermalStateCache =
       <String, _Timed<NodeThermalState>>{};
@@ -101,11 +107,11 @@ class ProxmoxClient {
   static const Duration _requestTimeout = Duration(seconds: 12);
   // Changes and power actions can legitimately take a while on slow storage.
   static const Duration _writeTimeout = Duration(seconds: 60);
-  static const int _maxFailedTaskPolls = 3;
   static const Duration _thermalPreloadRetryAfter = Duration(minutes: 10);
   static const Duration _thermalRefreshAfter = Duration(seconds: 90);
   static const Duration _guestDiskRetryAfter = Duration(minutes: 10);
   static const int _guestDiskPreloadBatch = 4;
+  static const Duration _guestAgentStatusTimeout = Duration(seconds: 3);
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
@@ -151,9 +157,11 @@ class ProxmoxClient {
         apiTokenSecret: apiTokenSecret,
         ignoreCertificateErrors: ignoreCertificateErrors,
         now: _now,
+        ticketRenewAfter: ticketRenewAfter,
       )
       .._ticket = _ticket
       .._csrfToken = _csrfToken
+      .._ticketIssuedAt = _ticketIssuedAt
       .._apiTokenAuthenticated = _apiTokenAuthenticated;
   }
 
@@ -675,10 +683,16 @@ class ProxmoxClient {
       return currentStatus;
     }
 
-    final agentDiskUsage = await _getQemuGuestAgentDiskUsage(
-      currentStatus,
-      useCached: false,
-    );
+    // A guest whose agent is not up yet must not hold the status back; the
+    // probe keeps running and fills the cache when it answers.
+    final agentDiskUsage =
+        await _getQemuGuestAgentDiskUsage(
+          currentStatus,
+          useCached: false,
+        ).timeout(
+          _guestAgentStatusTimeout,
+          onTimeout: () => _cachedGuestDiskUsage(currentStatus),
+        );
     if (agentDiskUsage == null) {
       return currentStatus;
     }
@@ -969,9 +983,6 @@ class ProxmoxClient {
       nextStart: !response.usedFallback && items.isNotEmpty && start > 0
           ? start
           : null,
-      nextLimit: !response.usedFallback && start > 0
-          ? limit.clamp(0, start)
-          : null,
     );
   }
 
@@ -1132,8 +1143,9 @@ class ProxmoxClient {
   }
 
   /// Polls the task until it stops or [timeout] passes. Returns the last
-  /// status seen (still running when it timed out). Up to three failed polls
-  /// in a row are ignored, since the task keeps running on the server.
+  /// status seen (still running when it timed out). A failed poll is retried
+  /// up to [_taskPollRetries] times, since the task keeps running on the
+  /// server; a lost session or a missing permission is raised at once.
   Future<TaskStatus> waitForTask(
     String node,
     String upid, {
@@ -1147,15 +1159,8 @@ class ProxmoxClient {
       final TaskStatus status;
       try {
         status = await getTaskStatus(node, upid);
-      } on ProxmoxApiException catch (error) {
-        if (error.code == ProxmoxErrorCode.sessionExpired ||
-            ++failedPolls > _maxFailedTaskPolls) {
-          rethrow;
-        }
-        await Future<void>.delayed(interval);
-        continue;
-      } on Object {
-        if (++failedPolls > _maxFailedTaskPolls) {
+      } on Object catch (error) {
+        if (_isFatalPollError(error) || ++failedPolls > _taskPollRetries) {
           rethrow;
         }
         await Future<void>.delayed(interval);
@@ -1168,6 +1173,15 @@ class ProxmoxClient {
       }
       await Future<void>.delayed(interval);
     }
+  }
+
+  static const int _taskPollRetries = 3;
+
+  static bool _isFatalPollError(Object error) {
+    return error is ProxmoxApiException &&
+        (error.code == ProxmoxErrorCode.sessionExpired ||
+            (error.code == ProxmoxErrorCode.requestFailed &&
+                error.values['statusCode'] == HttpStatus.forbidden));
   }
 
   Future<TaskStatus> getTaskStatus(String node, String upid) async {
@@ -1519,6 +1533,55 @@ class ProxmoxClient {
     String? authTicket,
     String? csrfToken,
   }) async {
+    final usesSessionTicket = needsAuth && authTicket == null && !usesApiToken;
+    if (usesSessionTicket && _ticketNeedsRenewal) {
+      await _refreshSession();
+    }
+    final sentTicket = _ticket;
+
+    Future<Map<String, dynamic>> send() => _send(
+      method,
+      path,
+      body: body,
+      queryParameters: queryParameters,
+      needsAuth: needsAuth,
+      authTicket: authTicket,
+      csrfToken: csrfToken,
+    );
+
+    if (!usesSessionTicket || sentTicket == null) {
+      return send();
+    }
+
+    try {
+      try {
+        return await send();
+      } on ProxmoxApiException catch (error) {
+        if (error.code != ProxmoxErrorCode.sessionExpired ||
+            !await _refreshSession(failedTicket: sentTicket)) {
+          rethrow;
+        }
+      }
+      return await send();
+    } on ProxmoxApiException catch (error) {
+      if (error.code == ProxmoxErrorCode.sessionExpired &&
+          _ticket == sentTicket) {
+        _ticket = null;
+        _csrfToken = null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Map<String, String>? body,
+    Map<String, String>? queryParameters,
+    bool needsAuth = true,
+    String? authTicket,
+    String? csrfToken,
+  }) async {
     final timeout = needsAuth && method != 'GET' && method != 'OPTIONS'
         ? _writeTimeout
         : _requestTimeout;
@@ -1593,6 +1656,10 @@ class ProxmoxClient {
     if (response.statusCode == HttpStatus.unauthorized &&
         needsAuth &&
         hasActiveSession) {
+      if (!usesApiToken && authTicket == null) {
+        // _request decides whether the ticket can be renewed.
+        throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+      }
       _ticket = null;
       _csrfToken = null;
       _apiTokenAuthenticated = false;
@@ -1653,6 +1720,59 @@ class ProxmoxClient {
 
     if (_ticket == null || _csrfToken == null) {
       throw const ProxmoxApiException(ProxmoxErrorCode.loginTicketMissing);
+    }
+    _ticketIssuedAt = DateTime.now();
+  }
+
+  bool get _ticketNeedsRenewal {
+    final issuedAt = _ticketIssuedAt;
+    return _ticket != null &&
+        issuedAt != null &&
+        DateTime.now().difference(issuedAt) >= ticketRenewAfter;
+  }
+
+  /// Gets a fresh ticket without asking the user again. [failedTicket] is the
+  /// ticket a request was rejected with; if another request already replaced
+  /// it, there is nothing left to do.
+  Future<bool> _refreshSession({String? failedTicket}) {
+    final current = _ticket;
+    if (failedTicket != null && current != null && current != failedTicket) {
+      return Future.value(true);
+    }
+    return _sessionRefresh ??= _renewSession().whenComplete(() {
+      _sessionRefresh = null;
+    });
+  }
+
+  Future<bool> _renewSession() async {
+    final ticket = _ticket;
+    if (ticket != null) {
+      try {
+        // PVE accepts the current ticket as the password of a renewal.
+        final response = await _request(
+          'POST',
+          '/access/ticket',
+          body: {'username': userId, 'password': ticket},
+          needsAuth: false,
+        );
+        final data = _loginData(response);
+        if (!_boolValue(data['NeedTFA']) &&
+            !_isTicketChallenge(data['ticket'])) {
+          _storeLoginData(data);
+          return true;
+        }
+      } on Object {
+        // Fall through to a plain login.
+      }
+    }
+    if (password.isEmpty) {
+      return false;
+    }
+    try {
+      await login();
+      return true;
+    } on Object {
+      return false;
     }
   }
 
