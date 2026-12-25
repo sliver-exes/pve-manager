@@ -114,6 +114,8 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   final _timeframe = ValueNotifier<String>('hour');
   final _pending = ValueNotifier<GuestAction?>(null);
   final _canClone = ValueNotifier<bool>(true);
+  // Bumped when the terminal info finishes loading, for an open console sheet.
+  final _terminalInfoLoaded = ValueNotifier<int>(0);
   RefreshScheduler? _scheduler;
   bool _isRefreshing = false;
   // A forced refresh asked for while another one was running.
@@ -205,6 +207,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     _pending.dispose();
     _canClone.dispose();
     _changed.dispose();
+    _terminalInfoLoaded.dispose();
     super.dispose();
   }
 
@@ -418,6 +421,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     _terminalInfo = info;
     _preferDisplay = prefer;
     _isTerminalInfoLoading = false;
+    _terminalInfoLoaded.value++;
   }
 
   Future<void> _setPreferDisplay(bool value) async {
@@ -468,26 +472,30 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         child: Material(
           type: MaterialType.transparency,
           child: SingleChildScrollView(
-            child: StatefulBuilder(
-              builder: (context, setSheet) => GuestConsoleCard(
-                key: const Key('guestConsoleSheet'),
-                inSheet: true,
-                vmid: guest.vmid!,
-                info: _terminalInfo,
-                isLoading: _isTerminalInfoLoading,
-                preferDisplay: _preferDisplay,
-                onPreferDisplayChanged: (v) {
-                  unawaited(_setPreferDisplay(v));
-                  setSheet(() {});
-                },
-                onOpenTerminal: () {
-                  Navigator.of(sheetContext).pop();
-                  unawaited(_openSerialTerminal());
-                },
-                onOpenDisplay: () {
-                  Navigator.of(sheetContext).pop();
-                  unawaited(_openDisplay());
-                },
+            // Rebuilds when the info finishes loading while the sheet is open.
+            child: ValueListenableBuilder<int>(
+              valueListenable: _terminalInfoLoaded,
+              builder: (context, _, _) => StatefulBuilder(
+                builder: (context, setSheet) => GuestConsoleCard(
+                  key: const Key('guestConsoleSheet'),
+                  inSheet: true,
+                  vmid: guest.vmid!,
+                  info: _terminalInfo,
+                  isLoading: _isTerminalInfoLoading,
+                  preferDisplay: _preferDisplay,
+                  onPreferDisplayChanged: (v) {
+                    unawaited(_setPreferDisplay(v));
+                    setSheet(() {});
+                  },
+                  onOpenTerminal: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_openSerialTerminal());
+                  },
+                  onOpenDisplay: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_openDisplay());
+                  },
+                ),
               ),
             ),
           ),
