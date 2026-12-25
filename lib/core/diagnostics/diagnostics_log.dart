@@ -19,7 +19,7 @@ class DiagnosticsLog {
   DateTime? lastErrorAt;
 
   static final _secret = RegExp(
-    r'(PVEAPIToken|PVEAuthCookie|ticket|token|secret|password|CSRFPreventionToken)["'"'"']?\s*[=:]\s*["'"'"']?[^\s"'"'"',}]+',
+    r'''(PVEAPIToken|PVEAuthCookie|ticket|token|secret|password|CSRFPreventionToken)["']?\s*[=:]\s*["']?[^\s"',}]+''',
     caseSensitive: false,
   );
 
