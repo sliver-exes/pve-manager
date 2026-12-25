@@ -66,10 +66,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.byKey(const Key('reduceTransparencySwitch')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('reduceTransparencySwitch')), findsNothing);
       expect(find.byKey(const Key('accent_crimson')), findsOneWidget);
       expect(find.byKey(const Key('terminalFontTile')), findsOneWidget);
       expect(find.byKey(const Key('displaySizeSlider')), findsOneWidget);
