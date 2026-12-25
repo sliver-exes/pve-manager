@@ -14,12 +14,17 @@ void main() {
       severityOf('pvedaemon[2]: authentication failure; rhost=10.0.0.1'),
       LogSeverity.error,
     );
-    expect(severityOf('kernel: EXT4-fs ERROR (device sda1)'), LogSeverity.error);
+    expect(
+      severityOf('kernel: EXT4-fs ERROR (device sda1)'),
+      LogSeverity.error,
+    );
   });
 
   test('warnings are flagged as warnings', () {
-    expect(severityOf('pve-firewall[3]: WARNING: rule skipped'),
-        LogSeverity.warning);
+    expect(
+      severityOf('pve-firewall[3]: WARNING: rule skipped'),
+      LogSeverity.warning,
+    );
   });
 
   test('an error word wins over a warning word', () {
@@ -27,10 +32,14 @@ void main() {
   });
 
   test('plain lines and partial words stay normal', () {
-    expect(severityOf('pvestatd[4]: status update time (0.2 seconds)'),
-        LogSeverity.normal);
-    expect(severityOf('systemd[1]: Started terror-monitor.service'),
-        LogSeverity.normal);
+    expect(
+      severityOf('pvestatd[4]: status update time (0.2 seconds)'),
+      LogSeverity.normal,
+    );
+    expect(
+      severityOf('systemd[1]: Started terror-monitor.service'),
+      LogSeverity.normal,
+    );
     expect(severityOf(''), LogSeverity.normal);
   });
 }
