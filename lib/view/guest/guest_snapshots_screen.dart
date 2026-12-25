@@ -235,30 +235,35 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
         children: [
           if (_busy) const BProgress.indeterminate(height: 2),
           if (_taskMessage != null)
-            BPanel(
-              margin: const EdgeInsets.fromLTRB(
-                AppSpace.lg,
-                AppSpace.md,
-                AppSpace.lg,
-                0,
-              ),
-              padding: const EdgeInsets.all(AppSpace.md),
-              color: _taskFailed ? context.statusColors.bad : null,
-              child: Row(
-                children: [
-                  Icon(
-                    _taskFailed
-                        ? Icons.error_outline_rounded
-                        : Icons.info_outline_rounded,
-                  ),
-                  const SizedBox(width: AppSpace.md),
-                  Expanded(
-                    child: Text(
-                      _taskMessage!,
-                      key: const Key('snapshotTaskMessage'),
+            // Announced when it appears or changes: running, done, failed.
+            Semantics(
+              liveRegion: true,
+              container: true,
+              child: BPanel(
+                margin: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  AppSpace.md,
+                  AppSpace.lg,
+                  0,
+                ),
+                padding: const EdgeInsets.all(AppSpace.md),
+                color: _taskFailed ? context.statusColors.bad : null,
+                child: Row(
+                  children: [
+                    Icon(
+                      _taskFailed
+                          ? Icons.error_outline_rounded
+                          : Icons.info_outline_rounded,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(
+                      child: Text(
+                        _taskMessage!,
+                        key: const Key('snapshotTaskMessage'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           Expanded(child: _buildBody(context)),
@@ -348,6 +353,7 @@ class _SnapshotTile extends StatelessWidget {
       mono: true,
       subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
       trailing: PopupMenuButton<String>(
+        tooltip: '${l10n.moreActions}: ${entry.name}',
         enabled: !busy,
         onSelected: (value) => switch (value) {
           'rollback' => onRollback(),
