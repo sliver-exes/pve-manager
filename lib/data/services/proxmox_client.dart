@@ -67,6 +67,7 @@ class ProxmoxClient {
   String? _ticket;
   String? _csrfToken;
   bool _apiTokenAuthenticated = false;
+  Future<void>? _relogin;
   final Map<String, NodeThermalState> _nodeThermalStateCache =
       <String, NodeThermalState>{};
   final Map<String, Future<NodeThermalState>> _nodeThermalStateRequests =
@@ -1409,7 +1410,9 @@ class ProxmoxClient {
     bool needsAuth = true,
     String? authTicket,
     String? csrfToken,
+    bool retried = false,
   }) async {
+    String? sentTicket;
     final uri = _apiUri(path, queryParameters: queryParameters);
     final request = await _httpClient
         .openUrl(method, uri)
@@ -1436,6 +1439,7 @@ class ProxmoxClient {
         if (ticket == null) {
           throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
         }
+        sentTicket = ticket;
         request.headers.set(HttpHeaders.cookieHeader, 'PVEAuthCookie=$ticket');
         final token = csrfToken ?? _csrfToken;
         if (method != 'GET' && token != null) {
@@ -1494,6 +1498,19 @@ class ProxmoxClient {
     if (response.statusCode == HttpStatus.unauthorized &&
         needsAuth &&
         hasActiveSession) {
+      if (!retried &&
+          authTicket == null &&
+          !usesApiToken &&
+          await _renewSession(sentTicket)) {
+        return _request(
+          method,
+          path,
+          body: body,
+          queryParameters: queryParameters,
+          csrfToken: csrfToken,
+          retried: true,
+        );
+      }
       _ticket = null;
       _csrfToken = null;
       _apiTokenAuthenticated = false;
@@ -1510,6 +1527,23 @@ class ProxmoxClient {
     }
 
     return decoded;
+  }
+
+  /// Logs in again with the stored password after the ticket expired.
+  /// Concurrent callers share one login. Returns false when it fails (for
+  /// example on accounts that need a second factor).
+  Future<bool> _renewSession(String? staleTicket) async {
+    final current = _ticket;
+    if (current != null && current != staleTicket) {
+      return true;
+    }
+    final pending = _relogin ??= login().whenComplete(() => _relogin = null);
+    try {
+      await pending;
+      return true;
+    } on Object {
+      return false;
+    }
   }
 
   Map<String, dynamic> _loginData(Map<String, dynamic> response) {

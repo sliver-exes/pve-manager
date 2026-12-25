@@ -948,6 +948,106 @@ void main() {
       contains('/api2/json/nodes/pve/storage/local-lvm/content'),
     );
   });
+
+  group('expired ticket', () {
+    late HttpServer server;
+    late String validTicket;
+    late int loginCount;
+    late bool needTfa;
+
+    setUp(() async {
+      validTicket = 'ticket-1';
+      loginCount = 0;
+      needTfa = false;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/api2/json/access/ticket') {
+          await utf8.decoder.bind(request).join();
+          loginCount += 1;
+          if (needTfa && loginCount > 1) {
+            request.response.write(
+              jsonEncode({
+                'data': {'NeedTFA': 1, 'ticket': 'PVE:tfa-challenge'},
+              }),
+            );
+          } else {
+            validTicket = 'ticket-$loginCount';
+            request.response.write(
+              jsonEncode({
+                'data': {
+                  'ticket': validTicket,
+                  'CSRFPreventionToken': 'csrf-$loginCount',
+                },
+              }),
+            );
+          }
+        } else if (request.headers.value(HttpHeaders.cookieHeader) ==
+            'PVEAuthCookie=$validTicket') {
+          request.response.write(jsonEncode({'data': []}));
+        } else {
+          request.response.statusCode = HttpStatus.unauthorized;
+          request.response.write(jsonEncode({'message': 'no ticket'}));
+        }
+        await request.response.close();
+      });
+    });
+
+    tearDown(() => server.close(force: true));
+
+    ProxmoxClient newClient() {
+      final client = ProxmoxClient(
+        origin: 'http://${server.address.address}:${server.port}',
+        username: 'root',
+        password: 'secret',
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    test('logs in again and replays the request', () async {
+      final client = newClient();
+      await client.login();
+      validTicket = 'expired-on-server';
+
+      expect(await client.getResources(), isEmpty);
+      expect(loginCount, 2);
+      expect(client.hasActiveSession, isTrue);
+    });
+
+    test('concurrent requests share one new login', () async {
+      final client = newClient();
+      await client.login();
+      validTicket = 'expired-on-server';
+
+      final results = await Future.wait([
+        client.getResources(),
+        client.getResources(type: 'vm'),
+        client.getResources(type: 'storage'),
+      ]);
+      expect(results, everyElement(isEmpty));
+      expect(loginCount, 2);
+    });
+
+    test('accounts that need two-factor still report sessionExpired', () async {
+      final client = newClient();
+      await client.login();
+      validTicket = 'expired-on-server';
+      needTfa = true;
+
+      await expectLater(
+        client.getResources(),
+        throwsA(
+          isA<ProxmoxApiException>().having(
+            (error) => error.code,
+            'code',
+            ProxmoxErrorCode.sessionExpired,
+          ),
+        ),
+      );
+      expect(client.hasActiveSession, isFalse);
+    });
+  });
 }
 
 PveResource _qemuGuest() {
