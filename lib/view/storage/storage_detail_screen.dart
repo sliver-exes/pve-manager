@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
@@ -15,6 +14,7 @@ import 'package:pve_manager/data/models/pve_storage.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_chip.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
@@ -236,7 +236,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         automaticallyImplyLeading: !widget.embedded,
         compact: widget.embedded,
         title: Text(widget.storage.name),

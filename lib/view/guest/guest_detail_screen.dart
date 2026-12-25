@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
 import 'package:pve_manager/core/ui/glass_card.dart' show lightHaptic;
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
@@ -23,9 +22,12 @@ import 'package:pve_manager/data/services/remote_console_launcher.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_button.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/ui/widgets/b_section.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/ui/widgets/b_tab_bar.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
 import 'package:pve_manager/view/guest/guest_clone.dart';
@@ -121,14 +123,18 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
 
   static const _timeframes = <String>['hour', 'day', 'week', 'month', 'year'];
 
-  /// Spacing of the RRD samples per timeframe (Proxmox keeps 1 min, 30 min,
-  /// 3 h, 12 h and 1 week). A tick refetches the history only after one step.
+  /// Spacing of the RRD samples per timeframe. A tick refetches the history
+  /// only after one step. PVE 9 (`pve-vm-9.0` files) keeps 1 min, 30 min, 6 h
+  /// and 1 week archives (pve-cluster src/pmxcfs/status.c:1216-1219) and
+  /// serves hour/day at 1 min, week/month at 30 min, year at 6 h
+  /// (pve-cluster src/PVE/RRD.pm:64-71). Pre-9 servers answer at coarser steps
+  /// (RRD.pm:56-62), so these finer steps only ever refetch a little early.
   static const _sampleStep = <String, Duration>{
     'hour': Duration(minutes: 1),
-    'day': Duration(minutes: 30),
-    'week': Duration(hours: 3),
-    'month': Duration(hours: 12),
-    'year': Duration(days: 7),
+    'day': Duration(minutes: 1),
+    'week': Duration(minutes: 30),
+    'month': Duration(minutes: 30),
+    'year': Duration(hours: 6),
   };
 
   PveResource get _guest => _view.value.guest;
@@ -427,8 +433,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   /// VMs: pick the serial text console or the display (the old console card).
   Future<void> _showVmConsoleSheet() async {
     final guest = widget.guest;
-    await showGlassSheet<void>(
+    await showBSheet<void>(
       context: context,
+      surfaceKey: const Key('glassSheetSurface'),
       useRootNavigator: widget.embedded,
       showDragHandle: true,
       isScrollControlled: true,
@@ -503,8 +510,9 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   }
 
   Future<void> _showPowerActions() async {
-    final action = await showGlassSheet<GuestAction>(
+    final action = await showBSheet<GuestAction>(
       context: context,
+      surfaceKey: const Key('glassSheetSurface'),
       useRootNavigator: widget.embedded,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -865,7 +873,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
           ),
     );
     final scaffold = Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         automaticallyImplyLeading: !widget.embedded,
         compact: widget.embedded,
         title: ValueListenableBuilder<_GuestView>(
@@ -930,7 +938,12 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
                   }
                   return const SizedBox(
                     height: 212,
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(
+                      child: SizedBox(
+                        width: 160,
+                        child: BProgress.indeterminate(),
+                      ),
+                    ),
                   );
                 },
               ),

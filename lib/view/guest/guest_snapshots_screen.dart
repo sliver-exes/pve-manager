@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
@@ -12,6 +11,9 @@ import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/ui/widgets/b_section.dart';
 
@@ -120,7 +122,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   }
 
   Future<void> _create() async {
-    final result = await showGlassDialog<_NewSnapshot>(
+    final result = await showBDialog<_NewSnapshot>(
       context: context,
       builder: (_) => _CreateDialog(isQemu: _isQemu),
     );
@@ -136,7 +138,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   }
 
   Future<void> _rollback(GuestSnapshotEntry entry) async {
-    final ok = await showGlassDialog<bool>(
+    final ok = await showBDialog<bool>(
       context: context,
       builder: (_) => _RollbackDialog(name: entry.name),
     );
@@ -148,7 +150,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
 
   Future<void> _editDescription(GuestSnapshotEntry entry) async {
     final l10n = context.l10n;
-    final result = await showGlassDialog<String>(
+    final result = await showBDialog<String>(
       context: context,
       builder: (_) => _DescriptionDialog(initial: entry.description),
     );
@@ -179,7 +181,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
 
   Future<void> _delete(GuestSnapshotEntry entry) async {
     final l10n = context.l10n;
-    final ok = await showGlassDialog<bool>(
+    final ok = await showBDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.snapshotDeleteTitle(entry.name)),
@@ -206,7 +208,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         title: Text('${l10n.snapshots} - ${widget.guest.name}'),
         actions: [
           IconButton(
@@ -223,7 +225,7 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
       ),
       body: Column(
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const BProgress.indeterminate(height: 2),
           if (_taskMessage != null)
             BPanel(
               margin: const EdgeInsets.fromLTRB(

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
@@ -11,6 +10,7 @@ import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/data/models/node_task.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
@@ -53,7 +53,7 @@ class _GuestTasksScreenState extends State<GuestTasksScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         title: Text('${l10n.tasks} - ${widget.guest.name}'),
         actions: [
           IconButton(

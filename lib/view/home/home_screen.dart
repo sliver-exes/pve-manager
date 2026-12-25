@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/inline_message.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/data/repositories/server_repository.dart';
@@ -13,6 +12,7 @@ import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/ui/widgets/b_sheet.dart';
@@ -77,7 +77,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool get _isInitializing => _initializing.value;
 
+  /// Pushes the server list to the list view, unless it holds the same
+  /// servers in the same order (a reload or a connect that changed nothing).
   void _publish() {
+    final current = _list.value;
+    if (current.length == _servers.length) {
+      var same = true;
+      for (var i = 0; i < current.length && same; i++) {
+        same = identical(current[i], _servers[i]) ||
+            mapEquals(current[i].toMap(), _servers[i].toMap());
+      }
+      if (same) {
+        return;
+      }
+    }
     _list.value = List<PveServerConfig>.unmodifiable(_servers);
   }
 
@@ -599,7 +612,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final wide = MediaQuery.sizeOf(context).width >= serverGridBreakpoint;
 
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         title: Text(l10n.appTitle),
         actions: [
           IconButton(

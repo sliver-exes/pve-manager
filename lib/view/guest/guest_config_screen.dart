@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/data/models/guest_config.dart';
@@ -11,6 +10,7 @@ import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
@@ -448,7 +448,7 @@ class _GuestConfigScreenState extends State<GuestConfigScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scaffold = Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         automaticallyImplyLeading: !widget.embedded,
         leading: widget.embedded && widget.onBack != null
             ? BackButton(onPressed: widget.onBack)

@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import 'package:pve_manager/app/app_links.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/data/models/node_task.dart';
@@ -13,6 +12,8 @@ import 'package:pve_manager/data/models/pve_admin.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
 
 /// Most lines the task log keeps in memory; older ones are dropped first.
 const int kLogLineCap = 5000;
@@ -289,7 +290,7 @@ class _TaskLogScreenState extends State<TaskLogScreen>
   Future<void> _stop() async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final ok = await showGlassDialog<bool>(
+    final ok = await showBDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.taskStop),
@@ -342,7 +343,7 @@ class _TaskLogScreenState extends State<TaskLogScreen>
       );
     }
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         title: Text('${l10n.taskLog} - ${widget.task.type}'),
         actions: [
           Padding(

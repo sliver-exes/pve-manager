@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
@@ -9,6 +8,7 @@ import 'package:pve_manager/core/utils/fix_mojibake.dart';
 import 'package:pve_manager/core/widgets/stale_banner.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 
 ThemeData theme(Brightness b) => buildGlassTheme(
   brightness: b,
@@ -98,7 +98,7 @@ void main() {
   testWidgets('P07 status bar icons follow the theme', (tester) async {
     for (final b in Brightness.values) {
       await tester.pumpWidget(
-        app(const Scaffold(appBar: GlassAppBar(title: Text('x'))), b: b),
+        app(const Scaffold(appBar: BAppBar(title: Text('x'))), b: b),
       );
       await tester.pumpAndSettle();
       final bar = tester.widget<AppBar>(find.byType(AppBar));
@@ -115,7 +115,7 @@ void main() {
     await tester.pumpWidget(
       app(
         const Scaffold(
-          appBar: GlassAppBar(title: Text('x'), backgroundColor: Colors.black),
+          appBar: BAppBar(title: Text('x'), backgroundColor: Colors.black),
         ),
       ),
     );
@@ -124,8 +124,8 @@ void main() {
 
   test('P17 compact app bar is slimmer than the normal one', () {
     expect(
-      const GlassAppBar(compact: true).preferredSize.height,
-      lessThan(const GlassAppBar().preferredSize.height),
+      const BAppBar(compact: true).preferredSize.height,
+      lessThan(const BAppBar().preferredSize.height),
     );
   });
 

@@ -3,12 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/app/pve_manager_app.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -84,7 +86,7 @@ void main() {
           await tester.pumpWidget(
             host(
               Scaffold(
-                appBar: const GlassAppBar(title: Text('Title')),
+                appBar: const BAppBar(title: Text('Title')),
                 body: ListView(
                   children: [
                     const GlassCard(child: Text('card')),
@@ -124,7 +126,7 @@ void main() {
             reduce: reduce,
           ),
         );
-        showGlassDialog<void>(
+        showBDialog<void>(
           context: ctx,
           builder: (_) => const AlertDialog(content: Text('dialog body')),
         );
@@ -133,7 +135,7 @@ void main() {
         expect(find.byType(BackdropFilter), findsNothing);
         Navigator.of(ctx).pop();
         await tester.pumpAndSettle();
-        showGlassSheet<void>(
+        showBSheet<void>(
           context: ctx,
           builder: (_) => const SizedBox(height: 80, child: Text('sheet body')),
         );

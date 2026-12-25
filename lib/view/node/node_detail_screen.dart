@@ -6,7 +6,6 @@ import 'package:pve_manager/core/alerts/hardware_alerts.dart';
 import 'package:pve_manager/core/alerts/node_alert_store.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
@@ -25,6 +24,7 @@ import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_chip.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
 import 'package:pve_manager/ui/widgets/b_progress.dart';
@@ -581,7 +581,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         automaticallyImplyLeading: !widget.embedded,
         compact: widget.embedded,
         title: Text(l10n.nodeDetails),

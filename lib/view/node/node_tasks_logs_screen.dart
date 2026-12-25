@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
@@ -16,6 +15,7 @@ import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
 import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
@@ -315,7 +315,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         title: Text(l10n.tasksAndLogs),
         actions: [
           IconButton(

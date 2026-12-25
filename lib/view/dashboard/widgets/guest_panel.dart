@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
@@ -11,6 +10,7 @@ import 'package:pve_manager/data/models/dashboard_prefs.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/ui/widgets/b_chip.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
 
 /// Status filter of the guest list.
 enum GuestStatusFilter { all, running, stopped }
@@ -284,8 +284,9 @@ class _GuestPanelState extends State<GuestPanel> {
       _save();
     }
 
-    showGlassSheet<void>(
+    showBSheet<void>(
       context: context,
+      surfaceKey: const Key('glassSheetSurface'),
       isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(

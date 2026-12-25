@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/motion.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
@@ -18,6 +17,7 @@ import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/repositories/snapshot_cache.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
 import 'package:pve_manager/view/dashboard/widgets/guest_panel.dart';
 import 'package:pve_manager/view/dashboard/widgets/node_grid.dart';
 import 'package:pve_manager/view/dashboard/widgets/section_header.dart';
@@ -521,7 +521,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final l10n = context.l10n;
 
     return Scaffold(
-      appBar: GlassAppBar(title: Text(widget.serverName)),
+      appBar: BAppBar(title: Text(widget.serverName)),
       body: FutureBuilder<PveSnapshot>(
         future: _snapshotFuture,
         builder: (context, snapshot) {

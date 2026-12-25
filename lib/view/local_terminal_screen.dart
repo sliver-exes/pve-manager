@@ -10,7 +10,6 @@ import 'package:pve_manager/core/terminal/debounced_save.dart';
 import 'package:pve_manager/core/terminal/extra_keys_mode.dart';
 import 'package:pve_manager/core/terminal/pinch_zoom.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
-import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/menu_row.dart';
 import 'package:pve_manager/data/models/node_terminal_session.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
@@ -18,6 +17,8 @@ import 'package:pve_manager/data/repositories/app_settings_repository.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_app_bar.dart';
+import 'package:pve_manager/ui/widgets/b_progress.dart';
 import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 import 'package:pve_manager/view/terminal_surface/settled_keyboard_inset.dart';
 import 'package:pve_manager/view/terminal_surface/terminal_io.dart';
@@ -715,7 +716,7 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       // The terminal and the bar follow the keyboard themselves (see
       // SettledKeyboardInset): one resize, not one per animation frame.
       resizeToAvoidBottomInset: false,
-      appBar: GlassAppBar(
+      appBar: BAppBar(
         backgroundColor: backgroundColor,
         title: Text(widget.title),
         actions: [
@@ -976,16 +977,7 @@ class _TerminalStatusBanner extends StatelessWidget {
               ),
             ),
             if (state == _TerminalConnectionState.connecting)
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(AppRadius.md),
-                ),
-                child: LinearProgressIndicator(
-                  minHeight: 2,
-                  color: b.accent,
-                  backgroundColor: b.track,
-                ),
-              ),
+              const BProgress.indeterminate(height: 2),
           ],
         ),
       ),
