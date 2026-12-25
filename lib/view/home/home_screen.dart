@@ -9,6 +9,7 @@ import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/widgets/inline_message.dart';
 import 'package:pve_manager/data/models/pve_server_config.dart';
 import 'package:pve_manager/data/repositories/server_repository.dart';
+import 'package:pve_manager/data/repositories/snapshot_cache.dart';
 import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/view/dashboard/dashboard_screen.dart';
@@ -347,6 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       if (id != null) {
         await _repository.deleteServer(id);
+        await SnapshotCache.instance.clear(server.origin, server.username);
       }
     } on Object catch (error) {
       failure = error;

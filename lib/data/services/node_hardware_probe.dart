@@ -139,10 +139,12 @@ class NodeShellProbeTransport implements ProbeTransport {
     _subscription = _connection.socket.listen(
       _onMessage,
       onDone: () {
+        _ping.cancel();
         _failAuth(const ProbeException(ProbeFailure.closed));
         unawaited(_controller.close());
       },
       onError: (Object _) {
+        _ping.cancel();
         _failAuth(const ProbeException(ProbeFailure.closed));
         unawaited(_controller.close());
       },

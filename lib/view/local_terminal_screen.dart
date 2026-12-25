@@ -206,7 +206,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
       _socketSubscription = connection.socket.listen(
         _handleSocketMessage,
         onDone: () {
-          if (!_disposed) {
+          if (!_disposed &&
+              _connectionState != _TerminalConnectionState.disconnected) {
             _setConnectionState(
               _TerminalConnectionState.disconnected,
               l10n.terminalDisconnected,
@@ -214,7 +215,8 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
           }
         },
         onError: (Object error) {
-          if (!_disposed) {
+          if (!_disposed &&
+              _connectionState != _TerminalConnectionState.disconnected) {
             _setConnectionState(
               _TerminalConnectionState.disconnected,
               localizedError(l10n, error),

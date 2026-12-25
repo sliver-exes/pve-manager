@@ -254,7 +254,11 @@ class ProxmoxConsoleProxy {
         'origin': _origin.origin,
       },
       customClient: _httpClient,
+      compression: CompressionOptions.compressionOff,
     ).timeout(_timeout);
+    // Detects a half-open link (Wi-Fi/mobile handover) that noVNC would never
+    // notice on its own.
+    upstream.pingInterval = ProxmoxClient.terminalPingInterval;
     _sockets.add(upstream);
     WebSocket? downstream;
     final subscriptions = <StreamSubscription<dynamic>>[];
@@ -267,6 +271,7 @@ class ProxmoxConsoleProxy {
         request,
         protocolSelector: (offered) =>
             offered.contains(upstream.protocol) ? upstream.protocol : null,
+        compression: CompressionOptions.compressionOff,
       );
       _sockets.add(downstream);
       // Each message is handed to the target with addStream, which only
