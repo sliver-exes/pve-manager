@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/refresh/refresh_scheduler.dart';
@@ -122,6 +124,31 @@ void main() {
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await t.pump(const Duration(milliseconds: 1));
       expect(calls, 1);
+      s.stop();
+    });
+
+    testWidgets('never runs two ticks at once', (t) async {
+      var calls = 0;
+      final pending = Completer<bool>();
+      final s = RefreshScheduler(
+        interval: () => const Duration(seconds: 10),
+        onTick: () {
+          calls++;
+          return pending.future;
+        },
+        observeLifecycle: false,
+      )..start();
+      await t.pump(const Duration(seconds: 10));
+      expect(calls, 1);
+      s.pauseForBackground(true);
+      s.pauseForBackground(false);
+      await t.pump(const Duration(milliseconds: 1));
+      s.restart();
+      await t.pump(const Duration(seconds: 30));
+      expect(calls, 1);
+      pending.complete(true);
+      await t.pump(const Duration(seconds: 10));
+      expect(calls, 2);
       s.stop();
     });
 

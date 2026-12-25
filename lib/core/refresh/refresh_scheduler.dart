@@ -47,6 +47,7 @@ class RefreshScheduler with WidgetsBindingObserver {
   Timer? _timer;
   var _running = false;
   var _background = false;
+  var _inFlight = false;
   var _failures = 0;
   DateTime? _lastTick;
 
@@ -127,11 +128,20 @@ class RefreshScheduler with WidgetsBindingObserver {
       _schedule(nextDelay);
       return;
     }
+    if (_inFlight) {
+      return; // The running tick schedules the next one when it ends.
+    }
+    _inFlight = true;
     var ok = false;
     try {
       ok = await onTick();
     } on Object {
       ok = false;
+    } finally {
+      _inFlight = false;
+    }
+    if (!_running) {
+      return; // Stopped while the tick was running.
     }
     _lastTick = _now();
     _failures = ok ? 0 : _failures + 1;
