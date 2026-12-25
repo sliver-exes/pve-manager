@@ -200,6 +200,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       _extendedThermalState = null;
       _status = null;
       _history = null;
+      _historyGeneration++;
       _error = null;
       _statusFingerprint = 0;
       unawaited(_loadInitial());
@@ -251,9 +252,12 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     _detailsInFlight++;
     try {
       final timeframe = _timeframe;
+      // A tick that recovers from a failed first load must also bring the
+      // history, which is otherwise only fetched on mount.
+      final withHistory = history || _history == null;
       final results = await Future.wait<Object?>([
         widget.client.getNodeStatus(widget.node.name),
-        if (history) _fetchHistory(timeframe),
+        if (withHistory) _fetchHistory(timeframe),
       ]);
       final status = results[0] as NodeStatus;
       if (!mounted || generation != _detailGeneration) {
