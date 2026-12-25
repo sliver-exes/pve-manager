@@ -204,7 +204,7 @@ class _BLineChartState extends State<BLineChart>
       valueLabel: widget.valueLabelBuilder,
       textStyle: theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11),
       tooltipFill: b.surf2,
-      tooltipBorder: b.line,
+      tooltipBorder: chartBoundaryColor(b.surf, [b.line, b.fg3, b.fg3Text, b.fg2]),
       valueColor: b.fg,
       textScaler: MediaQuery.textScalerOf(context),
     );

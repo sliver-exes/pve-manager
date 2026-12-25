@@ -3,6 +3,7 @@ import 'dart:ui' show Color, Rect;
 import 'package:flutter/painting.dart' show TextStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/ui/charts/chart_data.dart';
+import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/charts/chart_painter.dart';
 
 void main() {
@@ -67,6 +68,23 @@ void main() {
     final mid = tweenChartLines(plot, [a], [b], 100, 0.5).single;
     final fromSnap = tweenChartLines(plot, snap, snap, 100, 0).single;
     expect(fromSnap.end.dy, closeTo(mid.end.dy, 1e-6));
+  });
+
+  test('the crosshair dashes are one path per plot size', () {
+    final cache = ChartCache();
+    final first = cache.dashPath(plot);
+    expect(identical(cache.dashPath(plot), first), isTrue);
+    expect(identical(cache.dashPath(const Rect.fromLTWH(40, 10, 300, 90)), first), isFalse);
+    final box = first.getBounds();
+    expect(box.top, plot.top);
+    expect(box.bottom, closeTo(plot.bottom - 1, 3.1));
+  });
+
+  test('the tooltip outline reaches 3:1 on both palettes', () {
+    for (final p in [BPalette.light, BPalette.dark]) {
+      final c = chartBoundaryColor(p.surf, [p.line, p.fg3, p.fg3Text, p.fg2]);
+      expect(chartContrast(c, p.surf), greaterThanOrEqualTo(3), reason: '$p');
+    }
   });
 
   test('paints are built once per style and series count', () {

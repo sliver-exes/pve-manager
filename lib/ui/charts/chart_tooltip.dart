@@ -7,7 +7,24 @@ import 'package:pve_manager/ui/charts/chart_data.dart';
 /// Tooltip text for one X, built once per index (cached by the crosshair
 /// painter) so pointer moves never lay out text twice for the same sample.
 class ChartTooltipLayout {
-  ChartTooltipLayout._(this.header, this.rows);
+  ChartTooltipLayout._(this.header, this.rows, Color fill, Color border)
+    : _fill = Paint()..color = fill,
+      _border = Paint()
+        ..color = border
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+      _keys = [
+        for (final r in rows)
+          Paint()
+            ..color = r.color
+            ..strokeWidth = 2
+            ..strokeCap = StrokeCap.round,
+      ];
+
+  // Built once with the layout; the layout is rebuilt when a colour changes.
+  final Paint _fill;
+  final Paint _border;
+  final List<Paint> _keys;
 
   final TextPainter? header;
   final List<ChartTooltipRow> rows;
@@ -22,6 +39,8 @@ class ChartTooltipLayout {
     required TextStyle base,
     required Color valueColor,
     required Color nameColor,
+    required Color fill,
+    required Color border,
     TextScaler textScaler = TextScaler.noScaling,
   }) {
     TextPainter text(String s, TextStyle style) => TextPainter(
@@ -57,7 +76,7 @@ class ChartTooltipLayout {
         ),
       );
     }
-    return ChartTooltipLayout._(header, rows);
+    return ChartTooltipLayout._(header, rows, fill, border);
   }
 
   static const double _pad = 8;
@@ -77,13 +96,7 @@ class ChartTooltipLayout {
   }
 
   /// Draws the box near [anchor] (the crosshair x), kept inside [bounds].
-  void paint(
-    Canvas canvas,
-    Rect bounds,
-    double anchor, {
-    required Color fill,
-    required Color border,
-  }) {
+  void paint(Canvas canvas, Rect bounds, double anchor) {
     final s = size;
     var left = anchor + 12;
     if (left + s.width > bounds.right) {
@@ -92,25 +105,18 @@ class ChartTooltipLayout {
     left = left.clamp(bounds.left, math.max(bounds.left, bounds.right - s.width));
     final box = Rect.fromLTWH(left, bounds.top + 4, s.width, s.height);
     final rrect = RRect.fromRectAndRadius(box, const Radius.circular(8));
-    canvas.drawRRect(rrect, Paint()..color = fill);
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..color = border
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
+    canvas
+      ..drawRRect(rrect, _fill)
+      ..drawRRect(rrect, _border);
     var y = box.top + _pad;
     header?.paint(canvas, Offset(box.left + _pad, y));
     y += (header?.height ?? 0) + (header == null ? 0 : _rowGap);
-    for (final r in rows) {
+    for (var i = 0; i < rows.length; i++) {
+      final r = rows[i];
       canvas.drawLine(
         Offset(box.left + _pad, y + r.height / 2),
         Offset(box.left + _pad + _keyWidth, y + r.height / 2),
-        Paint()
-          ..color = r.color
-          ..strokeWidth = 2
-          ..strokeCap = StrokeCap.round,
+        _keys[i],
       );
       var x = box.left + _pad + _keyWidth + _gap;
       r.value.paint(canvas, Offset(x, y));
