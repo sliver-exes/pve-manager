@@ -11,8 +11,6 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private var activeToast: Toast? = null
-    private var consoleResult: MethodChannel.Result? = null
-    private var secureWindow = false
     private var linksChannel: MethodChannel? = null
     private var initialLink: String? = null
 
@@ -38,6 +36,14 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestHighRefreshRate()
+        // A recreated activity starts without the flag; ConsoleState still has
+        // the last value Dart sent, so there is no unprotected first frame.
+        if (ConsoleState.secure) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
+            )
+        }
     }
 
     override fun onResume() {
@@ -102,7 +108,8 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
-            secureWindow = call.argument<Boolean>("secure") == true
+            val secureWindow = call.argument<Boolean>("secure") == true
+            ConsoleState.setSecure(applicationContext, secureWindow)
             if (secureWindow) {
                 window.setFlags(
                     WindowManager.LayoutParams.FLAG_SECURE,
@@ -137,14 +144,14 @@ class MainActivity : FlutterFragmentActivity() {
                 result.error("INVALID_ARGUMENT", invalidArgumentsMessage, null)
                 return@setMethodCallHandler
             }
-            if (consoleResult != null) {
+            if (ConsoleState.isOpen) {
                 result.error("CONSOLE_BUSY", "A console is already open.", null)
                 return@setMethodCallHandler
             }
 
             val intent = Intent(this, RemoteConsoleActivity::class.java).apply {
                 putExtra(RemoteConsoleActivity.EXTRA_TITLE, title)
-                putExtra(RemoteConsoleActivity.EXTRA_SECURE, secureWindow)
+                putExtra(RemoteConsoleActivity.EXTRA_SECURE, ConsoleState.secure)
                 putExtra(RemoteConsoleActivity.EXTRA_URL, url)
                 putExtra(RemoteConsoleActivity.EXTRA_COOKIE_DOMAIN, cookieDomain)
                 putExtra(RemoteConsoleActivity.EXTRA_AUTH_COOKIE, authCookie)
@@ -182,12 +189,13 @@ class MainActivity : FlutterFragmentActivity() {
                     call.argument<String>("consoleHost")
                 )
             }
-            consoleResult = result
+            // RemoteConsoleActivity completes this from its onDestroy, so the
+            // result survives MainActivity being recreated meanwhile.
+            ConsoleState.begin(result)
             try {
-                startActivityForResult(intent, CONSOLE_REQUEST_CODE)
+                startActivity(intent)
             } catch (error: Exception) {
-                consoleResult = null
-                result.error("CONSOLE_OPEN_FAILED", error.message, null)
+                ConsoleState.fail("CONSOLE_OPEN_FAILED", error.message)
             }
         }
 
@@ -272,23 +280,12 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
-        consoleResult?.error("CONSOLE_CLOSED", "Console host activity closed.", null)
-        consoleResult = null
         activeToast?.cancel()
         activeToast = null
         super.onDestroy()
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == CONSOLE_REQUEST_CODE) {
-            consoleResult?.success(null)
-            consoleResult = null
-        }
-    }
-
     companion object {
-        private const val CONSOLE_REQUEST_CODE = 401
         private const val MAX_SHARE_CHARS = 100_000
     }
 }

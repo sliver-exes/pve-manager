@@ -2,7 +2,9 @@ package com.canary233.PVEManager
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.net.Uri
 import android.net.http.SslCertificate
@@ -58,15 +60,33 @@ class RemoteConsoleActivity : Activity() {
     private var cookieUrls: List<String> = emptyList()
     private var cookieName = "PVEAuthCookie"
 
-    @SuppressLint("SetJavaScriptEnabled")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        requestWindowFeature(Window.FEATURE_NO_TITLE)
-        if (intent.getBooleanExtra(EXTRA_SECURE, false)) {
+    private val secureReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            applySecure(ConsoleState.secure)
+        }
+    }
+
+    private fun applySecure(secure: Boolean) {
+        if (secure) {
             window.setFlags(
                 WindowManager.LayoutParams.FLAG_SECURE,
                 WindowManager.LayoutParams.FLAG_SECURE
             )
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestWindowFeature(Window.FEATURE_NO_TITLE)
+        applySecure(intent.getBooleanExtra(EXTRA_SECURE, false) || ConsoleState.secure)
+        val secureFilter = IntentFilter(ConsoleState.ACTION_SECURE_CHANGED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(secureReceiver, secureFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(secureReceiver, secureFilter)
         }
 
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "Console"
@@ -629,6 +649,7 @@ class RemoteConsoleActivity : Activity() {
             backCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
         }
         backCallback = null
+        unregisterReceiver(secureReceiver)
         for (view in webViews.toList()) {
             content.removeView(view)
             releaseWebView(view)
@@ -642,6 +663,7 @@ class RemoteConsoleActivity : Activity() {
             flush()
         }
         super.onDestroy()
+        ConsoleState.finish()
     }
 
     private fun showError(message: String) {
