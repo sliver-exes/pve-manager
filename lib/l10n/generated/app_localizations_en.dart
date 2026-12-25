@@ -1674,4 +1674,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get convertAction => 'Convert';
+
+  @override
+  String get terminalKeySlash => 'Slash';
+
+  @override
+  String get terminalKeyPipe => 'Vertical bar';
+
+  @override
+  String get terminalKeyUp => 'Up arrow';
+
+  @override
+  String get terminalKeyDown => 'Down arrow';
+
+  @override
+  String get terminalKeyLeft => 'Left arrow';
+
+  @override
+  String get terminalKeyRight => 'Right arrow';
+
+  @override
+  String get terminalKeyPageUp => 'Page up';
+
+  @override
+  String get terminalKeyPageDown => 'Page down';
+
+  @override
+  String get terminalKeyHome => 'Home';
+
+  @override
+  String get terminalKeyEnd => 'End';
+
+  @override
+  String get terminalKeyFocusKeyboard => 'Show keyboard';
+
+  @override
+  String get terminalKeyToggleKeyboard => 'Show or hide keyboard';
+
+  @override
+  String get terminalMoreActions => 'More actions';
 }

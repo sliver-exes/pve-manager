@@ -1018,15 +1018,18 @@ class TerminalExtraKeysBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    Widget key(String label, TerminalSpecialKey k) =>
+    final l10n = context.l10n;
+    Widget key(String label, TerminalSpecialKey k, [String? spoken]) =>
         TerminalShortcutTile.button(
           key: Key('extraKey_$label'),
           label: label,
+          semanticLabel: spoken,
           onPressed: () => onKey(k),
         );
-    Widget text(String label) => TerminalShortcutTile.button(
+    Widget text(String label, [String? spoken]) => TerminalShortcutTile.button(
       key: Key('extraKey_$label'),
       label: label,
+      semanticLabel: spoken,
       onPressed: () => onText(label),
     );
     Widget sticky(String label, StickyState state, VoidCallback onTap) =>
@@ -1034,6 +1037,7 @@ class TerminalExtraKeysBar extends StatelessWidget {
           key: Key('extraKey_$label'),
           label: label,
           active: state != StickyState.off,
+          toggle: true,
           onPressed: onTap,
         );
 
@@ -1051,14 +1055,15 @@ class TerminalExtraKeysBar extends StatelessWidget {
           _TerminalShortcutRow(
             children: [
               key('ESC', TerminalSpecialKey.escape),
-              text('/'),
-              text('|'),
-              key('HOME', TerminalSpecialKey.home),
-              key('↑', TerminalSpecialKey.arrowUp),
-              key('END', TerminalSpecialKey.end),
-              key('PGUP', TerminalSpecialKey.pageUp),
+              text('/', l10n.terminalKeySlash),
+              text('|', l10n.terminalKeyPipe),
+              key('HOME', TerminalSpecialKey.home, l10n.terminalKeyHome),
+              key('↑', TerminalSpecialKey.arrowUp, l10n.terminalKeyUp),
+              key('END', TerminalSpecialKey.end, l10n.terminalKeyEnd),
+              key('PGUP', TerminalSpecialKey.pageUp, l10n.terminalKeyPageUp),
               TerminalShortcutTile.button(
                 label: 'FN',
+                semanticLabel: l10n.terminalKeyFocusKeyboard,
                 onPressed: onFocusKeyboard,
               ),
             ],
@@ -1068,12 +1073,13 @@ class TerminalExtraKeysBar extends StatelessWidget {
               key('TAB', TerminalSpecialKey.tab),
               sticky('CTRL', ctrl, onToggleCtrl),
               sticky('ALT', alt, onToggleAlt),
-              key('←', TerminalSpecialKey.arrowLeft),
-              key('↓', TerminalSpecialKey.arrowDown),
-              key('→', TerminalSpecialKey.arrowRight),
-              key('PGDN', TerminalSpecialKey.pageDown),
+              key('←', TerminalSpecialKey.arrowLeft, l10n.terminalKeyLeft),
+              key('↓', TerminalSpecialKey.arrowDown, l10n.terminalKeyDown),
+              key('→', TerminalSpecialKey.arrowRight, l10n.terminalKeyRight),
+              key('PGDN', TerminalSpecialKey.pageDown, l10n.terminalKeyPageDown),
               TerminalShortcutTile.icon(
                 icon: Icons.keyboard_alt_rounded,
+                semanticLabel: l10n.terminalKeyToggleKeyboard,
                 onPressed: onToggleKeyboard,
               ),
             ],

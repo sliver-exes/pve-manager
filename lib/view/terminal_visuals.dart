@@ -188,19 +188,29 @@ class TerminalShortcutTile extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.active = false,
+    this.semanticLabel,
+    this.toggle = false,
   }) : icon = null;
 
   const TerminalShortcutTile.icon({
     super.key,
     required this.icon,
     required this.onPressed,
+    required this.semanticLabel,
   }) : label = null,
-       active = false;
+       active = false,
+       toggle = false;
 
   final String? label;
   final IconData? icon;
   final VoidCallback? onPressed;
   final bool active;
+
+  /// What a screen reader announces; defaults to [label].
+  final String? semanticLabel;
+
+  /// Ctrl/Alt: [active] is also exposed as the toggled state.
+  final bool toggle;
 
   @override
   State<TerminalShortcutTile> createState() => _TerminalShortcutTileState();
@@ -257,7 +267,14 @@ class _TerminalShortcutTileState extends State<TerminalShortcutTile> {
             active: widget.active,
           );
 
-    return Material(
+    return Semantics(
+      button: true,
+      enabled: widget.onPressed != null,
+      label: widget.semanticLabel ?? widget.label,
+      toggled: widget.toggle ? widget.active : null,
+      excludeSemantics: true,
+      onTap: widget.onPressed == null ? null : _tap,
+      child: Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: widget.onPressed == null ? null : _tap,
@@ -281,6 +298,6 @@ class _TerminalShortcutTileState extends State<TerminalShortcutTile> {
                 ),
         ),
       ),
-    );
+    ));
   }
 }

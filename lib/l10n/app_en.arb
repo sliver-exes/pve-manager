@@ -911,5 +911,18 @@
       }
     }
   },
-  "convertAction": "Convert"
+  "convertAction": "Convert",
+  "terminalKeySlash": "Slash",
+  "terminalKeyPipe": "Vertical bar",
+  "terminalKeyUp": "Up arrow",
+  "terminalKeyDown": "Down arrow",
+  "terminalKeyLeft": "Left arrow",
+  "terminalKeyRight": "Right arrow",
+  "terminalKeyPageUp": "Page up",
+  "terminalKeyPageDown": "Page down",
+  "terminalKeyHome": "Home",
+  "terminalKeyEnd": "End",
+  "terminalKeyFocusKeyboard": "Show keyboard",
+  "terminalKeyToggleKeyboard": "Show or hide keyboard",
+  "terminalMoreActions": "More actions"
 }

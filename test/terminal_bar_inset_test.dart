@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/terminal/terminal_keys.dart';
+import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/local_terminal_screen.dart';
 import 'package:pve_manager/view/terminal_visuals.dart';
 
 /// Mirrors how LocalTerminalScreen places the bar: Scaffold without
 /// resize, bar Positioned at bottom = navPad (keyboard closed).
 Widget _host(double navPad) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   home: MediaQuery(
     data: MediaQueryData(
       size: const Size(400, 800),
