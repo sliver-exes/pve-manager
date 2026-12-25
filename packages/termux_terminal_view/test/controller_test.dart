@@ -37,6 +37,77 @@ void main() {
         );
   }
 
+  test('pending output before attach is capped, oldest dropped', () async {
+    const cap = TermuxTerminalController.maxPendingBytes;
+    controller.write(Uint8List(cap ~/ 2)..fillRange(0, cap ~/ 2, 1));
+    controller.write(Uint8List(cap ~/ 2)..fillRange(0, cap ~/ 2, 2));
+    controller.write(Uint8List.fromList([3, 3, 3]));
+    controller.attachChannel(channel);
+    await pumpEventQueue();
+    final sent = calls.where((c) => c.method == 'write').toList();
+    final total = sent.fold<int>(
+      0,
+      (n, c) => n + (c.arguments as Uint8List).length,
+    );
+    expect(total, cap);
+    // The newest bytes survive, the oldest were cut.
+    expect(sent.last.arguments, Uint8List.fromList([3, 3, 3]));
+    expect((sent.first.arguments as Uint8List).first, 1);
+    expect((sent.first.arguments as Uint8List).length, cap ~/ 2 - 3);
+  });
+
+  test('one chunk over the cap keeps only its tail', () async {
+    const cap = TermuxTerminalController.maxPendingBytes;
+    final big = Uint8List(cap + 10)..fillRange(0, cap + 10, 7);
+    controller.write(big);
+    controller.attachChannel(channel);
+    await pumpEventQueue();
+    expect((calls.single.arguments as Uint8List).length, cap);
+  });
+
+  test('with a session id, output while detached goes to the kept session', () async {
+    final sessions = MethodChannel(
+      '${TermuxTerminalController.viewType}/sessions',
+    );
+    final sessionCalls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(sessions, (call) async {
+          sessionCalls.add(call);
+          return true;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(sessions, null),
+    );
+    final kept = TermuxTerminalController(sessionId: 'console-1');
+    kept.attachChannel(channel);
+    kept.detachView();
+    kept.write(Uint8List.fromList([1]));
+    kept.write(Uint8List.fromList([2]));
+    await pumpEventQueue();
+    expect(sessionCalls.map((c) => c.method), ['write', 'write']);
+    expect((sessionCalls.first.arguments as Map)['id'], 'console-1');
+    // A new view takes over; later writes keep their order after the queued ones.
+    kept.attachChannel(channel);
+    kept.write(Uint8List.fromList([3]));
+    await pumpEventQueue();
+    expect(calls.where((c) => c.method == 'write').single.arguments,
+        Uint8List.fromList([3]));
+    kept.dispose();
+    await pumpEventQueue();
+    expect(sessionCalls.last.method, 'release');
+  });
+
+  test('without a session id, output while detached is buffered', () async {
+    controller.attachChannel(channel);
+    controller.detachView();
+    controller.write(Uint8List.fromList([9]));
+    expect(calls, isEmpty);
+    controller.attachChannel(channel);
+    await pumpEventQueue();
+    expect(calls.single.arguments, Uint8List.fromList([9]));
+  });
+
   test('write buffers until attached, then flushes in order', () async {
     controller.write(Uint8List.fromList([1, 2]));
     controller.write(Uint8List.fromList([3]));

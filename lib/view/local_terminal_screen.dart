@@ -65,6 +65,17 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   late final TerminalSurface _surface;
   late final TerminalIo _io;
 
+  static int _consoleCounter = 0;
+
+  /// Console id of this screen: what it connects to plus a counter, so a
+  /// second screen on the same guest never shares an emulator with this one
+  /// (each connection is its own shell).
+  String _consoleId() {
+    final target = widget._guest?.id ?? widget._node ?? 'console';
+    final serial = widget.serialPort ?? '';
+    return 'console:$target:$serial:${_consoleCounter++}';
+  }
+
   ProxmoxTerminalConnection? _connection;
   StreamSubscription<dynamic>? _socketSubscription;
   Timer? _pingTimer;
@@ -94,7 +105,10 @@ class _LocalTerminalScreenState extends State<LocalTerminalScreen> {
   @override
   void initState() {
     super.initState();
-    _surface = createTerminalSurface(scrollback: terminalScrollbackDefault);
+    _surface = createTerminalSurface(
+      scrollback: terminalScrollbackDefault,
+      sessionId: _consoleId(),
+    );
     // A surface that zooms by itself (Termux) reports the new size here.
     _fontSizeSub = _surface.fontSizeChanges.listen((size) {
       if (mounted) {

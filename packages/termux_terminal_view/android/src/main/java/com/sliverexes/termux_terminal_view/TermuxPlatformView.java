@@ -60,6 +60,8 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
     private final FlutterPlugin.FlutterAssets assets;
     private final TerminalView view;
     private final RemoteTerminalSession session;
+    /** Set when the session is kept across views (see {@link SessionRegistry}). */
+    @Nullable private final String sessionId;
 
     private float density;
     private float fontSizeDp = 13f;
@@ -83,7 +85,13 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         if (params != null && params.get("scrollback") instanceof Number) {
             scrollback = ((Number) params.get("scrollback")).intValue();
         }
-        session = new RemoteTerminalSession(scrollback, this, this);
+        sessionId = params != null && params.get("sessionId") instanceof String
+            ? (String) params.get("sessionId") : null;
+        if (sessionId != null) {
+            session = SessionRegistry.acquire(sessionId, this, scrollback, this, this).session;
+        } else {
+            session = new RemoteTerminalSession(scrollback, this, this);
+        }
 
         view = new TerminalView(context, null);
         view.setFocusable(true);
@@ -416,7 +424,12 @@ final class TermuxPlatformView implements PlatformView, MethodChannel.MethodCall
         disposed = true;
         channel.setMethodCallHandler(null);
         view.setTerminalCursorBlinkerState(false, false);
-        session.finishIfRunning();
+        if (sessionId != null) {
+            // The emulator stays for the next view with this id; Dart releases it.
+            SessionRegistry.detach(sessionId, this);
+        } else {
+            session.finishIfRunning();
+        }
     }
 
     // ----- TerminalSessionClient ----------------------------------------------------------------

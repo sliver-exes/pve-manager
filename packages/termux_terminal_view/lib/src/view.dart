@@ -52,7 +52,11 @@ class _TermuxTerminalViewState extends State<TermuxTerminalView> {
             id: params.id,
             viewType: TermuxTerminalController.viewType,
             layoutDirection: TextDirection.ltr,
-            creationParams: widget.controller.creationParams(),
+            creationParams: {
+              ...widget.controller.creationParams(),
+              if (widget.controller.sessionId != null)
+                'sessionId': widget.controller.sessionId,
+            },
             creationParamsCodec: const StandardMessageCodec(),
             onFocus: () => params.onFocusChanged(true),
           )

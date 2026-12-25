@@ -64,7 +64,10 @@ v0.118.3):
     while scrolled up the viewport follows the rows that scrolled into history, and
     typing (inputCodePoint, handleKeyCode, IME text) snaps to the bottom. Marked
     "PATCH".
- 7. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+ 7. Added (not Termux code, MIT): SessionRegistry (com.sliverexes.termux_terminal_view)
+    keeps a RemoteTerminalSession per console id while its view is gone, and
+    RemoteTerminalSession caps the output it holds before the emulator exists
+    at 1 MiB (oldest dropped, one log line). Also: terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 

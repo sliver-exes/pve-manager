@@ -19,8 +19,12 @@ import 'package:xterm/xterm.dart' show TerminalTheme;
 /// Reference: Termiux's `lib/terminal/termux_glue.dart` (same package, same
 /// font and colour mapping).
 class TermuxSurface implements TerminalSurface {
-  TermuxSurface({int scrollback = terminalScrollbackDefault})
+  TermuxSurface({int scrollback = terminalScrollbackDefault, String? sessionId})
     : _controller = TermuxTerminalController(
+        // The native emulator is kept per console id, so building the view
+        // again (remount, re-parenting) re-attaches it instead of starting an
+        // empty one. Released in dispose.
+        sessionId: sessionId,
         // BEL flashes the view; vibration is opt-in (applyBell).
         config: TermuxTerminalConfig(
           scrollback: scrollback,
@@ -42,8 +46,8 @@ class TermuxSurface implements TerminalSurface {
   /// The platform view only exists on Android.
   static bool get isAvailable => !kIsWeb && Platform.isAndroid;
 
-  static TerminalSurface create({required int scrollback}) =>
-      TermuxSurface(scrollback: scrollback);
+  static TerminalSurface create({required int scrollback, String? sessionId}) =>
+      TermuxSurface(scrollback: scrollback, sessionId: sessionId);
 
   final TermuxTerminalController _controller;
   final List<StreamSubscription<Object?>> _subs = [];
