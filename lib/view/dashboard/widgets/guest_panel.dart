@@ -151,6 +151,9 @@ class _GuestPanelState extends State<GuestPanel> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final allGuests = widget.guests;
+    final liveIds = {for (final g in allGuests) g.id};
+    _rowCache.removeWhere((id, _) => !liveIds.contains(id));
+    _latest.removeWhere((id, _) => !liveIds.contains(id));
     if (allGuests.isEmpty) {
       return SliverToBoxAdapter(
         child: EmptyState(text: l10n.noGuests, icon: Icons.dns_rounded),
@@ -373,7 +376,11 @@ class _GuestPanelState extends State<GuestPanel> {
   /// so Flutter skips rebuilding it (150 guests used to rebuild every tick).
   final _rowCache = <String, (String, Widget)>{};
 
+  /// Newest resource per id, so a cached tile's tap hands over fresh data.
+  final _latest = <String, PveResource>{};
+
   Widget _row(PveResource guest) {
+    _latest[guest.id] = guest;
     final selected = guest.id == widget.selectedGuestId;
     final sig =
         '${guest.name}|${guest.type}|${guest.vmid}|${guest.node}|${guest.pool}'
@@ -386,7 +393,7 @@ class _GuestPanelState extends State<GuestPanel> {
       key: ValueKey('guest-${guest.id}'),
       guest: guest,
       selected: selected,
-      onTap: () => widget.onSelect(guest),
+      onTap: () => widget.onSelect(_latest[guest.id] ?? guest),
     );
     _rowCache[guest.id] = (sig, row);
     return row;

@@ -59,4 +59,33 @@ void main() {
     expect(find.byType(BRow), findsOneWidget);
     expect(find.text('vm100'), findsNothing);
   });
+
+  testWidgets('a cached row selects the newest resource on tap', (
+    tester,
+  ) async {
+    PveResource? picked;
+    Widget host(PveResource g) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('en'),
+      home: Scaffold(
+        body: CustomScrollView(
+          slivers: [GuestPanel(guests: [g], onSelect: (r) => picked = r)],
+        ),
+      ),
+    );
+    PveResource withCpu(double cpu) => PveResource.fromJson({
+      'type': 'qemu',
+      'vmid': 100,
+      'name': 'vm100',
+      'node': 'n1',
+      'status': 'running',
+      'cpu': cpu,
+    });
+
+    await tester.pumpWidget(host(withCpu(0.1)));
+    await tester.pumpWidget(host(withCpu(0.9)));
+    await tester.tap(find.byType(BRow).first);
+    expect(picked?.cpu, 0.9);
+  });
 }
