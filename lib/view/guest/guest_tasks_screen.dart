@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
 import 'package:pve_manager/core/theme/app_tokens.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
+import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/empty_state.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
-import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/data/models/node_task.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
 
 /// UPID of a guest task carries `:<vmid>:` after the process id.
@@ -84,33 +85,34 @@ class _GuestTasksScreenState extends State<GuestTasksScreen> {
               ),
             );
           }
-          return ListView.separated(
+          return ListView.builder(
             padding: const EdgeInsets.all(AppSpace.lg),
             itemCount: tasks.length,
-            separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
             itemBuilder: (context, i) {
               final task = tasks[i];
-              return AppSection(
-                child: ListTile(
-                  key: Key('guestTask-${task.upid}'),
-                  leading: Icon(
-                    task.isRunning
-                        ? Icons.autorenew_rounded
-                        : Icons.assignment_rounded,
-                  ),
-                  title: Text(task.type),
-                  subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),
-                  trailing: StatusPill(
-                    status: task.isRunning ? 'running' : task.status,
-                  ),
-                  onLongPress: () => copyToClipboard(context, task.upid),
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => TaskLogScreen(
-                        client: widget.client,
-                        node: widget.guest.node,
-                        task: task,
-                      ),
+              final status = task.isRunning ? 'running' : task.status;
+              final color = switch (status) {
+                'running' || 'OK' => GlassStatusColors.running,
+                final String w when w.startsWith('WARNINGS') =>
+                  GlassStatusColors.warning,
+                _ => GlassStatusColors.error,
+              };
+              return BRow(
+                key: Key('guestTask-${task.upid}'),
+                leading: BStatusDot(color: color),
+                title: Text(task.type),
+                subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),
+                trailing: Text(
+                  localizedStatus(l10n, status),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                onLongPress: () => copyToClipboard(context, task.upid),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TaskLogScreen(
+                      client: widget.client,
+                      node: widget.guest.node,
+                      task: task,
                     ),
                   ),
                 ),

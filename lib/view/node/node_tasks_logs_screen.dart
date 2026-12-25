@@ -2,20 +2,32 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
-import 'package:pve_manager/core/ui/app_section.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/scroll_padding.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/utils/formatters.dart';
 import 'package:pve_manager/core/widgets/copyable_text.dart';
 import 'package:pve_manager/core/widgets/error_state.dart';
-import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/data/models/node_log_entry.dart';
 import 'package:pve_manager/data/models/node_task.dart';
+import 'package:pve_manager/data/models/paged_result.dart';
 import 'package:pve_manager/data/models/pve_node.dart';
 import 'package:pve_manager/data/repositories/app_settings_repository.dart';
+import 'package:pve_manager/data/services/proxmox_api_exception.dart';
 import 'package:pve_manager/data/services/proxmox_client.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_status_dot.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
+
+/// Most log entries kept in memory; paging stops once the list is this long.
+const int kLogEntryCap = 2000;
+
+// Old PVE versions answer 404/501 for a route they do not have.
+bool _journalMissing(Object error) =>
+    error is ProxmoxApiException &&
+    error.code == ProxmoxErrorCode.requestFailed &&
+    (error.values['statusCode'] == 404 || error.values['statusCode'] == 501);
 
 class NodeTasksLogsScreen extends StatefulWidget {
   const NodeTasksLogsScreen({
@@ -42,6 +54,8 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
   int _tasksStart = 0;
   bool _failedOnly = false;
   int? _logsNextStart;
+  String? _logsCursor;
+  bool _useSyslog = false;
   bool _tasksLoading = false;
   bool _logsLoading = false;
   bool _tasksHasMore = false;
@@ -165,14 +179,39 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     }
   }
 
+  Future<PagedResult<NodeLogEntry>> _fetchLogs(
+    ProxmoxClient client, {
+    required bool reset,
+  }) async {
+    final node = widget.node.name;
+    if (!_useSyslog) {
+      try {
+        return await client
+            .getNodeJournal(
+              node,
+              endCursor: reset ? null : _logsCursor,
+            )
+            .timeout(_logLoadTimeout);
+      } on Object catch (error) {
+        // Keep the syslog as the fallback for PVE without the journal route.
+        if (!reset || !_journalMissing(error)) {
+          rethrow;
+        }
+        _useSyslog = true;
+      }
+    }
+    return client
+        .getNodeSyslog(node, start: reset ? null : _logsNextStart)
+        .timeout(_logLoadTimeout);
+  }
+
   Future<void> _loadLogs({bool reset = false}) async {
     if (_logsLoading) {
       return;
     }
 
     final loadId = ++_logsLoadId;
-    final start = reset ? null : _logsNextStart;
-    if (!reset && start == null) {
+    if (!reset && _logsCursor == null && _logsNextStart == null) {
       return;
     }
     _logsClient?.close();
@@ -183,6 +222,7 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
       if (reset) {
         _logs = null;
         _logsNextStart = null;
+        _logsCursor = null;
         _logsHasMore = false;
       }
     });
@@ -191,16 +231,22 @@ class _NodeTasksLogsScreenState extends State<NodeTasksLogsScreen>
     try {
       client = widget.client.forkSession();
       _logsClient = client;
-      final result = await client
-          .getNodeSyslog(widget.node.name, start: start)
-          .timeout(_logLoadTimeout);
+      final result = await _fetchLogs(client, reset: reset);
       if (!mounted || loadId != _logsLoadId) {
         return;
       }
       setState(() {
-        _logs = <NodeLogEntry>[if (!reset) ...?_logs, ...result.items];
+        var logs = <NodeLogEntry>[if (!reset) ...?_logs, ...result.items];
+        var more = result.hasMore;
+        if (logs.length >= kLogEntryCap) {
+          // Drop the oldest page and stop paging further back.
+          logs = logs.sublist(0, kLogEntryCap);
+          more = false;
+        }
+        _logs = logs;
         _logsNextStart = result.nextStart;
-        _logsHasMore = result.hasMore;
+        _logsCursor = result.nextCursor;
+        _logsHasMore = more;
         _logsLoading = false;
       });
     } on Object catch (error) {
@@ -522,34 +568,42 @@ class _TaskList extends StatelessWidget {
         Expanded(
           child: tasks.isEmpty
               ? Center(child: Text(emptyText))
-              : ListView.separated(
+              : ListView.builder(
                   padding: pageScrollPadding(context),
                   itemCount: tasks.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final task = tasks[index];
-                    return AppSection(
-                      child: ListTile(
-                        onTap: () => onOpen(task),
-                        onLongPress: () => copyToClipboard(context, task.upid),
-                        leading: Icon(
-                          task.isRunning
-                              ? Icons.autorenew_rounded
-                              : Icons.assignment_rounded,
-                        ),
-                        title: Text(task.type),
-                        subtitle: Text(
-                          '${task.user} · ${timestamp(task.startTime)}',
-                        ),
-                        trailing: StatusPill(
-                          status: task.isRunning ? 'running' : task.status,
-                        ),
-                      ),
-                    );
-                  },
+                  itemBuilder: (context, index) =>
+                      _TaskRow(task: tasks[index], onOpen: onOpen),
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _TaskRow extends StatelessWidget {
+  const _TaskRow({required this.task, required this.onOpen});
+
+  final NodeTask task;
+  final ValueChanged<NodeTask> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = task.isRunning ? 'running' : task.status;
+    final color = switch (status) {
+      'running' || 'OK' => GlassStatusColors.running,
+      final String w when w.startsWith('WARNINGS') => GlassStatusColors.warning,
+      _ => GlassStatusColors.error,
+    };
+    return BRow(
+      onTap: () => onOpen(task),
+      onLongPress: () => copyToClipboard(context, task.upid),
+      leading: BStatusDot(color: color),
+      title: Text(task.type),
+      subtitle: Text('${task.user} · ${timestamp(task.startTime)}'),
+      trailing: Text(
+        localizedStatus(context.l10n, status),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
     );
   }
 }
@@ -561,19 +615,20 @@ class _LogList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final base = Theme.of(context).textTheme.bodySmall!.copyWith(
+      fontFamily: kMonoFamily,
+    );
     return SelectionArea(
-      child: ListView.separated(
+      child: ListView.builder(
         padding: pageScrollPadding(context),
         itemCount: logs.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final log = logs[index];
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
               log.text,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontFamily: 'monospace',
+              style: base.copyWith(
                 color: switch (log.severity) {
                   LogSeverity.error => GlassStatusColors.error,
                   LogSeverity.warning => GlassStatusColors.warning,

@@ -996,6 +996,54 @@ class ProxmoxClient {
     return _getNodeSyslogPage(node, end: start, limit: limit);
   }
 
+  /// Reads [limit] journal lines, newest page first, newest line first.
+  ///
+  /// Parameters are those of `GET /nodes/{node}/journal` in pve-manager
+  /// (PVE/API2/Nodes.pm): `lastentries` limits the page to the last N lines and
+  /// `endcursor` ends it before the given cursor. The data array is
+  /// `[firstCursor, line..., lastCursor]` (mini-journalreader `-j`), so the
+  /// first element is the cursor to pass as [endCursor] for the next older
+  /// page. A page shorter than [limit] is the start of the journal.
+  Future<PagedResult<NodeLogEntry>> getNodeJournal(
+    String node, {
+    String? endCursor,
+    int limit = 100,
+  }) async {
+    final body = await _request(
+      'GET',
+      '/nodes/$node/journal',
+      queryParameters: {
+        'lastentries': '$limit',
+        'endcursor': ?endCursor,
+      },
+    );
+    final data = body['data'];
+    if (data is! List) {
+      throw const ProxmoxApiException(
+        ProxmoxErrorCode.apiFormatInvalid,
+        values: {'statusCode': 200},
+      );
+    }
+    final strings = data.map((e) => e.toString()).toList();
+    if (strings.length < 2) {
+      return const PagedResult<NodeLogEntry>(
+        items: <NodeLogEntry>[],
+        hasMore: false,
+      );
+    }
+    final lines = strings.sublist(1, strings.length - 1);
+    final items = <NodeLogEntry>[
+      for (var i = lines.length - 1; i >= 0; i--)
+        NodeLogEntry.fromJournalLine(lines[i], lines.length - i),
+    ];
+    final more = lines.length >= limit;
+    return PagedResult<NodeLogEntry>(
+      items: items,
+      hasMore: more,
+      nextCursor: more ? strings.first : null,
+    );
+  }
+
   Future<PagedResult<NodeLogEntry>> _getLatestNodeSyslog(
     String node, {
     required int limit,
