@@ -105,6 +105,7 @@ class ProxmoxClient {
   DateTime? _ticketIssuedAt;
   Future<bool>? _sessionRefresh;
   bool _apiTokenAuthenticated = false;
+  bool _closed = false;
   final Map<String, _Timed<NodeThermalState>> _nodeThermalStateCache =
       <String, _Timed<NodeThermalState>>{};
   final Map<String, Future<NodeThermalState>> _nodeThermalStateRequests =
@@ -129,7 +130,7 @@ class ProxmoxClient {
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
-      usesApiToken ? _apiTokenAuthenticated : _ticket != null;
+      !_closed && (usesApiToken ? _apiTokenAuthenticated : _ticket != null);
   String get host => Uri.parse(origin).host;
   String get _configuredUserId =>
       username.contains('@') ? username : '$username@$realm';
@@ -1529,6 +1530,11 @@ class ProxmoxClient {
   }
 
   void close() {
+    _closed = true;
+    _ticket = null;
+    _csrfToken = null;
+    _ticketIssuedAt = null;
+    _apiTokenAuthenticated = false;
     _nodeThermalStateCache.clear();
     _guestDiskUsageCache.clear();
     _httpClient.close(force: true);
@@ -1561,6 +1567,9 @@ class ProxmoxClient {
     String? authTicket,
     String? csrfToken,
   }) async {
+    if (_closed) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+    }
     final usesSessionTicket = needsAuth && authTicket == null && !usesApiToken;
     if (usesSessionTicket && _ticketNeedsRenewal) {
       await _refreshSession();
@@ -1613,8 +1622,29 @@ class ProxmoxClient {
     final timeout = needsAuth && method != 'GET' && method != 'OPTIONS'
         ? _writeTimeout
         : _requestTimeout;
+    if (_closed) {
+      throw const ProxmoxApiException(ProxmoxErrorCode.sessionExpired);
+    }
     final uri = _apiUri(path, queryParameters: queryParameters);
-    final request = await _httpClient.openUrl(method, uri).timeout(timeout);
+    // Future.timeout does not cancel the connect; a late connection would
+    // otherwise leak, so abort it once the timeout already fired.
+    var abandoned = false;
+    final request = await _httpClient
+        .openUrl(method, uri)
+        .then((request) {
+          if (abandoned) {
+            request.done.ignore();
+            request.abort();
+          }
+          return request;
+        })
+        .timeout(
+          timeout,
+          onTimeout: () {
+            abandoned = true;
+            throw TimeoutException('Connecting to $uri timed out', timeout);
+          },
+        );
     request.followRedirects = false;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
 
@@ -1743,12 +1773,16 @@ class ProxmoxClient {
   }
 
   void _storeLoginData(Map<String, dynamic> data) {
-    _ticket = data['ticket']?.toString();
-    _csrfToken = data['CSRFPreventionToken']?.toString();
-
-    if (_ticket == null || _csrfToken == null) {
+    final ticket = data['ticket'];
+    final csrfToken = data['CSRFPreventionToken'];
+    if (ticket is! String ||
+        ticket.isEmpty ||
+        csrfToken is! String ||
+        csrfToken.isEmpty) {
       throw const ProxmoxApiException(ProxmoxErrorCode.loginTicketMissing);
     }
+    _ticket = ticket;
+    _csrfToken = csrfToken;
     _ticketIssuedAt = DateTime.now();
   }
 
