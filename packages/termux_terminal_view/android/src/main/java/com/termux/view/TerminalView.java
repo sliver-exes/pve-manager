@@ -283,6 +283,7 @@ public final class TerminalView extends View {
      */
     public boolean attachSession(TerminalSession session) {
         if (session == mTermSession) return false;
+        // PATCH (termux-app 74ab5126): the emulator's saved scroll position is read in updateSize().
         mTopRow = 0;
 
         mTermSession = session;
@@ -372,6 +373,7 @@ public final class TerminalView extends View {
 
             void sendTextToTerminal(CharSequence text) {
                 stopTextSelectionMode();
+                scrollToBottomForInput();
                 final int textLengthInChars = text.length();
                 for (int i = 0; i < textLengthInChars; i++) {
                     char firstChar = text.charAt(i);
@@ -448,7 +450,7 @@ public final class TerminalView extends View {
         if (mEmulator == null) return;
 
         int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
-        if (mTopRow < -rowsInHistory) mTopRow = -rowsInHistory;
+        if (mTopRow < -rowsInHistory) setTopRow(-rowsInHistory);
 
         boolean skipScrolling = false;
         if (isSelectingText()) {
@@ -460,20 +462,17 @@ public final class TerminalView extends View {
                 stopTextSelectionMode();
             } else {
                 skipScrolling = true;
-                mTopRow -= rowShift;
+                setTopRow(mTopRow - rowShift);
                 decrementYTextSelectionCursors(rowShift);
             }
         }
 
         if (!skipScrolling && mTopRow != 0) {
-            // Scroll down if not already there.
-            if (mTopRow < -3) {
-                // Awaken scroll bars only if scrolling a noticeable amount
-                // - we do not want visible scroll bars during normal typing
-                // of one row at a time.
-                awakenScrollBars();
-            }
-            mTopRow = 0;
+            // PATCH (pve-manager): output does not yank the view down while it is scrolled up
+            // (a log streaming in could not be read). The viewport stays anchored to the same
+            // text: it follows the rows that scrolled into history. Typing snaps to the bottom
+            // (scrollToBottomForInput).
+            setTopRow(Math.max(-rowsInHistory, mTopRow - mEmulator.getScrollCounter()));
         }
 
         mEmulator.clearScrollCounter();
@@ -566,7 +565,7 @@ public final class TerminalView extends View {
                 // e.g. less, which shifts to the alt screen without mouse handling.
                 handleKeyCode(up ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, 0);
             } else {
-                mTopRow = Math.min(0, Math.max(-(mEmulator.getScreen().getActiveTranscriptRows()), mTopRow + (up ? -1 : 1)));
+                setTopRow(Math.min(0, Math.max(-(mEmulator.getScreen().getActiveTranscriptRows()), mTopRow + (up ? -1 : 1))));
                 if (!awakenScrollBars()) invalidate();
             }
         }
@@ -825,7 +824,16 @@ public final class TerminalView extends View {
         return true;
     }
 
+    /** PATCH (pve-manager): typing shows the bottom again (output alone no longer does). */
+    private void scrollToBottomForInput() {
+        if (mTopRow != 0) {
+            setTopRow(0);
+            invalidate();
+        }
+    }
+
     public void inputCodePoint(int codePoint, boolean controlDownFromEvent, boolean leftAltDownFromEvent) {
+        scrollToBottomForInput();
         if (TERMINAL_VIEW_KEY_LOGGING_ENABLED) {
             mClient.logInfo(LOG_TAG, "inputCodePoint(codePoint=" + codePoint + ", controlDownFromEvent=" + controlDownFromEvent + ", leftAltDownFromEvent="
                 + leftAltDownFromEvent + ")");
@@ -889,6 +897,7 @@ public final class TerminalView extends View {
 
     /** Input the specified keyCode if applicable and return if the input was consumed. */
     public boolean handleKeyCode(int keyCode, int keyMod) {
+        scrollToBottomForInput();
         // Ensure cursor is shown when a key is pressed down like long hold on (arrow) keys
         if (mEmulator != null)
             mEmulator.setCursorBlinkState(true);
@@ -978,7 +987,15 @@ public final class TerminalView extends View {
             if (mTerminalCursorBlinkerRunnable != null)
                 mTerminalCursorBlinkerRunnable.setEmulator(mEmulator);
 
-            mTopRow = 0;
+            // PATCH (termux-app 74ab5126): keep the scroll position of this emulator when it is shown
+            // again (tab switch, soft keyboard opened or closed) instead of jumping to the bottom.
+            int topRow = 0;
+            if (mEmulator != null) {
+                int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
+                int savedTopRow = mEmulator.getTopRow();
+                if (savedTopRow >= -rowsInHistory) topRow = savedTopRow;
+            }
+            setTopRow(topRow);
             scrollTo(0, 0);
             invalidate();
         }
@@ -1033,8 +1050,10 @@ public final class TerminalView extends View {
         return mTopRow;
     }
 
-    public void setTopRow(int mTopRow) {
-        this.mTopRow = mTopRow;
+    public void setTopRow(int topRow) {
+        mTopRow = topRow;
+        // PATCH (termux-app 74ab5126): the position is also stored in the emulator.
+        if (mEmulator != null) mEmulator.setTopRow(topRow);
     }
 
 

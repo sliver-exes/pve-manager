@@ -259,6 +259,9 @@ public final class TerminalEmulator {
      */
     private int mScrollCounter = 0;
 
+    /** The view's scroll position (TerminalView.mTopRow) while this emulator was shown last; PATCH. */
+    private int mTopRow;
+
     private byte mUtf8ToFollow, mUtf8Index;
     private final byte[] mUtf8InputBuffer = new byte[4];
     private int mLastEmittedCodePoint = -1;
@@ -2505,6 +2508,15 @@ public final class TerminalEmulator {
         mCursorRow = Math.max(0, Math.min(row, mRows - 1));
         mCursorCol = Math.max(0, Math.min(col, mColumns - 1));
         mAboutToAutoWrap = false;
+    }
+
+    /** PATCH (termux-app 74ab5126): scroll position of the view showing this emulator. */
+    public int getTopRow() {
+        return mTopRow;
+    }
+
+    public void setTopRow(int topRow) {
+        mTopRow = topRow;
     }
 
     public int getScrollCounter() {

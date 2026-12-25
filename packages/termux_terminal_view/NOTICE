@@ -51,7 +51,15 @@ v0.118.3):
  5. terminal/TerminalEmulator.java: OSC 52 (set clipboard) is ignored, so
     remote output cannot overwrite the device clipboard; the Base64 and
     StandardCharsets imports went with it. Marked "PATCH".
- 6. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
+ 6. terminal/TerminalEmulator.java and view/TerminalView.java: the scroll position
+    (mTopRow) is kept per emulator and restored in updateSize(), so opening or
+    closing the soft keyboard, or showing a session again, no longer jumps to the
+    bottom (termux-app commit 74ab5126, agnostic-apollo, adapted to v0.118.3).
+    Beyond that commit, onScreenUpdated() no longer snaps to the bottom on output:
+    while scrolled up the viewport follows the rows that scrolled into history, and
+    typing (inputCodePoint, handleKeyCode, IME text) snaps to the bottom. Marked
+    "PATCH".
+ 7. Added (not Termux code, MIT): terminal/RemoteTerminalSession.java, the
     package com.sliverexes.termux_terminal_view (platform view, view client,
     session client), the Dart library in lib/, and the tests.
 
