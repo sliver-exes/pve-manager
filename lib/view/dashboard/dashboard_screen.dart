@@ -55,6 +55,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   RefreshScheduler? _scheduler;
   bool _isSnapshotLoading = false;
   PveSnapshot? _lastSnapshot;
+  String? _lastSavedFingerprint;
   DateTime? _lastUpdated;
   int _failures = 0;
   bool _loadedThisSession = false;
@@ -229,15 +230,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
     _lastSnapshot = snapshotWithNodeUsage;
     _lastUpdated = DateTime.now();
-    unawaited(
-      SnapshotCache.instance
-          .save(
-            widget.client.origin,
-            widget.client.username,
-            snapshotWithNodeUsage,
-          )
-          .catchError((Object _) {}),
-    );
+    // Write the offline copy only when the numbers changed since the last
+    // write; an unchanged refresh would re-encode and rewrite the same bytes.
+    final fingerprint = snapshotWithNodeUsage.fingerprint;
+    if (fingerprint != _lastSavedFingerprint) {
+      _lastSavedFingerprint = fingerprint;
+      unawaited(
+        SnapshotCache.instance
+            .save(
+              widget.client.origin,
+              widget.client.username,
+              snapshotWithNodeUsage,
+            )
+            .catchError((Object _) {
+              _lastSavedFingerprint = null;
+            }),
+      );
+    }
     return snapshotWithNodeUsage;
   }
 
