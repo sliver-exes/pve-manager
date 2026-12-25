@@ -85,6 +85,7 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
   var _extraKeys = ExtraKeysBarMode.always;
   var _font = TerminalFont.defaultFont;
   final _fontSize = ValueNotifier<double>(terminalFontSizeDefault);
+  double? _fontSizeBeforeDrag;
   var _scrollback = terminalScrollbackDefault;
 
   @override
@@ -239,10 +240,18 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
               divisions: (terminalFontSizeMax - terminalFontSizeMin).round(),
               value: size,
               label: l10n.terminalFontSizeValue(size.round().toString()),
+              onChangeStart: (_) => _fontSizeBeforeDrag = _fontSize.value,
               onChanged: (v) => _fontSize.value = v,
-              onChangeEnd: (v) => unawaited(
-                guardedSave(context, () => _repo.setTerminalFontSize(v)),
-              ),
+              onChangeEnd: (v) {
+                final previous = _fontSizeBeforeDrag ?? v;
+                unawaited(
+                  guardedSave(
+                    context,
+                    () => _repo.setTerminalFontSize(v),
+                    revert: () => _fontSize.value = previous,
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -252,27 +261,22 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           hint: l10n.terminalScrollbackSubtitle,
           control: Padding(
             padding: const EdgeInsets.only(top: AppSpace.sm),
-            child: FittedSegments(
-              child: SegmentedButton<int>(
-                key: const Key('terminalScrollbackButtons'),
-                showSelectedIcon: false,
-                segments: [
-                  for (final n in terminalScrollbackOptions)
-                    ButtonSegment(value: n, label: Text('$n')),
-                ],
-                selected: {_scrollback},
-                onSelectionChanged: (v) {
-                  final previous = _scrollback;
-                  setState(() => _scrollback = v.first);
-                  unawaited(
-                    guardedSave(
-                      context,
-                      () => _repo.setTerminalScrollback(v.first),
-                      revert: () => setState(() => _scrollback = previous),
-                    ),
-                  );
-                },
-              ),
+            child: SettingsSegments<int>(
+              key: const Key('terminalScrollbackButtons'),
+              pickerTitle: l10n.terminalScrollbackSetting,
+              options: [for (final n in terminalScrollbackOptions) (n, '$n')],
+              selected: _scrollback,
+              onChanged: (v) {
+                final previous = _scrollback;
+                setState(() => _scrollback = v);
+                unawaited(
+                  guardedSave(
+                    context,
+                    () => _repo.setTerminalScrollback(v),
+                    revert: () => setState(() => _scrollback = previous),
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -336,37 +340,26 @@ class _TerminalSettingsSectionState extends State<TerminalSettingsSection> {
           hint: l10n.extraKeysBarSubtitle,
           control: Padding(
             padding: const EdgeInsets.only(top: AppSpace.sm),
-            child: FittedSegments(
-              child: SegmentedButton<ExtraKeysBarMode>(
-                key: const Key('extraKeysBarButtons'),
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: ExtraKeysBarMode.auto,
-                    label: Text(l10n.extraKeysBarAuto),
+            child: SettingsSegments<ExtraKeysBarMode>(
+              key: const Key('extraKeysBarButtons'),
+              pickerTitle: l10n.extraKeysBarSetting,
+              options: [
+                (ExtraKeysBarMode.auto, l10n.extraKeysBarAuto),
+                (ExtraKeysBarMode.always, l10n.extraKeysBarAlways),
+                (ExtraKeysBarMode.never, l10n.extraKeysBarNever),
+              ],
+              selected: _extraKeys,
+              onChanged: (v) {
+                final previous = _extraKeys;
+                setState(() => _extraKeys = v);
+                unawaited(
+                  guardedSave(
+                    context,
+                    () => _repo.setExtraKeysBarMode(v),
+                    revert: () => setState(() => _extraKeys = previous),
                   ),
-                  ButtonSegment(
-                    value: ExtraKeysBarMode.always,
-                    label: Text(l10n.extraKeysBarAlways),
-                  ),
-                  ButtonSegment(
-                    value: ExtraKeysBarMode.never,
-                    label: Text(l10n.extraKeysBarNever),
-                  ),
-                ],
-                selected: {_extraKeys},
-                onSelectionChanged: (v) {
-                  final previous = _extraKeys;
-                  setState(() => _extraKeys = v.first);
-                  unawaited(
-                    guardedSave(
-                      context,
-                      () => _repo.setExtraKeysBarMode(v.first),
-                      revert: () => setState(() => _extraKeys = previous),
-                    ),
-                  );
-                },
-              ),
+                );
+              },
             ),
           ),
         ),

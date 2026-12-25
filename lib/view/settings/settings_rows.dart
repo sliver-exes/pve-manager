@@ -5,6 +5,7 @@ import 'package:pve_manager/ui/b_theme_extensions.dart';
 import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/ui/widgets/b_dialog.dart';
 import 'package:pve_manager/ui/widgets/b_row.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
 
 /// A flat settings row with a switch on the right. The whole row toggles; the
 /// [key] sits on the row, so a tap on it flips the value.
@@ -206,6 +207,94 @@ class FittedSegments extends StatelessWidget {
       fit: BoxFit.scaleDown,
       alignment: AlignmentDirectional.centerStart,
       child: child,
+    );
+  }
+}
+
+/// Above this text scale a [FittedBox] would shrink the segments under the
+/// 48 dp touch target, so [SettingsSegments] switches to a picker row.
+const double segmentsMaxTextScale = 1.3;
+
+/// A choice of a few short options. At text scale 1.3 or below it is a
+/// [SegmentedButton] (shrunk to fit by [FittedSegments]); above that it is a
+/// [BRow] showing the current value that opens a [showBSheet] picker with one
+/// 48 dp row per option.
+class SettingsSegments<T> extends StatelessWidget {
+  const SettingsSegments({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+    required this.pickerTitle,
+  });
+
+  /// Value and label, in display order.
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+  final String pickerTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    if (scale <= segmentsMaxTextScale) {
+      return FittedSegments(
+        child: SegmentedButton<T>(
+          showSelectedIcon: false,
+          segments: [
+            for (final (value, label) in options)
+              ButtonSegment(value: value, label: Text(label)),
+          ],
+          selected: {selected},
+          onSelectionChanged: (v) => onChanged(v.first),
+        ),
+      );
+    }
+    final current = [
+      for (final (value, label) in options)
+        if (value == selected) label,
+    ].firstOrNull;
+    return BRow(
+      key: const Key('segmentsPickerRow'),
+      divider: false,
+      title: Text(current ?? ''),
+      trailing: const Icon(Icons.unfold_more_rounded),
+      onTap: () async {
+        final picked = await showBSheet<T>(
+          context: context,
+          showDragHandle: true,
+          builder: (sheetContext) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppSpace.lg),
+                  child: Text(
+                    pickerTitle,
+                    style: Theme.of(sheetContext).textTheme.titleMedium,
+                  ),
+                ),
+                for (final (value, label) in options)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: BRow(
+                      key: Key('segmentsOption_$label'),
+                      title: Text(label),
+                      selected: value == selected,
+                      trailing: value == selected
+                          ? const Icon(Icons.check_rounded)
+                          : null,
+                      onTap: () => Navigator.of(sheetContext).pop(value),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+        if (picked != null && picked != selected) {
+          onChanged(picked);
+        }
+      },
     );
   }
 }
