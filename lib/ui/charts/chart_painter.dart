@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -17,6 +19,7 @@ class ChartStyle {
     required this.tooltipFill,
     required this.tooltipBorder,
     required this.valueColor,
+    this.textScaler = TextScaler.noScaling,
   });
 
   final List<Color> colors;
@@ -30,6 +33,11 @@ class ChartStyle {
   final Color tooltipFill;
   final Color tooltipBorder;
   final Color valueColor;
+
+  /// The user's text scale; axis labels cap it at [maxAxisScale].
+  final TextScaler textScaler;
+
+  static const double maxAxisScale = 1.6;
 
   /// 2 px for one or two series, 1.5 px when three or more share a chart.
   double lineWidth(int seriesCount) => seriesCount >= 3 ? 1.5 : 2;
@@ -45,7 +53,8 @@ class ChartStyle {
       textStyle == other.textStyle &&
       tooltipFill == other.tooltipFill &&
       tooltipBorder == other.tooltipBorder &&
-      valueColor == other.valueColor;
+      valueColor == other.valueColor &&
+      textScaler == other.textScaler;
 
   @override
   int get hashCode => Object.hash(
@@ -55,8 +64,28 @@ class ChartStyle {
     surfaceColor,
     textStyle,
     tooltipFill,
+    tooltipBorder,
     valueColor,
+    textScaler,
   );
+}
+
+/// WCAG contrast ratio of two opaque colours.
+double chartContrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
+
+/// First of [candidates] that reaches 3:1 against [background]; the last one
+/// otherwise. The tooltip has no shadow, so its outline carries the edge.
+Color chartBoundaryColor(Color background, List<Color> candidates) {
+  for (final c in candidates) {
+    if (chartContrast(c, background) >= 3) {
+      return c;
+    }
+  }
+  return candidates.last;
 }
 
 class ChartLabel {
@@ -85,29 +114,38 @@ class ChartLayout {
     List<ChartSeries> series,
     ChartStyle style,
   ) {
-    final plot = ChartGeometry.plot(size);
     final compact = ChartGeometry.isCompact(size);
+    final scaler = style.textScaler.clamp(maxScaleFactor: ChartStyle.maxAxisScale);
     final labelStyle = style.textStyle.copyWith(
       color: style.labelColor,
       fontSize: compact ? 10 : style.textStyle.fontSize,
     );
     final yLabels = <ChartLabel>[];
     final xLabels = <ChartLabel>[];
+    var plot = ChartGeometry.plot(size);
     if (plot.width <= 0 || plot.height <= 0 || series.isEmpty) {
       return ChartLayout._(plot, yLabels, xLabels);
     }
     final top = series.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
+
+    // Measure first: the gutters follow the widest y label and the tallest
+    // x label, so scaled text never paints outside the chart.
+    final yPainters = <TextPainter>[];
+    var widest = 0.0;
     for (var i = 0; i <= _gridLines; i++) {
-      final y = plot.top + plot.height * i / _gridLines;
       final p = TextPainter(
         text: TextSpan(text: style.valueLabel(top * (1 - i / _gridLines)), style: labelStyle),
         textDirection: TextDirection.ltr,
+        textScaler: scaler,
         maxLines: 1,
-      )..layout();
-      final py = (y - p.height / 2).clamp(0.0, plot.bottom - p.height);
-      yLabels.add(ChartLabel(p, Offset(plot.left - 8 - p.width, py)));
+        ellipsis: '\u2026',
+      )..layout(maxWidth: math.max(0.0, size.width / 2 - 10));
+      widest = math.max(widest, p.width);
+      yPainters.add(p);
     }
     final stamps = series.first.timestamps;
+    final xPainters = <(int, TextPainter)>[];
+    var tallest = 0.0;
     if (stamps.isNotEmpty) {
       final last = stamps.length - 1;
       final indexes = last <= 0 ? const <int>[0] : (<int>{0, last ~/ 2, last}.toList()..sort());
@@ -115,17 +153,44 @@ class ChartLayout {
         if (stamps[index] <= 0) {
           continue;
         }
-        final ratio = stamps.length == 1 ? 0.5 : index / last;
-        final x = plot.left + plot.width * ratio;
         final p = TextPainter(
           text: TextSpan(text: ChartGeometry.timeLabel(stamps[index]), style: labelStyle),
           textDirection: TextDirection.ltr,
+          textScaler: scaler,
           maxLines: 2,
           textAlign: TextAlign.center,
-        )..layout(maxWidth: compact ? 46 : 58);
-        final left = (x - p.width / 2).clamp(plot.left, plot.right - p.width);
-        xLabels.add(ChartLabel(p, Offset(left, plot.bottom + 8)));
+        )..layout(maxWidth: (compact ? 46 : 58) * scaler.scale(1));
+        tallest = math.max(tallest, p.height);
+        xPainters.add((index, p));
       }
+    }
+    final minLeft = ChartGeometry.minLeft(size);
+    // Keep at least half the width for the plot; labels clamp to the edge.
+    final left = math.min(math.max(minLeft, widest + 10), size.width / 2);
+    final bottom = math.max(ChartGeometry.minBottom, tallest + 14);
+    plot = ChartGeometry.plot(size, left: left, bottom: bottom);
+    if (plot.width <= 0 || plot.height <= 0) {
+      for (final p in yPainters) {
+        p.dispose();
+      }
+      for (final e in xPainters) {
+        e.$2.dispose();
+      }
+      return ChartLayout._(plot, yLabels, xLabels);
+    }
+    for (var i = 0; i <= _gridLines; i++) {
+      final p = yPainters[i];
+      final y = plot.top + plot.height * i / _gridLines;
+      final py = (y - p.height / 2).clamp(0.0, math.max(0.0, plot.bottom - p.height)).toDouble();
+      final px = math.max(0.0, plot.left - 8 - p.width);
+      yLabels.add(ChartLabel(p, Offset(px, py)));
+    }
+    final last = stamps.length - 1;
+    for (final (index, p) in xPainters) {
+      final ratio = stamps.length == 1 ? 0.5 : index / last;
+      final x = plot.left + plot.width * ratio;
+      final l = (x - p.width / 2).clamp(plot.left, math.max(plot.left, plot.right - p.width)).toDouble();
+      xLabels.add(ChartLabel(p, Offset(l, plot.bottom + 8)));
     }
     return ChartLayout._(plot, yLabels, xLabels);
   }
@@ -222,10 +287,13 @@ List<ChartLine> tweenChartLines(
   List<ChartSeries> prev,
   List<ChartSeries> next,
   double top,
-  double t,
-) {
-  double yOf(double value) =>
-      plot.bottom - (value / top).clamp(0.0, 1.0) * plot.height;
+  double t, {
+  double? prevTop,
+}) {
+  // Old samples keep their old y scale and move onto the new one with [t].
+  final from = prevTop ?? top;
+  double yOf(double value, double scale) =>
+      plot.bottom - (value / scale).clamp(0.0, 1.0) * plot.height;
   double xOf(int i, int count) =>
       count == 1 ? plot.left : ChartGeometry.xAt(plot, i, count);
   final lines = <ChartLine>[];
@@ -239,10 +307,10 @@ List<ChartLine> tweenChartLines(
     for (var i = 0; i < b.length; i++) {
       final j = (i + k).clamp(0, a.length - 1);
       final ox = xOf(j, a.length);
-      final oy = yOf(a[j]);
+      final oy = yOf(a[j], from);
       final p = Offset(
         ox + (xOf(i, b.length) - ox) * t,
-        oy + (yOf(b[i]) - oy) * t,
+        oy + (yOf(b[i], top) - oy) * t,
       );
       if (i == 0) {
         line.moveTo(p.dx, p.dy);
@@ -267,13 +335,42 @@ List<ChartLine> tweenChartLines(
   return lines;
 }
 
+/// The chart as it is drawn [t] of the way from [prev] to [next]: the values
+/// of [next]'s window blended with where those samples were, on the blended
+/// scale. An interrupted tween starts from this, so nothing jumps.
+List<ChartSeries> chartSnapshot(List<ChartSeries> prev, List<ChartSeries> next, double t) {
+  double topOf(List<ChartSeries> l) =>
+      l.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
+  final scale = topOf(prev) + (topOf(next) - topOf(prev)) * t;
+  return [
+    for (var s = 0; s < next.length; s++)
+      ChartSeries(
+        values: [
+          for (var i = 0; i < next[s].values.length; i++)
+            () {
+              final a = prev[s].values;
+              final j = (i + (chartShift(prev[s], next[s]) ?? 0)).clamp(0, a.length - 1);
+              return a[j] + (next[s].values[i] - a[j]) * t;
+            }(),
+        ],
+        timestamps: next[s].timestamps,
+        maxValue: scale,
+        name: next[s].name,
+      ),
+  ];
+}
+
 /// The [Paint]s of one chart, built once per style and series count (R-8).
 class ChartPaints {
   ChartPaints(ChartStyle style, int seriesCount)
     : grid = Paint()
         ..color = style.gridColor
         ..strokeWidth = 1,
-      ring = Paint()..color = style.surfaceColor {
+      ring = Paint()..color = style.surfaceColor,
+      dash = Paint()
+        ..color = style.labelColor
+        ..strokeWidth = 1
+        ..style = PaintingStyle.stroke {
     final width = style.lineWidth(seriesCount);
     for (var s = 0; s < seriesCount; s++) {
       final color = style.colors[s % style.colors.length];
@@ -293,6 +390,9 @@ class ChartPaints {
 
   final Paint grid;
   final Paint ring;
+
+  /// Crosshair dashes (stroked path).
+  final Paint dash;
   final List<Paint> fills = <Paint>[];
   final List<Paint> strokes = <Paint>[];
   final List<Paint> dots = <Paint>[];
@@ -311,6 +411,25 @@ class ChartCache {
   ChartPaints? _paints;
   ChartStyle? _paintStyle;
   int _paintCount = -1;
+
+  Path? _dashPath;
+  Rect? _dashPlot;
+
+  /// Dashes of a vertical line at x = 0 over [plot]'s height: one path,
+  /// built once per plot size; the painter translates it to the sample.
+  Path dashPath(Rect plot) {
+    if (_dashPath == null || _dashPlot != plot) {
+      final path = Path();
+      for (var y = plot.top; y < plot.bottom; y += 6) {
+        path
+          ..moveTo(0, y)
+          ..lineTo(0, (y + 3).clamp(plot.top, plot.bottom).toDouble());
+      }
+      _dashPath = path;
+      _dashPlot = plot;
+    }
+    return _dashPath!;
+  }
 
   /// Paints for [style] and [seriesCount], rebuilt only when either changes.
   ChartPaints paintsFor(ChartStyle style, int seriesCount) {
@@ -400,7 +519,8 @@ class ChartPainter extends CustomPainter {
     var lines = cache.lines!;
     if (t < 1 && prev != null && chartTweenable(prev, series)) {
       final top = series.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
-      lines = tweenChartLines(plot, prev, series, top, t);
+      final from = prev.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
+      lines = tweenChartLines(plot, prev, series, top, t, prevTop: from);
     }
 
     for (var s = 0; s < lines.length; s++) {
@@ -454,14 +574,6 @@ class ChartCrosshairPainter extends CustomPainter {
   final ChartCache cache;
   final ChartTooltipCache tooltips;
 
-  late final Paint _dash = Paint()
-    ..color = style.labelColor
-    ..strokeWidth = 1;
-  late final Paint _ring = Paint()..color = style.surfaceColor;
-  late final List<Paint> _dots = [
-    for (final c in style.colors) Paint()..color = c,
-  ];
-
   @override
   void paint(Canvas canvas, Size size) {
     final i = index.value;
@@ -476,22 +588,25 @@ class ChartCrosshairPainter extends CustomPainter {
     final at = i.clamp(0, count - 1);
     final plot = layout.plot;
     final x = ChartGeometry.xAt(plot, at, count);
-    final paint = _dash;
-    for (var y = plot.top; y < plot.bottom; y += 6) {
-      canvas.drawLine(Offset(x, y), Offset(x, (y + 3).clamp(plot.top, plot.bottom)), paint);
-    }
+    // Same Paints as the series layer (one per style and series count).
+    final paints = cache.paintsFor(style, series.length);
+    canvas
+      ..save()
+      ..translate(x, 0)
+      ..drawPath(cache.dashPath(plot), paints.dash)
+      ..restore();
     final top = series.map((s) => s.scaleMax).reduce((a, b) => a > b ? a : b);
     for (var s = 0; s < series.length; s++) {
       if (at >= series[s].values.length) {
         continue;
       }
       final y = plot.bottom - (series[s].values[at] / top).clamp(0.0, 1.0) * plot.height;
-      canvas.drawCircle(Offset(x, y), 5, _ring);
-      canvas.drawCircle(Offset(x, y), 3.5, _dots[s % _dots.length]);
+      canvas.drawCircle(Offset(x, y), 5, paints.ring);
+      canvas.drawCircle(Offset(x, y), 3.5, paints.dots[s]);
     }
     tooltips
         .layoutFor(at, series, style)
-        .paint(canvas, plot, x, fill: style.tooltipFill, border: style.tooltipBorder);
+        .paint(canvas, plot, x);
   }
 
   @override
@@ -528,6 +643,9 @@ class ChartTooltipCache {
         valueLabel: style.valueLabel,
         colors: style.colors,
         base: style.textStyle.copyWith(fontSize: 11),
+        textScaler: style.textScaler,
+        fill: style.tooltipFill,
+        border: style.tooltipBorder,
         valueColor: style.valueColor,
         nameColor: style.labelColor,
       );

@@ -4,6 +4,7 @@ import 'package:flutter/painting.dart' show TextStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/ui/charts/chart_data.dart';
 import 'package:pve_manager/ui/charts/chart_painter.dart';
+import 'package:pve_manager/ui/tokens.dart';
 
 void main() {
   const plot = Rect.fromLTWH(40, 10, 300, 100);
@@ -48,6 +49,42 @@ void main() {
     final target = buildChartLines(plot, [b], [b.values], 100).single;
     expect(end.end.dx, closeTo(target.end.dx, 1e-6));
     expect(mid.end.dy, lessThan(plot.bottom));
+  });
+
+  test('old samples stay on their old scale until the end', () {
+    final a = ChartSeries(values: const [50, 50], timestamps: const [1000, 1060], maxValue: 50);
+    final b = ChartSeries(values: const [50, 50], timestamps: const [1000, 1060], maxValue: 100);
+    final start = tweenChartLines(plot, [a], [b], 100, 0, prevTop: 50).single;
+    expect(start.end.dy, closeTo(plot.top, 1e-6));
+    final done = tweenChartLines(plot, [a], [b], 100, 1, prevTop: 50).single;
+    expect(done.end.dy, closeTo(plot.top + plot.height / 2, 1e-6));
+  });
+
+  test('an interrupted tween restarts from the current picture', () {
+    final a = ChartSeries(values: const [10, 20, 30], timestamps: const [1000, 1060, 1120], maxValue: 100);
+    final b = ChartSeries(values: const [10, 20, 90], timestamps: const [1000, 1060, 1120], maxValue: 100);
+    final snap = chartSnapshot([a], [b], 0.5);
+    expect(snap.single.values.last, closeTo(60, 1e-9));
+    final mid = tweenChartLines(plot, [a], [b], 100, 0.5).single;
+    final fromSnap = tweenChartLines(plot, snap, snap, 100, 0).single;
+    expect(fromSnap.end.dy, closeTo(mid.end.dy, 1e-6));
+  });
+
+  test('the crosshair dashes are one path per plot size', () {
+    final cache = ChartCache();
+    final first = cache.dashPath(plot);
+    expect(identical(cache.dashPath(plot), first), isTrue);
+    expect(identical(cache.dashPath(const Rect.fromLTWH(40, 10, 300, 90)), first), isFalse);
+    final box = first.getBounds();
+    expect(box.top, plot.top);
+    expect(box.bottom, closeTo(plot.bottom - 1, 3.1));
+  });
+
+  test('the tooltip outline reaches 3:1 on both palettes', () {
+    for (final p in [BPalette.light, BPalette.dark]) {
+      final c = chartBoundaryColor(p.surf, [p.line, p.fg3, p.fg3Text, p.fg2]);
+      expect(chartContrast(c, p.surf), greaterThanOrEqualTo(3), reason: '$p');
+    }
   });
 
   test('paints are built once per style and series count', () {

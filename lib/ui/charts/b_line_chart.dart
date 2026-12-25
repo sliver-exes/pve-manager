@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:pve_manager/core/l10n/l10n_extensions.dart';
@@ -49,6 +51,10 @@ class _BLineChartState extends State<BLineChart>
   final ChartTooltipCache _tooltips = ChartTooltipCache();
   final ValueNotifier<int?> _selected = ValueNotifier<int?>(null);
   List<ChartSeries>? _previous;
+  Timer? _dismiss;
+
+  /// How long the crosshair stays after the finger lifts.
+  static const Duration _hold = Duration(seconds: 3);
 
   @override
   void initState() {
@@ -69,16 +75,19 @@ class _BLineChartState extends State<BLineChart>
           !MediaQuery.disableAnimationsOf(context) &&
           chartTweenable(old.series, widget.series);
       if (animate) {
-        _previous = old.series;
+        // An interrupted tween continues from what is on screen.
+        final running = _previous;
+        _previous = _controller.isAnimating &&
+                running != null &&
+                chartTweenable(running, old.series)
+            ? chartSnapshot(running, old.series, _curve.value)
+            : old.series;
         _controller.forward(from: 0);
       } else {
         _previous = null;
         _controller.value = 1;
       }
-      final sel = _selected.value;
-      if (sel != null && widget.series.isNotEmpty && sel >= widget.series.first.values.length) {
-        _selected.value = null;
-      }
+      _keepSelection(old.series);
     }
   }
 
@@ -94,8 +103,38 @@ class _BLineChartState extends State<BLineChart>
     return true;
   }
 
+  /// The crosshair follows its sample when the window rolls, and clears when
+  /// that sample left the window.
+  void _keepSelection(List<ChartSeries> old) {
+    final sel = _selected.value;
+    final next = widget.series;
+    if (sel == null) {
+      return;
+    }
+    if (next.isEmpty || next.first.values.isEmpty || old.isEmpty) {
+      _selected.value = null;
+      return;
+    }
+    final shift = chartShift(old.first, next.first) ?? 0;
+    final moved = sel - shift;
+    _selected.value = moved < 0 || moved >= next.first.values.length
+        ? null
+        : moved;
+  }
+
+  void _armDismiss() {
+    _dismiss?.cancel();
+    _dismiss = Timer(_hold, () => _selected.value = null);
+  }
+
+  void _clear() {
+    _dismiss?.cancel();
+    _selected.value = null;
+  }
+
   @override
   void dispose() {
+    _dismiss?.cancel();
     _curve.dispose();
     _controller.dispose();
     _selected.dispose();
@@ -104,16 +143,38 @@ class _BLineChartState extends State<BLineChart>
     super.dispose();
   }
 
-  void _pointer(double dx, Size size) {
+  int? _indexFor(double dx, Size size) {
     final s = widget.series;
     if (s.isEmpty || s.first.values.isEmpty) {
-      return;
+      return null;
     }
-    _selected.value = ChartGeometry.indexAt(
-      ChartGeometry.plot(size),
+    return ChartGeometry.indexAt(
+      _cache.layout?.plot ?? ChartGeometry.plot(size),
       dx,
       s.first.values.length,
     );
+  }
+
+  void _pointer(double dx, Size size) {
+    _dismiss?.cancel();
+    final i = _indexFor(dx, size);
+    if (i != null) {
+      _selected.value = i;
+    }
+  }
+
+  /// A second tap on the shown sample dismisses it; any other tap moves it.
+  void _tap(double dx, Size size) {
+    final i = _indexFor(dx, size);
+    if (i == null) {
+      return;
+    }
+    if (_selected.value == i) {
+      _clear();
+    } else {
+      _selected.value = i;
+      _armDismiss();
+    }
   }
 
   @override
@@ -143,8 +204,9 @@ class _BLineChartState extends State<BLineChart>
       valueLabel: widget.valueLabelBuilder,
       textStyle: theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11),
       tooltipFill: b.surf2,
-      tooltipBorder: b.line,
+      tooltipBorder: chartBoundaryColor(b.surf, [b.line, b.fg3, b.fg3Text, b.fg2]),
       valueColor: b.fg,
+      textScaler: MediaQuery.textScalerOf(context),
     );
 
     final title = widget.semanticTitle;
@@ -176,9 +238,11 @@ class _BLineChartState extends State<BLineChart>
           final size = Size(constraints.maxWidth, widget.height);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _pointer(d.localPosition.dx, size),
+            onTapUp: (d) => _tap(d.localPosition.dx, size),
             onHorizontalDragStart: (d) => _pointer(d.localPosition.dx, size),
             onHorizontalDragUpdate: (d) => _pointer(d.localPosition.dx, size),
+            onHorizontalDragEnd: (_) => _armDismiss(),
+            onHorizontalDragCancel: _armDismiss,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -211,7 +275,9 @@ class _BLineChartState extends State<BLineChart>
       ),
     );
 
-    return Semantics(
+    return TapRegion(
+      onTapOutside: (_) => _clear(),
+      child: Semantics(
       container: summary != null,
       label: summary,
       excludeSemantics: summary != null,
@@ -228,6 +294,7 @@ class _BLineChartState extends State<BLineChart>
               ],
             )
           : chart,
+    ),
     );
   }
 }

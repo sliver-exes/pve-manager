@@ -81,7 +81,7 @@ void main() {
 
   test('no source uses the removed glass shims', () {
     final shims = RegExp(
-      r'\b(GlassCard|glassCard\w*|AppSection\w*|StatusGlowChip|'
+      r'\b(GlassCard|glassCard\w*|AppSection\w*|StatusGlowChip|GlassProgressBar|'
       r'GlassStatusColors|GlassTokens|buildGlassTheme)\b|\.glass\b',
     );
     final offenders = <String>[];
