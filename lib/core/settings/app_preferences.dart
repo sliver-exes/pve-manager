@@ -17,6 +17,11 @@ class AppPreferences extends ChangeNotifier {
   final AppSettingsRepository _repo;
 
   double _displayScale = 1;
+
+  /// What the UI scales by right now: the committed value, or the value a
+  /// slider is previewing while it is dragged. Only the leaf that applies the
+  /// scale listens to this; nothing else rebuilds per drag tick.
+  final ValueNotifier<double> _previewScale = ValueNotifier<double>(1);
   AccentChoice _accent = AccentChoice.defaultChoice;
   bool _reduceTransparency = false;
 
@@ -28,6 +33,9 @@ class AppPreferences extends ChangeNotifier {
   /// UI scale, 0.85 to 1.30. Does not affect the terminal font size.
   double get displayScale => _displayScale;
 
+  /// The live scale (committed or previewed). See [previewDisplayScale].
+  ValueListenable<double> get displayScaleListenable => _previewScale;
+
   Future<void> load() async {
     final before = (_displayScale, _accent, _reduceTransparency);
     try {
@@ -38,6 +46,7 @@ class AppPreferences extends ChangeNotifier {
         _repo.getReduceTransparency(),
       ]);
       _displayScale = values[0] as double;
+      _previewScale.value = _displayScale;
       _accent = values[1] as AccentChoice;
       _reduceTransparency = values[2] as bool;
     } on Object {
@@ -48,8 +57,17 @@ class AppPreferences extends ChangeNotifier {
     }
   }
 
-  void setDisplayScale(double value) {
+  /// Applies [value] to the live scale without saving or notifying
+  /// [addListener] listeners. For a slider that is being dragged.
+  void previewDisplayScale(double value) {
+    _previewScale.value = clampDisplayScale(value);
+  }
+
+  /// Saves [value] as the display scale (one write) and notifies listeners.
+  /// Call it when the drag ends.
+  void commitDisplayScale(double value) {
     final v = clampDisplayScale(value);
+    _previewScale.value = v;
     if (v == _displayScale) {
       return;
     }
@@ -58,6 +76,9 @@ class AppPreferences extends ChangeNotifier {
     unawaited(_repo.setDisplayScale(v).catchError((Object _) {}));
   }
 
+  /// Preview and commit in one step (taps, tests, programmatic changes).
+  void setDisplayScale(double value) => commitDisplayScale(value);
+
   void setAccent(AccentChoice value) {
     if (value == _accent) {
       return;
@@ -65,6 +86,12 @@ class AppPreferences extends ChangeNotifier {
     _accent = value;
     notifyListeners();
     unawaited(_repo.setAccent(value).catchError((Object _) {}));
+  }
+
+  @override
+  void dispose() {
+    _previewScale.dispose();
+    super.dispose();
   }
 
   void setReduceTransparency(bool value) {

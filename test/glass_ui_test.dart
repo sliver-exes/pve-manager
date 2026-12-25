@@ -1,16 +1,14 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/app/pve_manager_app.dart';
 import 'package:pve_manager/core/settings/app_preferences.dart';
-import 'package:pve_manager/core/ui/glass_background.dart';
 import 'package:pve_manager/core/ui/glass_card.dart';
 import 'package:pve_manager/core/ui/glass_chrome.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
 import 'package:pve_manager/core/ui/status_glow_chip.dart';
 import 'package:pve_manager/core/widgets/status_pill.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
+import 'package:pve_manager/ui/tokens.dart';
 import 'package:pve_manager/view/settings/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,7 +39,14 @@ void main() {
         await tester.pumpWidget(const PveManagerApp());
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('PVE Manager'), findsOneWidget);
-        expect(find.byType(GlassBackground), findsWidgets);
+        // Direction B: a flat near-black page, no gradient backdrop.
+        final ctx = tester.element(find.text('PVE Manager'));
+        expect(
+          Theme.of(ctx).scaffoldBackgroundColor,
+          Theme.of(ctx).brightness == Brightness.dark
+              ? BPalette.dark.bg
+              : BPalette.light.bg,
+        );
       });
 
       testWidgets('settings screen renders with appearance controls', (
@@ -100,15 +105,9 @@ void main() {
           await tester.pump();
           expect(find.text('card'), findsOneWidget);
           expect(find.text('Running'), findsOneWidget);
-          // App bars never blur live content (it re-runs every frame while a
-          // list scrolls); a real blur is only drawn behind modals.
-          final blurs = tester.widgetList<BackdropFilter>(
-            find.byType(BackdropFilter),
-          );
-          expect(blurs, isEmpty);
-          for (final f in blurs) {
-            expect(f.filter, isA<ImageFilter>());
-          }
+          // Direction B draws no blur anywhere, with or without the reduce
+          // transparency setting.
+          expect(find.byType(BackdropFilter), findsNothing);
         }
       });
 
@@ -131,7 +130,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('dialog body'), findsOneWidget);
-        expect(find.byType(BackdropFilter).evaluate().isEmpty, reduce);
+        expect(find.byType(BackdropFilter), findsNothing);
         Navigator.of(ctx).pop();
         await tester.pumpAndSettle();
         showGlassSheet<void>(
@@ -140,7 +139,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('sheet body'), findsOneWidget);
-        expect(find.byType(BackdropFilter).evaluate().isEmpty, reduce);
+        expect(find.byType(BackdropFilter), findsNothing);
       });
     });
   }
@@ -162,6 +161,25 @@ void main() {
     prefs
       ..setAccent(AccentChoice.defaultChoice)
       ..setReduceTransparency(false);
+  });
+
+  test('reduce transparency is still honoured: the scrim gets denser', () {
+    final normal = buildGlassTheme(
+      brightness: Brightness.dark,
+      accent: AccentChoice.crimson,
+      reduceTransparency: false,
+    ).extension<GlassTokens>()!;
+    final reduced = buildGlassTheme(
+      brightness: Brightness.dark,
+      accent: AccentChoice.crimson,
+      reduceTransparency: true,
+    ).extension<GlassTokens>()!;
+    expect(reduced.reduceTransparency, isTrue);
+    expect(reduced.scrim.a, greaterThan(normal.scrim.a));
+  });
+
+  test('the default accent is the PVE brand orange', () {
+    expect(AccentChoice.defaultChoice.color, AppAccent.color);
   });
 
   test('accent names round-trip and default is crimson', () {

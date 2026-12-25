@@ -2,91 +2,83 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:pve_manager/ui/theme.dart' show buildBTextTheme;
+import 'package:pve_manager/ui/tokens.dart';
+
+export 'package:pve_manager/ui/tokens.dart' show AppRadius, AppSpace;
+
 // The single home of design tokens: raw colours, spacing, radii, icon sizes,
 // status and gauge colours, and the type scale. Widgets read these (through
 // the theme or the helpers below) and never write a colour literal.
 // Terminal colour schemes are the one exception and live in
 // view/terminal_visuals.dart.
 
-/// Raw palette. Only this file and the terminal visuals hold colour literals.
+/// Raw palette of the compatibility layer. The neutral set of direction B is
+/// `BPalette` in lib/ui/tokens.dart; this keeps the names screens still use
+/// and maps them to B values. Only this file, lib/ui/ and the terminal
+/// visuals hold colour literals.
 class AppPalette {
   const AppPalette._();
 
-  // Accent choices.
-  static const crimson = Color(0xffdc143c);
+  // Accent choices. Crimson is the default slot and carries the PVE brand
+  // orange (decision Q2); the other three stay as user choices.
+  static const crimson = AppAccent.color;
   static const cyan = Color(0xff22d3ee);
   static const purple = Color(0xff9b6bff);
   static const green = Color(0xff34d399);
 
-  // Page background gradient.
-  static const darkBgTop = Color(0xff07080c);
-  static const darkBgBottom = Color(0xff0f1118);
-  static const lightBgTop = Color(0xfff4f5f9);
-  static const lightBgBottom = Color(0xffe3e6ee);
+  // Flat page background (no gradient in B).
+  static const darkBgTop = Color(0xff0a0a0b);
+  static const darkBgBottom = Color(0xff0a0a0b);
+  static const lightBgTop = Color(0xfff6f6f7);
+  static const lightBgBottom = Color(0xfff6f6f7);
 
-  // Surfaces (Material 3 container ladder).
-  static const darkSurface = Color(0xff0b0d12);
-  static const darkSurfaceLowest = Color(0xff090a0f);
-  static const darkSurfaceLow = Color(0xff10121a);
-  static const darkSurfaceContainer = Color(0xff161922);
-  static const darkSurfaceHigh = Color(0xff1c202a);
-  static const darkSurfaceHighest = Color(0xff232834);
-  static const lightSurface = Color(0xffeef0f5);
-  static const lightSurfaceLowest = Color(0xfff8f9fc);
-  static const lightSurfaceLow = Color(0xfff2f4f8);
-  static const lightSurfaceContainer = Color(0xffeceff4);
-  static const lightSurfaceHigh = Color(0xffe6e9f0);
-  static const lightSurfaceHighest = Color(0xffdfe3eb);
+  // Surfaces (Material 3 container ladder mapped to bg / surf / surf2).
+  static const darkSurface = Color(0xff0a0a0b);
+  static const darkSurfaceLowest = Color(0xff0a0a0b);
+  static const darkSurfaceLow = Color(0xff111113);
+  static const darkSurfaceContainer = Color(0xff111113);
+  static const darkSurfaceHigh = Color(0xff111113);
+  static const darkSurfaceHighest = Color(0xff1a1a1d);
+  static const lightSurface = Color(0xfff6f6f7);
+  static const lightSurfaceLowest = Color(0xfff6f6f7);
+  static const lightSurfaceLow = Color(0xffffffff);
+  static const lightSurfaceContainer = Color(0xffffffff);
+  static const lightSurfaceHigh = Color(0xffffffff);
+  static const lightSurfaceHighest = Color(0xffededef);
 
-  // Solid fills used when transparency is reduced, and for menus.
-  static const darkSolidCard = Color(0xff181b23);
-  static const lightSolidCard = Color(0xfffbfbfd);
-  static const darkSolidChrome = Color(0xff13151c);
-  static const lightSolidChrome = Color(0xfff6f7fa);
-  static const darkGlassChrome = Color(0xff0d0f15);
-  static const darkMenu = Color(0xff171a23);
-  static const lightMenu = Color(0xfffbfbfd);
-  static const darkSnack = Color(0xff222633);
-  static const lightSnack = Color(0xff2b2f3a);
+  // Solid fills for menus and snack bars.
+  static const darkSolidCard = Color(0xff111113);
+  static const lightSolidCard = Color(0xffffffff);
+  static const darkSolidChrome = Color(0xff0a0a0b);
+  static const lightSolidChrome = Color(0xfff6f6f7);
+  static const darkGlassChrome = Color(0xff0a0a0b);
+  static const darkMenu = Color(0xff111113);
+  static const lightMenu = Color(0xffffffff);
+  static const darkSnack = Color(0xffececee);
+  static const lightSnack = Color(0xff111113);
 
   // Text and outline.
-  static const darkOnSurface = Color(0xffe8eaf0);
-  static const lightOnSurface = Color(0xff14161c);
-  static const darkOnSurfaceVariant = Color(0xffa9aebb);
-  static const lightOnSurfaceVariant = Color(0xff4a4f5c);
-  static const darkOutline = Color(0xff6f7585);
-  static const lightOutline = Color(0xff6a6f7d);
+  static const darkOnSurface = Color(0xffececee);
+  static const lightOnSurface = Color(0xff111113);
+  static const darkOnSurfaceVariant = Color(0xffa0a0a9);
+  static const lightOnSurfaceVariant = Color(0xff4e4e57);
+  static const darkOutline = Color(0xff6a6a73);
+  static const lightOutline = Color(0xff8d8d96);
+  static const darkLine = Color(0xff232327);
+  static const lightLine = Color(0xffe4e4e8);
 
-  // Status.
-  static const success = Color(0xff3ddc84);
-  static const stopped = Color(0xff8a90a0);
-  static const warning = Color(0xffffb020);
-  static const danger = Color(0xffff5470);
+  // Status (dark-theme values; widgets that adapt read StatusColors).
+  static const success = Color(0xff46c28a);
+  static const stopped = Color(0xff8f8f99);
+  static const warning = Color(0xffe5b33a);
+  static const danger = Color(0xfff0615d);
 
   // Neutral overlays.
   static const black = Color(0xff000000);
   static const white = Color(0xffffffff);
   static const scrim = Color(0x3d000000);
   static const imageShade = Color(0x33000000);
-}
-
-/// Spacing scale: 4 / 8 / 12 / 16.
-class AppSpace {
-  const AppSpace._();
-
-  static const double xs = 4;
-  static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 16;
-}
-
-class AppRadius {
-  const AppRadius._();
-
-  static const double sm = 10;
-  static const double md = 14;
-  static const double card = 16;
-  static const double sheet = 24;
 }
 
 class AppIconSize {
@@ -154,9 +146,7 @@ enum AppTone {
 class AppGauge {
   const AppGauge._();
 
-  static Color track(Brightness b) => b == Brightness.dark
-      ? AppPalette.white.withValues(alpha: 0.12)
-      : AppPalette.black.withValues(alpha: 0.10);
+  static Color track(Brightness b) => BPalette.of(b).track;
 
   /// Fill tone for a 0..1 value: accent normally, warning from 75 %, danger
   /// from 90 %.
@@ -171,33 +161,6 @@ class AppGauge {
   }
 }
 
-/// Inter text theme with a compact type scale (sizes in dp, before the user's
-/// display scale).
-TextTheme buildAppTextTheme(Color onSurface) {
-  TextStyle s(double size, double height, FontWeight w, {double ls = 0}) =>
-      TextStyle(
-        fontFamily: 'Inter',
-        fontSize: size,
-        height: height / size,
-        fontWeight: w,
-        letterSpacing: ls,
-        color: onSurface,
-      );
-  return TextTheme(
-    displayLarge: s(32, 40, FontWeight.w700, ls: -0.5),
-    displayMedium: s(28, 36, FontWeight.w700, ls: -0.4),
-    displaySmall: s(24, 32, FontWeight.w600, ls: -0.3),
-    headlineLarge: s(24, 32, FontWeight.w600, ls: -0.3),
-    headlineMedium: s(22, 28, FontWeight.w600, ls: -0.2),
-    headlineSmall: s(20, 28, FontWeight.w600, ls: -0.2),
-    titleLarge: s(18, 24, FontWeight.w600, ls: -0.1),
-    titleMedium: s(15, 20, FontWeight.w600),
-    titleSmall: s(13, 18, FontWeight.w600),
-    bodyLarge: s(15, 22, FontWeight.w400),
-    bodyMedium: s(14, 20, FontWeight.w400),
-    bodySmall: s(12, 16, FontWeight.w400, ls: 0.1),
-    labelLarge: s(14, 20, FontWeight.w600),
-    labelMedium: s(12, 16, FontWeight.w500, ls: 0.1),
-    labelSmall: s(11, 16, FontWeight.w600, ls: 0.2),
-  );
-}
+/// Inter text theme of direction B (sizes in dp, before the user's display
+/// scale). The scale itself lives in lib/ui/theme.dart.
+TextTheme buildAppTextTheme(Color onSurface) => buildBTextTheme(onSurface);

@@ -45,9 +45,13 @@ class StaleBanner extends StatelessWidget {
           );
     return Material(
       color: scheme.errorContainer,
+      shape: Border(
+        bottom: BorderSide(color: scheme.error.withValues(alpha: 0.4)),
+      ),
       child: InkWell(
         key: const Key('staleBanner'),
         onTap: onRetry,
+        splashFactory: NoSplash.splashFactory,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(

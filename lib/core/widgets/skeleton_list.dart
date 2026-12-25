@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'package:pve_manager/core/ui/app_section.dart';
+import 'package:pve_manager/ui/b_theme_extensions.dart';
+import 'package:pve_manager/ui/tokens.dart';
+import 'package:pve_manager/ui/widgets/b_section.dart';
 
-/// Pulsing placeholder cards shown instead of a bare spinner while the first
-/// load is running.
+/// Pulsing placeholder panels shown instead of a bare spinner while the first
+/// load is running. One controller, one repaint boundary around the list.
 class SkeletonList extends StatefulWidget {
   const SkeletonList({this.count = 4, super.key});
 
@@ -40,42 +42,25 @@ class _SkeletonListState extends State<SkeletonList>
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurface;
-    Widget bar(double widthFactor, double height) => FractionallySizedBox(
-      alignment: Alignment.centerLeft,
-      widthFactor: widthFactor,
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) => Container(
-            height: height,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.06 + 0.08 * _controller.value),
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-        ),
-      ),
-    );
+    final color = context.b.fg;
     return ExcludeSemantics(
       child: IgnorePointer(
-        child: ListView.separated(
-          key: const Key('skeletonList'),
-          physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          itemCount: widget.count,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (context, _) => AppSection(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+        child: RepaintBoundary(
+          child: ListView.separated(
+            key: const Key('skeletonList'),
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpace.lg),
+            itemCount: widget.count,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
+            itemBuilder: (context, _) => BPanel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  bar(0.5, 18),
-                  const SizedBox(height: 12),
-                  bar(0.9, 10),
-                  const SizedBox(height: 8),
-                  bar(0.7, 10),
+                  _Bar(_controller, color, 0.5, 14),
+                  const SizedBox(height: AppSpace.md),
+                  _Bar(_controller, color, 0.9, 10),
+                  const SizedBox(height: AppSpace.sm),
+                  _Bar(_controller, color, 0.7, 10),
                 ],
               ),
             ),
@@ -84,4 +69,29 @@ class _SkeletonListState extends State<SkeletonList>
       ),
     );
   }
+}
+
+class _Bar extends StatelessWidget {
+  const _Bar(this.animation, this.color, this.widthFactor, this.height);
+
+  final Animation<double> animation;
+  final Color color;
+  final double widthFactor;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => FractionallySizedBox(
+    alignment: Alignment.centerLeft,
+    widthFactor: widthFactor,
+    child: AnimatedBuilder(
+      animation: animation,
+      builder: (context, _) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.05 + 0.07 * animation.value),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+        ),
+        child: SizedBox(height: height, width: double.infinity),
+      ),
+    ),
+  );
 }

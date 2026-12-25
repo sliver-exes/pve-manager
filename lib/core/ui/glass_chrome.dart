@@ -1,12 +1,11 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:pve_manager/core/theme/app_tokens.dart';
 import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/ui/widgets/b_dialog.dart';
+import 'package:pve_manager/ui/widgets/b_sheet.dart';
 
-/// Drop-in for [AppBar]: translucent, blurred, with a hairline at the bottom.
+/// Drop-in for [AppBar]: flat, opaque, with a hairline at the bottom.
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GlassAppBar({
     super.key,
@@ -53,10 +52,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       automaticallyImplyLeading: automaticallyImplyLeading,
       centerTitle: centerTitle,
       bottom: bottom,
-      backgroundColor: backgroundColor ?? Colors.transparent,
-      // A transparent bar can't infer icon colour: follow the theme so the
-      // clock and icons stay readable on light pages. An opaque override
-      // (terminal) keeps the framework default.
+      backgroundColor: backgroundColor ?? glass.bgTop,
       systemOverlayStyle: backgroundColor != null
           ? null
           : (glass.dark
@@ -66,70 +62,13 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      flexibleSpace: backgroundColor != null
-          ? null
-          : DecoratedBox(
-              // Near-opaque and never blurred: a live blur over a scrolling
-              // list re-runs every frame. Blur is kept for modals only.
-              decoration: BoxDecoration(
-                color: glass.reduceTransparency
-                    ? glass.chromeFill
-                    : (glass.dark
-                              ? AppPalette.darkSolidChrome
-                              : AppPalette.lightSolidChrome)
-                          .withValues(alpha: 0.94),
-                border: Border(bottom: BorderSide(color: glass.cardBorder)),
-              ),
-              child: const SizedBox.expand(),
-            ),
+      shape: Border(bottom: BorderSide(color: glass.cardBorder)),
     );
   }
 }
 
-/// Modal sheet route whose barrier is a frosted blur plus a scrim.
-class _GlassSheetRoute<T> extends ModalBottomSheetRoute<T> {
-  _GlassSheetRoute({
-    required super.builder,
-    required super.capturedThemes,
-    required super.isScrollControlled,
-    required super.barrierLabel,
-    required super.barrierOnTapHint,
-    required super.modalBarrierColor,
-    required super.isDismissible,
-    required super.enableDrag,
-    required super.useSafeArea,
-    required this.sigma,
-  });
-
-  final double sigma;
-
-  @override
-  Widget buildModalBarrier() {
-    final barrier = super.buildModalBarrier();
-    if (sigma <= 0) return barrier;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(
-          child: AnimatedBuilder(
-            animation: animation!,
-            builder: (_, _) {
-              final s = sigma * animation!.value.clamp(0.0, 1.0);
-              return BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: s, sigmaY: s),
-                child: const SizedBox.expand(),
-              );
-            },
-          ),
-        ),
-        barrier,
-      ],
-    );
-  }
-}
-
-/// Bottom sheet: opaque solid surface (28 dp top radius, drag handle, subtle
-/// top border) over a frosted, blurred backdrop with a scrim.
+/// Bottom sheet: solid surface, 12 dp top radius, hairline border, optional
+/// drag handle, over a plain scrim (no blur). See `showBSheet`.
 Future<T?> showGlassSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -139,89 +78,28 @@ Future<T?> showGlassSheet<T>({
   bool useSafeArea = false,
   bool isDismissible = true,
   bool enableDrag = true,
-}) {
-  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
-  final glass = context.glass;
-  final loc = MaterialLocalizations.of(context);
-  return navigator.push(
-    _GlassSheetRoute<T>(
-      capturedThemes: InheritedTheme.capture(
-        from: context,
-        to: navigator.context,
-      ),
-      isScrollControlled: isScrollControlled,
-      barrierLabel: loc.scrimLabel,
-      barrierOnTapHint: loc.scrimOnTapHint(loc.bottomSheetLabel),
-      modalBarrierColor: glass.scrim,
-      isDismissible: isDismissible,
-      enableDrag: enableDrag,
-      useSafeArea: useSafeArea,
-      sigma: glass.reduceTransparency ? 0 : glass.overlayBlurSigma,
-      builder: (sheetContext) {
-        final scheme = Theme.of(sheetContext).colorScheme;
-        return Material(
-          key: const Key('glassSheetSurface'),
-          color: scheme.surfaceContainerHigh,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            side: BorderSide(color: scheme.outlineVariant),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showDragHandle)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 6),
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              Flexible(child: builder(sheetContext)),
-            ],
-          ),
-        );
-      },
-    ),
-  );
-}
+}) => showBSheet<T>(
+  context: context,
+  builder: builder,
+  showDragHandle: showDragHandle,
+  useRootNavigator: useRootNavigator,
+  isScrollControlled: isScrollControlled,
+  useSafeArea: useSafeArea,
+  isDismissible: isDismissible,
+  enableDrag: enableDrag,
+  barrierColor: context.glass.scrim,
+  surfaceKey: const Key('glassSheetSurface'),
+);
 
-/// Dialog: opaque themed surface over a frosted, blurred scrim.
+/// Dialog: themed solid surface over a plain scrim, 150 ms fade in. See
+/// `showBDialog`.
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
-}) {
-  final glass = context.glass;
-  return showDialog<T>(
-    context: context,
-    barrierDismissible: barrierDismissible,
-    barrierColor: glass.scrim,
-    builder: (dialogContext) {
-      final dialog = builder(dialogContext);
-      if (glass.reduceTransparency) {
-        return dialog;
-      }
-      final sigma = glass.overlayBlurSigma;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-          dialog,
-        ],
-      );
-    },
-  );
-}
+}) => showBDialog<T>(
+  context: context,
+  builder: builder,
+  barrierDismissible: barrierDismissible,
+  barrierColor: context.glass.scrim,
+);

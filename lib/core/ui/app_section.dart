@@ -25,15 +25,13 @@ class AppSectionHeader extends StatelessWidget {
     return Row(
       children: [
         if (icon != null) ...[
-          Icon(icon, size: AppIconSize.list, color: theme.colorScheme.primary),
+          Icon(icon, size: AppIconSize.list, color: theme.colorScheme.onSurfaceVariant),
           const SizedBox(width: AppSpace.sm),
         ],
         Expanded(
           child: Text(
             title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: theme.textTheme.titleMedium,
           ),
         ),
         if (trailing != null) ...[
@@ -45,8 +43,8 @@ class AppSectionHeader extends StatelessWidget {
   }
 }
 
-/// The single box used on every screen: same fill, border, radius and
-/// padding, always as wide as its parent.
+/// The single box used on every screen (a flat B panel): same fill, border,
+/// radius and padding, always as wide as its parent.
 ///
 /// With a [title] it lays out header, 12 dp gap and [child], padded 16 dp.
 /// Without one it is a bare card (for rows that bring their own padding);

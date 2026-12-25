@@ -12,9 +12,8 @@ void lightHaptic() {
   }
 }
 
-/// "Fake glass": a translucent fill with a 1 px border, an inner highlight
-/// and a soft shadow, drawn over the static background. It never blurs, so
-/// long lists scroll smoothly at high refresh rates.
+/// A flat panel: surface fill, 1 px hairline border, 8 dp radius, no shadow,
+/// no highlight. A tap flashes the pressed-row colour (no ripple).
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -32,7 +31,7 @@ class GlassCard extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final EdgeInsetsGeometry? padding;
 
-  /// Optional tint (for example a status colour), mixed over the glass fill.
+  /// Optional tint (for example a status colour), mixed over the fill.
   final Color? color;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -49,6 +48,7 @@ class GlassCard extends StatelessWidget {
     if (onTap != null || onLongPress != null) {
       content = InkWell(
         borderRadius: borderRadius,
+        splashFactory: NoSplash.splashFactory,
         onTap: onTap == null
             ? null
             : () {
@@ -62,7 +62,6 @@ class GlassCard extends StatelessWidget {
     return Container(
       margin: margin,
       decoration: glassCardDecoration(context, color: color, radius: radius),
-      foregroundDecoration: glassCardHighlight(context, radius: radius),
       child: Material(
         type: MaterialType.transparency,
         clipBehavior: clipBehavior,
@@ -73,7 +72,7 @@ class GlassCard extends StatelessWidget {
   }
 }
 
-/// Fill, border and shadow of a [GlassCard].
+/// Fill and border of a [GlassCard]. [color] tints both (status panels).
 BoxDecoration glassCardDecoration(
   BuildContext context, {
   Color? color,
@@ -82,7 +81,7 @@ BoxDecoration glassCardDecoration(
   final glass = context.glass;
   var fill = glass.cardFill;
   if (color != null) {
-    fill = Color.alphaBlend(color.withValues(alpha: 0.16), fill);
+    fill = Color.alphaBlend(color.withValues(alpha: 0.12), fill);
   }
   return BoxDecoration(
     color: fill,
@@ -90,35 +89,19 @@ BoxDecoration glassCardDecoration(
     border: Border.all(
       color: color == null
           ? glass.cardBorder
-          : Color.alphaBlend(color.withValues(alpha: 0.35), glass.cardBorder),
+          : Color.alphaBlend(color.withValues(alpha: 0.4), glass.cardBorder),
     ),
-    boxShadow: [
-      BoxShadow(
-        color: glass.shadow,
-        blurRadius: 18,
-        offset: const Offset(0, 6),
-      ),
-    ],
   );
 }
 
-/// The soft highlight a [GlassCard] paints over its content.
+/// Kept for callers; B paints no highlight.
 BoxDecoration glassCardHighlight(
   BuildContext context, {
   double radius = AppRadius.card,
-}) {
-  return BoxDecoration(
-    borderRadius: BorderRadius.circular(radius),
-    gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: const Alignment(0, -0.4),
-      colors: [context.glass.cardHighlight, Colors.transparent],
-    ),
-  );
-}
+}) => BoxDecoration(borderRadius: BorderRadius.circular(radius));
 
 /// A [GlassCard] look around a sliver, so a long list inside it builds its
-/// rows lazily. Rows touching the card edge round their own corners.
+/// rows lazily.
 class SliverGlassCard extends StatelessWidget {
   const SliverGlassCard({required this.sliver, this.color, super.key});
 
@@ -129,11 +112,7 @@ class SliverGlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedSliver(
       decoration: glassCardDecoration(context, color: color),
-      sliver: DecoratedSliver(
-        decoration: glassCardHighlight(context),
-        position: DecorationPosition.foreground,
-        sliver: sliver,
-      ),
+      sliver: sliver,
     );
   }
 }

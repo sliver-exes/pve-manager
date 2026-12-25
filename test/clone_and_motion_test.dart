@@ -218,7 +218,7 @@ void main() {
   });
 
   for (final b in Brightness.values) {
-    testWidgets('Filter sheet is opaque, blurred and AA in ${b.name}', (
+    testWidgets('Filter sheet is opaque, unblurred and AA in ${b.name}', (
       t,
     ) async {
       await t.pumpWidget(
@@ -239,7 +239,7 @@ void main() {
       );
       expect(surface.color!.a, 1.0);
       expect((surface.color!.a * 255).round(), 255);
-      expect(find.byType(BackdropFilter), findsWidgets);
+      expect(find.byType(BackdropFilter), findsNothing);
       final scheme = Theme.of(
         t.element(find.byKey(const Key('glassSheetSurface'))),
       ).colorScheme;
@@ -287,7 +287,7 @@ void main() {
       host(
         Builder(
           builder: (c) {
-            off = motionDuration(c, kSwapMotion);
+            off = motionDuration(c);
             return const SizedBox();
           },
         ),
@@ -299,7 +299,7 @@ void main() {
       host(
         Builder(
           builder: (c) {
-            on = motionDuration(c, kSwapMotion);
+            on = motionDuration(c);
             return const SizedBox();
           },
         ),

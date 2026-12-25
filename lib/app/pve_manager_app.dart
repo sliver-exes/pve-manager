@@ -29,6 +29,11 @@ class _PveManagerAppState extends State<PveManagerApp> {
   ColorScheme? _lightDynamic;
   ColorScheme? _darkDynamic;
 
+  // The only preferences that change the ThemeData. Anything else (display
+  // size, a saved value that did not change) must not rebuild the app root.
+  AccentChoice _accent = AppPreferences.instance.accent;
+  bool _reduceTransparency = AppPreferences.instance.reduceTransparency;
+
   @override
   void initState() {
     super.initState();
@@ -38,9 +43,16 @@ class _PveManagerAppState extends State<PveManagerApp> {
   }
 
   void _onPrefs() {
-    if (mounted) {
-      setState(() {});
+    final prefs = AppPreferences.instance;
+    if (!mounted ||
+        (prefs.accent == _accent &&
+            prefs.reduceTransparency == _reduceTransparency)) {
+      return;
     }
+    setState(() {
+      _accent = prefs.accent;
+      _reduceTransparency = prefs.reduceTransparency;
+    });
   }
 
   Future<void> _loadDynamicColors() async {
@@ -95,43 +107,61 @@ class _PveManagerAppState extends State<PveManagerApp> {
     super.dispose();
   }
 
+  // Both themes come from the cache in buildGlassTheme: the same arguments
+  // give the identical ThemeData, so a rebuild here never rebuilds the theme.
+  ThemeData _themeFor(Brightness brightness, ColorScheme? dynamicScheme) =>
+      buildGlassTheme(
+        brightness: brightness,
+        accent: _accent,
+        reduceTransparency: _reduceTransparency,
+        dynamicScheme: dynamicScheme,
+      );
+
   @override
   Widget build(BuildContext context) {
-    final prefs = AppPreferences.instance;
-    ThemeData themeFor(Brightness brightness, ColorScheme? dynamicScheme) =>
-        buildGlassTheme(
-          brightness: brightness,
-          accent: prefs.accent,
-          reduceTransparency: prefs.reduceTransparency,
-          dynamicScheme: dynamicScheme,
-        );
-
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (context, child) {
-        // "Display size": scales every Text. The terminal view opts out with
-        // its own textScaler, so its font size is independent.
-        final media = MediaQuery.of(context);
-        return MediaQuery(
-          data: media.copyWith(
-            textScaler: TextScaler.linear(
-              media.textScaler.scale(1) * AppPreferences.instance.displayScale,
-            ),
-          ),
-          child: AppLockGate(
-            controller: AppLockController.instance,
-            child: child ?? const SizedBox.shrink(),
-          ),
-        );
-      },
-      theme: themeFor(Brightness.light, _lightDynamic),
-      darkTheme: themeFor(Brightness.dark, _darkDynamic),
+      builder: (context, child) => _DisplayScale(
+        child: AppLockGate(
+          controller: AppLockController.instance,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+      theme: _themeFor(Brightness.light, _lightDynamic),
+      darkTheme: _themeFor(Brightness.dark, _darkDynamic),
       home: HomeScreen(
         autoRefreshIntervalListenable: _autoRefreshInterval,
         onAutoRefreshIntervalChanged: _setAutoRefreshInterval,
+      ),
+    );
+  }
+}
+
+/// "Display size": scales every Text by the live display scale. It is the
+/// only widget that listens to the scale, so dragging the slider rebuilds this
+/// subtree's MediaQuery and nothing above it. The terminal view opts out with
+/// its own textScaler, so its font size is independent.
+class _DisplayScale extends StatelessWidget {
+  const _DisplayScale({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final system = MediaQuery.textScalerOf(context);
+    return ValueListenableBuilder<double>(
+      valueListenable: AppPreferences.instance.displayScaleListenable,
+      child: child,
+      // copyWith needs the whole MediaQuery; this leaf is the one place that
+      // reads it (R-10 exception). `child` is passed through unrebuilt.
+      builder: (context, scale, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(system.scale(1) * scale),
+        ),
+        child: child!,
       ),
     );
   }
