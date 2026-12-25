@@ -25,6 +25,7 @@
   "yes": "Yes",
   "no": "No",
   "retry": "Retry",
+  "progressLoading": "Loading",
   "refresh": "Refresh",
   "back": "Back",
   "close": "Close",
