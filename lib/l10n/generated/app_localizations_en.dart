@@ -1674,4 +1674,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get convertAction => 'Convert';
+
+  @override
+  String get licensesTitle => 'Open source licences';
+
+  @override
+  String get licensesSubtitle =>
+      'Includes Termux terminal-emulator and terminal-view (Apache-2.0)';
 }

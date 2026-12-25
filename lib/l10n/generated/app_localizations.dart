@@ -3057,6 +3057,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Convert'**
   String get convertAction;
+
+  /// No description provided for @licensesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source licences'**
+  String get licensesTitle;
+
+  /// No description provided for @licensesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes Termux terminal-emulator and terminal-view (Apache-2.0)'**
+  String get licensesSubtitle;
 }
 
 class _AppLocalizationsDelegate
