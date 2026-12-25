@@ -189,6 +189,12 @@ class _HomeScreenState extends State<HomeScreen> {
               lastConnectedAt: server?.lastConnectedAt,
             );
       final saved = await _repository.saveServer(serverToSave);
+      if (server != null &&
+          (server.origin != saved.origin ||
+              server.username != saved.username)) {
+        // The old address's cached inventory would otherwise stay on disk.
+        await SnapshotCache.instance.clear(server.origin, server.username);
+      }
       if (!mounted) {
         return;
       }
