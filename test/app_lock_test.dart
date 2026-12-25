@@ -223,7 +223,7 @@ void main() {
     testWidgets('lock and unlock with a pushed route leaves it true', (
       tester,
     ) async {
-      final c = _FakeController(lockTimeout: AppLockTimeout.immediately);
+      final c = _FakeController();
       var now = DateTime(2026, 11, 29, 9);
       await tester.pumpWidget(app(c, () => now));
       await tester.pumpAndSettle();

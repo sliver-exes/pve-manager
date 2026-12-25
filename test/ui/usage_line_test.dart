@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pve_manager/core/ui/glass_tokens.dart';
+import 'package:pve_manager/core/theme/accent_choice.dart';
 import 'package:pve_manager/core/widgets/usage_line.dart';
+import 'package:pve_manager/ui/theme.dart';
 import 'package:pve_manager/ui/widgets/b_progress.dart';
 
 Widget host(Widget child, {double scale = 1, double width = 400}) => MaterialApp(
-  theme: buildGlassTheme(brightness: Brightness.dark, accent: AccentChoice.crimson),
+  theme: buildBTheme(brightness: Brightness.dark, accent: AccentChoice.crimson.color),
   builder: (context, c) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
     child: c!,
