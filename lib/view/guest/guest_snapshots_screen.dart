@@ -57,11 +57,14 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
     unawaited(_load());
   }
 
+  int _loadGeneration = 0;
+
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     setState(() => _loading = true);
     try {
       final entries = await widget.client.getGuestSnapshots(widget.guest);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _entries = entries;
         _hasReal = entries.any((e) => !e.isCurrent);
@@ -69,11 +72,16 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
         _loading = false;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _loadError = error;
         _loading = false;
       });
+      if (_entries != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorText(error))));
+      }
     }
   }
 
@@ -269,7 +277,9 @@ class _GuestSnapshotsScreenState extends State<GuestSnapshotsScreen> {
     }
     final entries = _entries ?? const <GuestSnapshotEntry>[];
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () async {
+        if (!_busy) await _load();
+      },
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
