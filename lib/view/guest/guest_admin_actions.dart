@@ -190,8 +190,6 @@ class BackupDialog extends StatefulWidget {
 class _BackupDialogState extends State<BackupDialog> {
   List<PveNodeStorage>? _storages;
   Object? _error;
-  Object? _volumesError;
-  Object? _volumesError;
   String? _storage;
   var _mode = BackupMode.snapshot;
   var _compress = BackupCompress.zstd;
@@ -347,6 +345,7 @@ class _RestoreDialogState extends State<RestoreDialog> {
   List<PveNodeStorage>? _storages;
   List<PveStorageContent>? _volumes;
   Object? _error;
+  Object? _volumesError;
   String? _storage;
   String? _volume;
   final _typed = TextEditingController();
