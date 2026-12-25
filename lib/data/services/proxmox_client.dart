@@ -83,6 +83,8 @@ class ProxmoxClient {
   final Map<String, DateTime> _guestDiskUsageFailedAt = <String, DateTime>{};
 
   static const Duration _requestTimeout = Duration(seconds: 12);
+  // Changes and power actions can legitimately take a while on slow storage.
+  static const Duration _writeTimeout = Duration(seconds: 60);
   static const int _maxFailedTaskPolls = 3;
   static const Duration _thermalPreloadRetryAfter = Duration(minutes: 10);
   static const Duration _thermalRefreshAfter = Duration(seconds: 90);
@@ -1473,10 +1475,11 @@ class ProxmoxClient {
     bool retried = false,
   }) async {
     String? sentTicket;
+    final timeout = needsAuth && method != 'GET' && method != 'OPTIONS'
+        ? _writeTimeout
+        : _requestTimeout;
     final uri = _apiUri(path, queryParameters: queryParameters);
-    final request = await _httpClient
-        .openUrl(method, uri)
-        .timeout(_requestTimeout);
+    final request = await _httpClient.openUrl(method, uri).timeout(timeout);
     request.followRedirects = false;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
 
@@ -1522,11 +1525,18 @@ class ProxmoxClient {
       request.contentLength = 0;
     }
 
-    final response = await request.close().timeout(_requestTimeout);
-    final content = await response
-        .transform(utf8.decoder)
-        .join()
-        .timeout(_requestTimeout);
+    final HttpClientResponse response;
+    final String content;
+    try {
+      response = await request.close().timeout(timeout);
+      content = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(timeout);
+    } on TimeoutException {
+      request.abort();
+      rethrow;
+    }
 
     if (response.isRedirect) {
       final location = response.headers.value(HttpHeaders.locationHeader);
