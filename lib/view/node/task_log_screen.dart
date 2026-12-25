@@ -18,6 +18,8 @@ import 'package:pve_manager/ui/widgets/b_dialog.dart';
 /// Most lines the task log keeps in memory; older ones are dropped first.
 const int kLogLineCap = 5000;
 
+enum _LogAction { copy, share, refresh }
+
 /// Shows the log of one task and lets the user stop it while it runs.
 class TaskLogScreen extends StatefulWidget {
   const TaskLogScreen({
@@ -48,7 +50,14 @@ class _TaskLogScreenState extends State<TaskLogScreen>
   var _nextIndex = 0;
   var _loadingEarlier = false;
   var _loading = false;
+  // A refresh asked while a load was running: runs once after it.
+  var _queued = false;
+  // Set while this screen moves the list itself, so that is not read as the
+  // user scrolling away.
+  var _jumping = false;
   Object? _error;
+  // What the inline error banner retries.
+  var _errorFromEarlier = false;
   late bool _running = widget.task.isRunning;
   var _stopping = false;
   String? _exitStatus;
@@ -96,8 +105,10 @@ class _TaskLogScreenState extends State<TaskLogScreen>
   }
 
   Future<void> _load() async {
-    // A slow poll must not be overtaken by the next tick.
-    if (_loading) {
+    // One load at a time (poll, refresh and load-earlier share the line
+    // indexes): a request made meanwhile runs once afterwards.
+    if (_loading || _loadingEarlier) {
+      _queued = true;
       return;
     }
     _loading = true;
@@ -166,9 +177,20 @@ class _TaskLogScreenState extends State<TaskLogScreen>
       }
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _error = error);
+      setState(() {
+        _error = error;
+        _errorFromEarlier = false;
+      });
     } finally {
       _loading = false;
+      _runQueued();
+    }
+  }
+
+  void _runQueued() {
+    if (_queued && mounted) {
+      _queued = false;
+      unawaited(_load());
     }
   }
 
@@ -229,6 +251,9 @@ class _TaskLogScreenState extends State<TaskLogScreen>
       return;
     }
     _loadingEarlier = true;
+    final before = _scroll.hasClients ? _scroll.position : null;
+    final oldPixels = before?.pixels ?? 0;
+    final oldMax = before?.maxScrollExtent ?? 0;
     try {
       final start = _firstIndex > _pageSize ? _firstIndex - _pageSize : 0;
       final page = await widget.client.getTaskLog(
@@ -241,19 +266,30 @@ class _TaskLogScreenState extends State<TaskLogScreen>
       setState(() {
         lines.insertAll(0, page);
         _firstIndex = start;
+        _error = null;
+      });
+      // Keep the lines the user was reading where they were.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) {
+          final grown = _scroll.position.maxScrollExtent - oldMax;
+          _jumpTo(oldPixels + grown);
+        }
       });
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _error = error);
+      setState(() {
+        _error = error;
+        _errorFromEarlier = true;
+      });
     } finally {
       _loadingEarlier = false;
+      _runQueued();
     }
   }
 
   // Earlier pages are only offered while the whole log still fits the cap.
   bool get _canLoadEarlier =>
-      _firstIndex > 0 &&
-      (_lines?.length ?? 0) + _pageSize <= kLogLineCap;
+      _firstIndex > 0 && (_lines?.length ?? 0) + _pageSize <= kLogLineCap;
 
   void _scrollToEnd() {
     if (!_follow) {
@@ -261,9 +297,45 @@ class _TaskLogScreenState extends State<TaskLogScreen>
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _follow && _scroll.hasClients) {
-        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        _jumpTo(_scroll.position.maxScrollExtent);
       }
     });
+  }
+
+  void _jumpTo(double offset) {
+    _jumping = true;
+    try {
+      _scroll.jumpTo(offset.clamp(0, _scroll.position.maxScrollExtent));
+    } finally {
+      _jumping = false;
+    }
+  }
+
+  // Follow pauses when the user scrolls up and resumes at the bottom.
+  bool _onScroll(ScrollNotification n) {
+    if (_jumping ||
+        n.depth != 0 ||
+        n is! ScrollUpdateNotification && n is! ScrollEndNotification) {
+      return false;
+    }
+    final atBottom = n.metrics.maxScrollExtent - n.metrics.pixels <= 24;
+    if (!atBottom && _follow) {
+      setState(() => _follow = false);
+    } else if (atBottom && !_follow && _running) {
+      setState(() => _follow = true);
+    }
+    return false;
+  }
+
+  void _runAction(_LogAction action) {
+    switch (action) {
+      case _LogAction.copy:
+        unawaited(_copy());
+      case _LogAction.share:
+        unawaited(_share());
+      case _LogAction.refresh:
+        unawaited(_load());
+    }
   }
 
   String get _logText =>
@@ -333,26 +405,71 @@ class _TaskLogScreenState extends State<TaskLogScreen>
     } else if (lines == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (lines.isEmpty) {
-      body = Center(child: Text(l10n.taskLogEmpty));
+      final error = _error;
+      body = error == null
+          ? Center(child: Text(l10n.taskLogEmpty))
+          : Column(
+              children: [
+                _ErrorBanner(
+                  message: localizedError(l10n, error),
+                  retryText: l10n.retry,
+                  onRetry: _load,
+                ),
+                Expanded(child: Center(child: Text(l10n.taskLogEmpty))),
+              ],
+            );
     } else {
-      body = _LogView(
+      final view = _LogView(
         lines: lines,
         controller: _scroll,
         onLoadEarlier: _canLoadEarlier ? _loadEarlier : null,
         loadEarlierText: l10n.loadMore,
       );
+      final error = _error;
+      body = NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: error == null
+            ? view
+            : Column(
+                children: [
+                  _ErrorBanner(
+                    message: localizedError(l10n, error),
+                    retryText: l10n.retry,
+                    onRetry: _errorFromEarlier ? _loadEarlier : _load,
+                  ),
+                  Expanded(child: view),
+                ],
+              ),
+      );
     }
+    // Copy, share and refresh move into a menu when the bar is narrow or the
+    // text is scaled, so stop and follow always stay visible.
+    final compact =
+        MediaQuery.sizeOf(context).width < 480 ||
+        MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final hasLines = lines != null && lines.isNotEmpty;
     return Scaffold(
       appBar: BAppBar(
-        title: Text('${l10n.taskLog} - ${widget.task.type}'),
+        title: Text(
+          '${l10n.taskLog} - ${widget.task.type}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Center(
-              child: StatusPill(
-                status: _running
-                    ? 'running'
-                    : (_exitStatus ?? widget.task.status),
+              // Long statuses shrink instead of pushing the buttons off.
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 96),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: StatusPill(
+                    status: _running
+                        ? 'running'
+                        : (_exitStatus ?? widget.task.status),
+                  ),
+                ),
               ),
             ),
           ),
@@ -365,32 +482,56 @@ class _TaskLogScreenState extends State<TaskLogScreen>
             ),
           IconButton(
             key: const Key('taskFollowButton'),
-            tooltip: l10n.taskFollow,
+            tooltip: _follow ? l10n.taskFollowPause : l10n.taskFollow,
             isSelected: _follow,
             onPressed: () {
               setState(() => _follow = !_follow);
               _scrollToEnd();
             },
             icon: const Icon(Icons.vertical_align_bottom_rounded),
-            selectedIcon: const Icon(Icons.vertical_align_bottom_rounded),
+            selectedIcon: const Icon(Icons.arrow_circle_down_rounded),
           ),
-          IconButton(
-            key: const Key('taskCopyButton'),
-            tooltip: l10n.taskCopyLog,
-            onPressed: lines == null || lines.isEmpty ? null : _copy,
-            icon: const Icon(Icons.copy_rounded),
-          ),
-          IconButton(
-            key: const Key('taskShareButton'),
-            tooltip: l10n.taskShareLog,
-            onPressed: lines == null || lines.isEmpty ? null : _share,
-            icon: const Icon(Icons.share_rounded),
-          ),
-          IconButton(
-            tooltip: l10n.refresh,
-            onPressed: _load,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
+          if (compact)
+            PopupMenuButton<_LogAction>(
+              key: const Key('taskMoreButton'),
+              tooltip: l10n.taskMoreActions,
+              onSelected: _runAction,
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _LogAction.copy,
+                  enabled: hasLines,
+                  child: Text(l10n.taskCopyLog),
+                ),
+                PopupMenuItem(
+                  value: _LogAction.share,
+                  enabled: hasLines,
+                  child: Text(l10n.taskShareLog),
+                ),
+                PopupMenuItem(
+                  value: _LogAction.refresh,
+                  child: Text(l10n.refresh),
+                ),
+              ],
+            )
+          else ...[
+            IconButton(
+              key: const Key('taskCopyButton'),
+              tooltip: l10n.taskCopyLog,
+              onPressed: hasLines ? _copy : null,
+              icon: const Icon(Icons.copy_rounded),
+            ),
+            IconButton(
+              key: const Key('taskShareButton'),
+              tooltip: l10n.taskShareLog,
+              onPressed: hasLines ? _share : null,
+              icon: const Icon(Icons.share_rounded),
+            ),
+            IconButton(
+              tooltip: l10n.refresh,
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
         ],
       ),
       body: body,
@@ -442,6 +583,54 @@ class _LogView extends StatelessWidget {
           }
           return Text(lines[i - offset].text, style: style);
         },
+      ),
+    );
+  }
+}
+
+/// Inline failure notice above a log that keeps its lines.
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({
+    required this.message,
+    required this.retryText,
+    required this.onRetry,
+  });
+
+  final String message;
+  final String retryText;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.b;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Material(
+        color: b.p.bad.withValues(alpha: 0.12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.md,
+            vertical: AppSpace.xs,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  message,
+                  key: const Key('taskLogErrorBanner'),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                key: const Key('taskLogRetry'),
+                onPressed: onRetry,
+                child: Text(retryText),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -809,6 +809,8 @@
   },
   "holdToConfirmHint": "Press and hold the button to confirm.",
   "taskFollow": "Follow",
+  "taskFollowPause": "Pause following",
+  "taskMoreActions": "More actions",
   "taskCopyLog": "Copy log",
   "taskShareLog": "Share log",
   "taskLogCopied": "Log copied",

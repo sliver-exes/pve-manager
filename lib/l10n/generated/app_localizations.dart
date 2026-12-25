@@ -2746,6 +2746,18 @@ abstract class AppLocalizations {
   /// **'Follow'**
   String get taskFollow;
 
+  /// No description provided for @taskFollowPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause following'**
+  String get taskFollowPause;
+
+  /// No description provided for @taskMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get taskMoreActions;
+
   /// No description provided for @taskCopyLog.
   ///
   /// In en, this message translates to:
