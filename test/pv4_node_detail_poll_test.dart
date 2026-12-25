@@ -159,6 +159,84 @@ void main() {
     expect(tester.widget<BTabBar>(find.byType(BTabBar)).index, hour);
   });
 
+  testWidgets('a tick refetches the history once one sample step has passed', (
+    tester,
+  ) async {
+    final client = _Fake();
+    final interval = ValueNotifier<Duration>(const Duration(seconds: 5));
+    addTearDown(interval.dispose);
+    var now = DateTime(2026, 1, 1, 12);
+    nodeHistoryNow = () => now;
+    addTearDown(() => nodeHistoryNow = DateTime.now);
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(app(client, interval));
+    await tester.pump();
+    await tester.pump();
+    expect(client.rrdCalls, 1);
+
+    // 30 s later: still inside the 1 min step of the hour timeframe.
+    now = now.add(const Duration(seconds: 30));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(client.rrdCalls, 1);
+
+    // One step after the fetch: the tick brings the history too.
+    now = now.add(const Duration(seconds: 31));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(client.rrdCalls, 2);
+
+    // A failed history fetch stays due, so the next tick retries it.
+    client.failRrd = true;
+    now = now.add(const Duration(minutes: 2));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(client.rrdCalls, 3);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(client.rrdCalls, 4);
+    client.failRrd = false;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(client.rrdCalls, 5);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(client.rrdCalls, 5);
+  });
+
+  testWidgets('a status change rebuilds the status cards, not the history', (
+    tester,
+  ) async {
+    final client = _Fake();
+    final interval = ValueNotifier<Duration>(const Duration(seconds: 5));
+    addTearDown(interval.dispose);
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(app(client, interval));
+    await tester.pump();
+    await tester.pump();
+
+    final rebuilt = <String>[];
+    final previous = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      rebuilt.add(element.widget.runtimeType.toString());
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = previous);
+    client.cpu = 0.5;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    debugOnRebuildDirtyWidget = previous;
+
+    expect(rebuilt, contains('_ResourceUsageCard'));
+    expect(rebuilt, isNot(contains('PerformanceHistoryCard')));
+    expect(rebuilt, isNot(contains('BTabBar')));
+  });
+
   testWidgets('a pull during a running load waits and then reloads', (
     tester,
   ) async {
@@ -209,6 +287,7 @@ class _Fake extends ProxmoxClient {
 
   int statusCalls = 0;
   int rrdCalls = 0;
+  double cpu = 0.25;
   bool failRrd = false;
   Completer<void>? statusGate;
   String? lastTimeframe;
@@ -227,7 +306,7 @@ class _Fake extends ProxmoxClient {
     statusCalls++;
     await statusGate?.future;
     return NodeStatus.fromJson(<String, dynamic>{
-      'cpu': 0.25,
+      'cpu': cpu,
       'uptime': 1000,
       'loadavg': ['0.1', '0.2', '0.3'],
       'memory': {'used': 100, 'total': 200},

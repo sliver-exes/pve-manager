@@ -73,6 +73,7 @@ class _HistoryState {
   });
 
   final PerformanceHistoryData? data;
+
   /// The timeframe [data] was loaded for.
   final String? timeframe;
   final Object? error;
@@ -114,13 +115,15 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   final _timeframe = ValueNotifier<String>('hour');
   final _pending = ValueNotifier<GuestAction?>(null);
   final _canClone = ValueNotifier<bool>(true);
+  // Bumped when the terminal info finishes loading, for an open console sheet.
+  final _terminalInfoLoaded = ValueNotifier<int>(0);
   RefreshScheduler? _scheduler;
   bool _isRefreshing = false;
   // A forced refresh asked for while another one was running.
   bool _forceQueued = false;
   bool _isGuestStatusRefreshing = false;
   // True once a power action was sent: the dashboard refreshes on the way back.
-  bool _changed = false;
+  final _changed = ValueNotifier<bool>(false);
   int _guestStatusGeneration = 0;
   int _historyGeneration = 0;
   String? _historySignatureShown;
@@ -204,6 +207,8 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     _timeframe.dispose();
     _pending.dispose();
     _canClone.dispose();
+    _changed.dispose();
+    _terminalInfoLoaded.dispose();
     super.dispose();
   }
 
@@ -255,8 +260,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       }
       _historyFetchedAt = DateTime.now();
       final signature = _historySignature(points);
-      if (signature != _historySignatureShown ||
-          _history.value.data == null) {
+      if (signature != _historySignatureShown || _history.value.data == null) {
         _historySignatureShown = signature;
         _history.value = _HistoryState(
           timeframe: requestedTimeframe,
@@ -417,6 +421,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     _terminalInfo = info;
     _preferDisplay = prefer;
     _isTerminalInfoLoading = false;
+    _terminalInfoLoaded.value++;
   }
 
   Future<void> _setPreferDisplay(bool value) async {
@@ -467,26 +472,30 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         child: Material(
           type: MaterialType.transparency,
           child: SingleChildScrollView(
-            child: StatefulBuilder(
-              builder: (context, setSheet) => GuestConsoleCard(
-                key: const Key('guestConsoleSheet'),
-                inSheet: true,
-                vmid: guest.vmid!,
-                info: _terminalInfo,
-                isLoading: _isTerminalInfoLoading,
-                preferDisplay: _preferDisplay,
-                onPreferDisplayChanged: (v) {
-                  unawaited(_setPreferDisplay(v));
-                  setSheet(() {});
-                },
-                onOpenTerminal: () {
-                  Navigator.of(sheetContext).pop();
-                  unawaited(_openSerialTerminal());
-                },
-                onOpenDisplay: () {
-                  Navigator.of(sheetContext).pop();
-                  unawaited(_openDisplay());
-                },
+            // Rebuilds when the info finishes loading while the sheet is open.
+            child: ValueListenableBuilder<int>(
+              valueListenable: _terminalInfoLoaded,
+              builder: (context, _, _) => StatefulBuilder(
+                builder: (context, setSheet) => GuestConsoleCard(
+                  key: const Key('guestConsoleSheet'),
+                  inSheet: true,
+                  vmid: guest.vmid!,
+                  info: _terminalInfo,
+                  isLoading: _isTerminalInfoLoading,
+                  preferDisplay: _preferDisplay,
+                  onPreferDisplayChanged: (v) {
+                    unawaited(_setPreferDisplay(v));
+                    setSheet(() {});
+                  },
+                  onOpenTerminal: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_openSerialTerminal());
+                  },
+                  onOpenDisplay: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_openDisplay());
+                  },
+                ),
               ),
             ),
           ),
@@ -577,6 +586,10 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
   Future<void> _onMoreSelected(String value) async {
     final guest = widget.guest;
     switch (value) {
+      case 'snapshots':
+        await _openSnapshots();
+      case 'config':
+        await _openConfig();
       case 'backup':
         await startBackupFlow(context, widget.client, guest);
       case 'restore':
@@ -586,12 +599,12 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         }
       case 'clone':
         if (await startCloneFlow(context, widget.client, guest) && mounted) {
-          _changed = true;
+          _changed.value = true;
           widget.onActionCompleted?.call();
         }
       case 'template':
         if (await startConvertFlow(context, widget.client, guest) && mounted) {
-          _changed = true;
+          _changed.value = true;
           await _refreshData(force: true);
           widget.onActionCompleted?.call();
         }
@@ -693,7 +706,7 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       if (!mounted) {
         return;
       }
-      _changed = true;
+      _changed.value = true;
       final settled = await _waitForSettled(action);
       if (!mounted) {
         return;
@@ -731,17 +744,35 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     GuestAction? pending,
   ) {
     if (pending != null) {
-      return Row(
-        key: const Key('guestPendingAction'),
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
+      // Same height as the BButton it replaces (48 dp with its hit area), so
+      // the header does not shift when an action starts or ends.
+      return Semantics(
+        liveRegion: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
           ),
-          const SizedBox(width: 8),
-          Text(_pendingLabel(l10n, pending)),
-        ],
+          child: Row(
+            key: const Key('guestPendingAction'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const ExcludeSemantics(
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  _pendingLabel(l10n, pending),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
       );
     }
     if (guest.template) {
@@ -813,19 +844,27 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       builder: (context, _) {
         final guest = _view.value.guest;
         final canClone = _canClone.value;
+        // Four actions need about 192 dp: on a narrow screen or at a large
+        // text scale the less-used two move into the overflow menu so the
+        // title keeps room.
+        final narrow =
+            MediaQuery.sizeOf(context).width < 400 ||
+            MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(
-              tooltip: l10n.snapshots,
-              onPressed: _openSnapshots,
-              icon: const Icon(Icons.photo_camera_back_rounded),
-            ),
-            IconButton(
-              tooltip: l10n.hardwareConfig,
-              onPressed: _openConfig,
-              icon: const Icon(Icons.tune_rounded),
-            ),
+            if (!narrow) ...[
+              IconButton(
+                tooltip: l10n.snapshots,
+                onPressed: _openSnapshots,
+                icon: const Icon(Icons.photo_camera_back_rounded),
+              ),
+              IconButton(
+                tooltip: l10n.hardwareConfig,
+                onPressed: _openConfig,
+                icon: const Icon(Icons.tune_rounded),
+              ),
+            ],
             if (!guest.template)
               IconButton(
                 tooltip: l10n.powerActions,
@@ -838,6 +877,22 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
               enabled: _pending.value == null,
               onSelected: _onMoreSelected,
               itemBuilder: (_) => [
+                if (narrow) ...[
+                  PopupMenuItem(
+                    value: 'snapshots',
+                    child: MenuRow(
+                      icon: Icons.photo_camera_back_rounded,
+                      label: l10n.snapshots,
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'config',
+                    child: MenuRow(
+                      icon: Icons.tune_rounded,
+                      label: l10n.hardwareConfig,
+                    ),
+                  ),
+                ],
                 if (canClone && !guest.template)
                   PopupMenuItem(
                     value: 'clone',
@@ -889,13 +944,11 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
       leading: const Icon(Icons.history_rounded),
       title: Text(l10n.tasks),
       trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => Navigator.of(context, rootNavigator: widget.embedded)
-          .push<void>(
+      onTap: () =>
+          Navigator.of(context, rootNavigator: widget.embedded).push<void>(
             MaterialPageRoute<void>(
-              builder: (_) => GuestTasksScreen(
-                client: widget.client,
-                guest: widget.guest,
-              ),
+              builder: (_) =>
+                  GuestTasksScreen(client: widget.client, guest: widget.guest),
             ),
           ),
     );
@@ -905,14 +958,21 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
         compact: widget.embedded,
         title: ValueListenableBuilder<_GuestView>(
           valueListenable: _view,
-          builder: (context, view, _) => Text(view.guest.name),
+          builder: (context, view, _) => Text(
+            view.guest.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         actions: [_buildAppBarActions(context)],
       ),
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
-            child: _GuestHeader(view: _view, actionBar: _buildActionBar(context)),
+            child: _GuestHeader(
+              view: _view,
+              actionBar: _buildActionBar(context),
+            ),
           ),
           SliverToBoxAdapter(
             child: ValueListenableBuilder<String>(
@@ -983,16 +1043,23 @@ class _GuestDetailScreenState extends State<GuestDetailScreen> {
     if (widget.embedded) {
       return scaffold;
     }
-    // Backing out hands the dashboard a result so it refreshes after a power
-    // action; the screen itself stays open while the action settles.
-    return PopScope<Object?>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) {
-          Navigator.of(context).pop(_changed);
-        }
-      },
+    // After a power action the dashboard needs a `true` result to refresh,
+    // which only a manual pop can hand back: back is intercepted only then
+    // (that is the state to unwind). Until then the system pops the route, so
+    // predictive back keeps working; the dashboard treats the null result as
+    // "nothing changed".
+    return ValueListenableBuilder<bool>(
+      valueListenable: _changed,
       child: scaffold,
+      builder: (context, changed, child) => PopScope<Object?>(
+        canPop: !changed,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) {
+            Navigator.of(context).pop(true);
+          }
+        },
+        child: child!,
+      ),
     );
   }
 
