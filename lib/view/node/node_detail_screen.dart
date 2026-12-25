@@ -76,6 +76,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   // Loads in flight, and the id of the newest status load; only the newest may
   // publish.
   int _detailsInFlight = 0;
+  Future<Object?>? _inFlight;
   int _detailGeneration = 0;
   int _historyGeneration = 0;
 
@@ -247,7 +248,13 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
 
   /// Fetches /status (and the RRD history when [history]) and publishes what
   /// changed. Returns the error, or null when it worked.
-  Future<Object?> _load({required bool history}) async {
+  Future<Object?> _load({required bool history}) {
+    final future = _loadNow(history: history);
+    _inFlight = future;
+    return future;
+  }
+
+  Future<Object?> _loadNow({required bool history}) async {
     final generation = ++_detailGeneration;
     _detailsInFlight++;
     try {
@@ -257,7 +264,11 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       final withHistory = history || _history == null;
       final results = await Future.wait<Object?>([
         widget.client.getNodeStatus(widget.node.name),
-        if (withHistory) _fetchHistory(timeframe),
+        // A failing history fetch must not hold back the status.
+        if (withHistory)
+          _fetchHistory(
+            timeframe,
+          ).then<Object?>((_) => null, onError: (Object _) => null),
       ]);
       final status = results[0] as NodeStatus;
       if (!mounted || generation != _detailGeneration) {
@@ -326,10 +337,18 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
   }
 
   /// Returns false when the refresh failed (drives the retry backoff) and
-  /// null when it was skipped because a load is already running.
-  Future<bool?> _refresh({bool history = true}) async {
-    if (_detailsInFlight > 0) {
-      return null;
+  /// null when it was skipped because a load is already running. With [wait]
+  /// (a pull to refresh) it waits for the running load and then loads again,
+  /// so the gesture always ends with fresh data.
+  Future<bool?> _refresh({bool history = true, bool wait = false}) async {
+    while (_detailsInFlight > 0) {
+      if (!wait) {
+        return null;
+      }
+      await _inFlight;
+      if (!mounted) {
+        return null;
+      }
     }
     final error = await _load(history: history);
     return error == null;
@@ -380,15 +399,20 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       return;
     }
 
+    final previous = _timeframe;
     setState(() => _timeframe = value);
-    unawaited(_reloadHistory(value));
+    unawaited(_reloadHistory(value, previous));
   }
 
-  Future<void> _reloadHistory(String timeframe) async {
+  Future<void> _reloadHistory(String timeframe, String previous) async {
     try {
       await _fetchHistory(timeframe);
     } on Object {
-      // The old history stays on screen; the next pull to refresh retries.
+      // The old history is still on screen: put its tab back instead of
+      // showing the new tab over the old timeframe's data.
+      if (mounted && _timeframe == timeframe) {
+        setState(() => _timeframe = previous);
+      }
     }
   }
 
@@ -522,6 +546,8 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       for (final value in _timeframes) _timeframeLabel(l10n, value),
     ];
     final sections = <Widget Function(BuildContext)>[
+      // Index 0 and 2 (banner, hardware) own their bottom gap, see
+      // [_selfSpacedSections]: when empty they leave no blank space.
       (_) => ValueListenableBuilder<_ProbeView>(
         valueListenable: _probeView,
         builder: (_, view, _) =>
@@ -554,7 +580,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
 
     return RefreshIndicator(
       onRefresh: () async {
-        await _refresh();
+        await _refresh(wait: true);
       },
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -563,10 +589,12 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
             padding: pageScrollPadding(context),
             sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
-                (context, index) => Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.md),
-                  child: sections[index](context),
-                ),
+                (context, index) => _selfSpacedSections.contains(index)
+                    ? sections[index](context)
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.md),
+                        child: sections[index](context),
+                      ),
                 childCount: sections.length,
               ),
             ),
@@ -607,6 +635,10 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     );
   }
 }
+
+/// Sections that can render nothing and therefore add their own bottom gap
+/// only when they show something: the alert banner and the hardware block.
+const Set<int> _selfSpacedSections = {0, 2};
 
 final PerformanceHistoryData _emptyHistory = PerformanceHistoryData.fromPoints(
   const <PerformanceHistoryPoint>[],
@@ -1085,7 +1117,7 @@ class _HardwareSection extends StatelessWidget {
     if (view.state == NodeHardwareProbeState.unavailable) {
       final reason = view.failure?.label;
       return Padding(
-        padding: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.only(top: 4, bottom: AppSpace.md),
         child: Text(
           reason == null
               ? l10n.hardwareUnavailable
@@ -1115,60 +1147,67 @@ class _HardwareSection extends StatelessWidget {
         board.isNotEmpty ||
         other.isNotEmpty;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (hasTemps)
-          _Section(
-            title: l10n.temperaturesTitle,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (cpu.isNotEmpty) _CpuTemperatureRows(hardware: hardware),
-                ..._groupedRows(l10n.hwBoard, board),
-                ..._groupedRows(l10n.hwNvme, nvme),
-                ..._groupedRows(l10n.hwOther, other),
-              ],
+    if (!hasTemps && hardware.fans.isEmpty && hardware.nics.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hasTemps)
+            _Section(
+              title: l10n.temperaturesTitle,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (cpu.isNotEmpty) _CpuTemperatureRows(hardware: hardware),
+                  ..._groupedRows(l10n.hwBoard, board),
+                  ..._groupedRows(l10n.hwNvme, nvme),
+                  ..._groupedRows(l10n.hwOther, other),
+                ],
+              ),
             ),
-          ),
-        if (hardware.fans.isNotEmpty) ...[
-          if (hasTemps) const SizedBox(height: AppSpace.md),
-          _Section(
-            title: l10n.fansTitle,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final fan in hardware.fans)
-                  if (fan.fault)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: BChip(
-                          label: l10n.fanFault(_fanName(fan.label)),
-                          color: context.statusColors.bad,
-                          icon: Icons.warning_amber_rounded,
+          if (hardware.fans.isNotEmpty) ...[
+            if (hasTemps) const SizedBox(height: AppSpace.md),
+            _Section(
+              title: l10n.fansTitle,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final fan in hardware.fans)
+                    if (fan.fault)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: BChip(
+                            label: l10n.fanFault(_fanName(fan.label)),
+                            color: context.statusColors.bad,
+                            icon: Icons.warning_amber_rounded,
+                          ),
                         ),
-                      ),
-                    )
-                  else
-                    _InfoRow(label: fan.label, value: '${fan.rpm} RPM'),
-              ],
+                      )
+                    else
+                      _InfoRow(label: fan.label, value: '${fan.rpm} RPM'),
+                ],
+              ),
             ),
-          ),
-        ],
-        if (hardware.nics.isNotEmpty) ...[
-          if (hasTemps || hardware.fans.isNotEmpty)
-            const SizedBox(height: AppSpace.md),
-          _Section(
-            title: l10n.networkTitle,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (final nic in hardware.nics) _NicRow(nic: nic)],
+          ],
+          if (hardware.nics.isNotEmpty) ...[
+            if (hasTemps || hardware.fans.isNotEmpty)
+              const SizedBox(height: AppSpace.md),
+            _Section(
+              title: l10n.networkTitle,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [for (final nic in hardware.nics) _NicRow(nic: nic)],
+              ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
