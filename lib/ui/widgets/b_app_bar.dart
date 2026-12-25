@@ -23,7 +23,7 @@ class BAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// master-detail), so two toolbars do not eat the screen.
   final bool compact;
 
-  static const double compactHeight = 44;
+  static const double compactHeight = 48;
 
   final Widget? title;
   final List<Widget>? actions;
