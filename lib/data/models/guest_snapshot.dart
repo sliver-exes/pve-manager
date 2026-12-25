@@ -54,5 +54,7 @@ class TaskStatus {
   final String? exitStatus;
 
   bool get isRunning => status != 'stopped';
-  bool get isOk => !isRunning && exitStatus == 'OK';
+  bool get isOk =>
+      !isRunning &&
+      (exitStatus == 'OK' || (exitStatus?.startsWith('WARNINGS') ?? false));
 }

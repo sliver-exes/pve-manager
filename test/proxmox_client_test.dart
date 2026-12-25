@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pve_manager/data/models/guest_config.dart';
 import 'package:pve_manager/data/models/node_power_action.dart';
 import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/data/models/pve_resource.dart';
@@ -712,6 +713,44 @@ void main() {
     expect(guest.diskTotal, 52 * 1024 * 1024 * 1024);
   });
 
+  test('a guest without a working agent is not retried right away', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    var fsInfoRequestCount = 0;
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path == '/api2/json/access/ticket') {
+        request.response.write(
+          jsonEncode({
+            'data': {
+              'ticket': 'PVE:root@pam:test',
+              'CSRFPreventionToken': 'token',
+            },
+          }),
+        );
+      } else {
+        fsInfoRequestCount += 1;
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write(jsonEncode({'message': 'agent not running'}));
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: 'secret',
+    );
+    addTearDown(client.close);
+
+    await client.login();
+    await client.preloadGuestDiskUsage([_qemuGuest()]);
+    await client.preloadGuestDiskUsage([_qemuGuest()]);
+
+    expect(fsInfoRequestCount, 1);
+  });
+
   test('preloads qemu guest disk usage and applies cached value', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(server.close);
@@ -1111,6 +1150,379 @@ void main() {
       requestedPaths,
       contains('/api2/json/nodes/pve/storage/local-lvm/content'),
     );
+  });
+
+  test('syslog paging ends with a short page and repeats no lines', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path == '/api2/json/access/permissions') {
+        request.response.write(jsonEncode({'data': {}}));
+      } else {
+        final start = int.parse(request.uri.queryParameters['start']!);
+        final limit = int.parse(request.uri.queryParameters['limit']!);
+        final last = (start + limit).clamp(0, 100);
+        request.response.write(
+          jsonEncode({
+            'data': [
+              for (var line = start + 1; line <= last; line += 1)
+                {'n': line, 't': 'line $line'},
+            ],
+            'total': 100,
+          }),
+        );
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: '',
+      password: '',
+      authMode: ProxmoxAuthMode.apiToken,
+      apiTokenId: 'root@pam!mobile',
+      apiTokenSecret: 'token-secret',
+    );
+    addTearDown(client.close);
+    await client.login();
+
+    final lines = <int>[];
+    var page = await client.getNodeSyslog('pve');
+    lines.addAll(page.items.map((entry) => entry.lineNumber));
+    while (page.hasMore) {
+      page = await client.getNodeSyslog(
+        'pve',
+        start: page.nextStart,
+        limit: page.nextLimit ?? 30,
+      );
+      lines.addAll(page.items.map((entry) => entry.lineNumber));
+    }
+
+    expect(lines, hasLength(100));
+    expect(lines.toSet(), hasLength(100));
+    expect(lines.first, 100);
+    expect(lines.last, 1);
+  });
+
+  group('thermal cache', () {
+    late HttpServer server;
+    late Map<String, int> hits;
+    late bool hasSensors;
+    late DateTime clock;
+    late ProxmoxClient client;
+
+    setUp(() async {
+      hits = <String, int>{};
+      hasSensors = false;
+      clock = DateTime(2026, 1, 1);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        hits.update(request.uri.path, (n) => n + 1, ifAbsent: () => 1);
+        request.response.headers.contentType = ContentType.json;
+        switch (request.uri.path) {
+          case '/api2/json/access/permissions':
+            request.response.write(jsonEncode({'data': {}}));
+          case '/api2/json/nodes/pve/status':
+            request.response.write(
+              jsonEncode({
+                'data': {
+                  if (hasSensors)
+                    'thermalstate': {
+                      'Package id 0': {'temp1_input': 48},
+                    },
+                },
+              }),
+            );
+          case '/api2/json/nodes/pve/disks/list':
+            request.response.write(jsonEncode({'data': []}));
+          default:
+            request.response.statusCode = HttpStatus.notFound;
+            request.response.write(jsonEncode({'message': 'not found'}));
+        }
+        await request.response.close();
+      });
+      client = ProxmoxClient(
+        origin: 'http://${server.address.address}:${server.port}',
+        username: 'root',
+        password: '',
+        authMode: ProxmoxAuthMode.apiToken,
+        apiTokenId: 'mobile',
+        apiTokenSecret: 'token-secret',
+        now: () => clock,
+      );
+      await client.login();
+    });
+
+    tearDown(() async {
+      client.close();
+      await server.close(force: true);
+    });
+
+    test('an empty result is not queried again on every preload', () async {
+      client.preloadNodeThermalStates(['pve']);
+      await client.getNodeThermalState('pve');
+      client.preloadNodeThermalStates(['pve']);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(hits['/api2/json/nodes/pve/disks/list'], 1);
+
+      clock = clock.add(const Duration(minutes: 11));
+      client.preloadNodeThermalStates(['pve']);
+      await client.getNodeThermalState('pve');
+      expect(hits['/api2/json/nodes/pve/disks/list'], 2);
+    });
+
+    test('a cached reading is refetched only when asked to refresh', () async {
+      hasSensors = true;
+      expect(client.isNodeThermalStateStale('pve'), isTrue);
+      await client.getNodeThermalState('pve');
+      await client.getNodeThermalState('pve');
+      expect(hits['/api2/json/nodes/pve/status'], 1);
+      expect(client.isNodeThermalStateStale('pve'), isFalse);
+
+      clock = clock.add(const Duration(seconds: 91));
+      expect(client.isNodeThermalStateStale('pve'), isTrue);
+      await client.getNodeThermalState('pve', refresh: true);
+      expect(hits['/api2/json/nodes/pve/status'], 2);
+      expect(client.isNodeThermalStateStale('pve'), isFalse);
+    });
+  });
+
+  group('guest config schema', () {
+    late HttpServer server;
+    late int optionsHits;
+    late bool optionsBroken;
+    late ProxmoxClient client;
+
+    setUp(() async {
+      optionsHits = 0;
+      optionsBroken = false;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        if (request.method == 'OPTIONS') {
+          optionsHits += 1;
+          if (optionsBroken) {
+            (await request.response.detachSocket()).destroy();
+            return;
+          }
+        }
+        request.response.headers.contentType = ContentType.json;
+        if (request.method == 'OPTIONS') {
+          request.response.write(
+            jsonEncode({
+              'data': {
+                'PUT': {
+                  'parameters': {
+                    'properties': {'cores': {}, 'net[n]': {}},
+                  },
+                },
+              },
+            }),
+          );
+        } else if (request.uri.path.endsWith('/config')) {
+          request.response.write(
+            jsonEncode({
+              'data': {'cores': 2, 'net0': 'virtio'},
+            }),
+          );
+        } else {
+          request.response.write(jsonEncode({'data': {}}));
+        }
+        await request.response.close();
+      });
+      client = ProxmoxClient(
+        origin: 'http://${server.address.address}:${server.port}',
+        username: 'root',
+        password: '',
+        authMode: ProxmoxAuthMode.apiToken,
+        apiTokenId: 'mobile',
+        apiTokenSecret: 'token-secret',
+      );
+      await client.login();
+    });
+
+    tearDown(() async {
+      client.close();
+      await server.close(force: true);
+    });
+
+    test('the schema is requested once per node and guest type', () async {
+      final first = await client.getGuestConfig(_qemuGuest());
+      final second = await client.getGuestConfig(_qemuGuest());
+
+      expect(optionsHits, 1);
+      expect(first.isEditable('net0'), isTrue);
+      expect(second.isEditable('net0'), isTrue);
+      expect(second.isEditable('digest'), isFalse);
+    });
+
+    test('a dropped schema request does not fail the config load', () async {
+      optionsBroken = true;
+      final config = await client.getGuestConfig(_qemuGuest());
+
+      expect(config.values['cores'], '2');
+      expect(config.editSchema.isAvailable, isFalse);
+    });
+  });
+
+  test('schema names match config keys', () {
+    const schema = GuestConfigEditSchema(
+      parameters: {'cores', 'net[n]', 'scsi[n]', 'ide[0-3]'},
+      isAvailable: true,
+    );
+    expect(schema.isEditable('cores'), isTrue);
+    expect(schema.isEditable('net0'), isTrue);
+    expect(schema.isEditable('scsi12'), isTrue);
+    expect(schema.isEditable('ide2'), isTrue);
+    expect(schema.isEditable('netx'), isFalse);
+    expect(schema.isEditable('memory'), isFalse);
+  });
+
+  test('a 400 lists the rejected fields after the message', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path == '/api2/json/access/permissions') {
+        request.response.write(jsonEncode({'data': {}}));
+      } else {
+        request.response.statusCode = HttpStatus.badRequest;
+        request.response.write(
+          jsonEncode({
+            'message': 'Parameter verification failed.',
+            'errors': {'memory': 'value must be integer'},
+          }),
+        );
+      }
+      await request.response.close();
+    });
+
+    final client = ProxmoxClient(
+      origin: 'http://${server.address.address}:${server.port}',
+      username: 'root',
+      password: '',
+      authMode: ProxmoxAuthMode.apiToken,
+      apiTokenId: 'mobile',
+      apiTokenSecret: 'token-secret',
+    );
+    addTearDown(client.close);
+    await client.login();
+
+    await expectLater(
+      client.executeNodePowerAction('pve', NodePowerAction.reboot),
+      throwsA(
+        isA<ProxmoxApiException>().having(
+          (error) => error.message,
+          'message',
+          allOf(
+            startsWith('Parameter verification failed.'),
+            contains('memory: value must be integer'),
+          ),
+        ),
+      ),
+    );
+  });
+
+  group('expired ticket', () {
+    late HttpServer server;
+    late String validTicket;
+    late int loginCount;
+    late bool needTfa;
+
+    setUp(() async {
+      validTicket = 'ticket-1';
+      loginCount = 0;
+      needTfa = false;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/api2/json/access/ticket') {
+          await utf8.decoder.bind(request).join();
+          loginCount += 1;
+          if (needTfa && loginCount > 1) {
+            request.response.write(
+              jsonEncode({
+                'data': {'NeedTFA': 1, 'ticket': 'PVE:tfa-challenge'},
+              }),
+            );
+          } else {
+            validTicket = 'ticket-$loginCount';
+            request.response.write(
+              jsonEncode({
+                'data': {
+                  'ticket': validTicket,
+                  'CSRFPreventionToken': 'csrf-$loginCount',
+                },
+              }),
+            );
+          }
+        } else if (request.headers.value(HttpHeaders.cookieHeader) ==
+            'PVEAuthCookie=$validTicket') {
+          request.response.write(jsonEncode({'data': []}));
+        } else {
+          request.response.statusCode = HttpStatus.unauthorized;
+          request.response.write(jsonEncode({'message': 'no ticket'}));
+        }
+        await request.response.close();
+      });
+    });
+
+    tearDown(() => server.close(force: true));
+
+    ProxmoxClient newClient() {
+      final client = ProxmoxClient(
+        origin: 'http://${server.address.address}:${server.port}',
+        username: 'root',
+        password: 'secret',
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    test('logs in again and replays the request', () async {
+      final client = newClient();
+      await client.login();
+      validTicket = 'expired-on-server';
+
+      expect(await client.getResources(), isEmpty);
+      expect(loginCount, 2);
+      expect(client.hasActiveSession, isTrue);
+    });
+
+    test('concurrent requests share one new login', () async {
+      final client = newClient();
+      await client.login();
+      validTicket = 'expired-on-server';
+
+      final results = await Future.wait([
+        client.getResources(),
+        client.getResources(type: 'vm'),
+        client.getResources(type: 'storage'),
+      ]);
+      expect(results, everyElement(isEmpty));
+      expect(loginCount, 2);
+    });
+
+    test('accounts that need two-factor still report sessionExpired', () async {
+      final client = newClient();
+      await client.login();
+      validTicket = 'expired-on-server';
+      needTfa = true;
+
+      await expectLater(
+        client.getResources(),
+        throwsA(
+          isA<ProxmoxApiException>().having(
+            (error) => error.code,
+            'code',
+            ProxmoxErrorCode.sessionExpired,
+          ),
+        ),
+      );
+      expect(client.hasActiveSession, isFalse);
+    });
   });
 }
 

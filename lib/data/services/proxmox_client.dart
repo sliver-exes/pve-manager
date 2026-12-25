@@ -56,7 +56,9 @@ class ProxmoxClient {
     this.apiTokenSecret = '',
     this.ignoreCertificateErrors = false,
     this.telemetryCacheDuration = const Duration(seconds: 30),
-  }) : _httpClient = HttpClient() {
+    DateTime Function()? now,
+  }) : _httpClient = HttpClient(),
+       _now = now ?? DateTime.now {
     _httpClient.connectionTimeout = const Duration(seconds: 15);
     // One keep-alive client per server: connections stay open between the
     // periodic refreshes instead of redoing the TLS handshake every time.
@@ -79,6 +81,7 @@ class ProxmoxClient {
   /// entries are still used for instant paint but get refetched.
   final Duration telemetryCacheDuration;
   final HttpClient _httpClient;
+  final DateTime Function() _now;
   String? _ticket;
   String? _csrfToken;
   bool _apiTokenAuthenticated = false;
@@ -86,12 +89,23 @@ class ProxmoxClient {
       <String, _Timed<NodeThermalState>>{};
   final Map<String, Future<NodeThermalState>> _nodeThermalStateRequests =
       <String, Future<NodeThermalState>>{};
+  final Map<String, DateTime> _nodeThermalAttemptedAt = <String, DateTime>{};
   final Map<String, _Timed<_GuestDiskUsage>> _guestDiskUsageCache =
       <String, _Timed<_GuestDiskUsage>>{};
   final Map<String, Future<_GuestDiskUsage?>> _guestDiskUsageRequests =
       <String, Future<_GuestDiskUsage?>>{};
+  final Map<String, DateTime> _guestDiskUsageFailedAt = <String, DateTime>{};
+  final Map<String, GuestConfigEditSchema> _editSchemaCache =
+      <String, GuestConfigEditSchema>{};
 
   static const Duration _requestTimeout = Duration(seconds: 12);
+  // Changes and power actions can legitimately take a while on slow storage.
+  static const Duration _writeTimeout = Duration(seconds: 60);
+  static const int _maxFailedTaskPolls = 3;
+  static const Duration _thermalPreloadRetryAfter = Duration(minutes: 10);
+  static const Duration _thermalRefreshAfter = Duration(seconds: 90);
+  static const Duration _guestDiskRetryAfter = Duration(minutes: 10);
+  static const int _guestDiskPreloadBatch = 4;
 
   bool get usesApiToken => authMode == ProxmoxAuthMode.apiToken;
   bool get hasActiveSession =>
@@ -136,6 +150,7 @@ class ProxmoxClient {
         apiTokenId: apiTokenId,
         apiTokenSecret: apiTokenSecret,
         ignoreCertificateErrors: ignoreCertificateErrors,
+        now: _now,
       )
       .._ticket = _ticket
       .._csrfToken = _csrfToken
@@ -397,9 +412,14 @@ class ProxmoxClient {
     return status;
   }
 
-  Future<NodeThermalState> getNodeThermalState(String node) async {
+  /// Returns the cached reading unless [refresh] is set. Concurrent calls
+  /// share one request.
+  Future<NodeThermalState> getNodeThermalState(
+    String node, {
+    bool refresh = false,
+  }) async {
     final cached = _nodeThermalStateCache[node];
-    if (cached != null && cached.isFresh(telemetryCacheDuration)) {
+    if (!refresh && cached != null && cached.isFresh(telemetryCacheDuration)) {
       return cached.value;
     }
 
@@ -417,6 +437,14 @@ class ProxmoxClient {
     return _nodeThermalStateCache[node]?.value;
   }
 
+  /// True when the node was never queried or the last attempt (successful
+  /// or not) is older than the refresh interval.
+  bool isNodeThermalStateStale(String node) {
+    final attemptedAt = _nodeThermalAttemptedAt[node];
+    return attemptedAt == null ||
+        _now().difference(attemptedAt) >= _thermalRefreshAfter;
+  }
+
   void preloadNodeThermalStates(Iterable<String> nodes) {
     final uniqueNodes = nodes
         .map((node) => node.trim())
@@ -424,9 +452,13 @@ class ProxmoxClient {
         .toSet();
 
     for (final node in uniqueNodes) {
-      if (_nodeThermalStateCache[node]?.isFresh(telemetryCacheDuration) ==
-              true ||
-          _nodeThermalStateRequests.containsKey(node)) {
+      final attemptedAt = _nodeThermalAttemptedAt[node];
+      final cached = _nodeThermalStateCache[node];
+      if (cached?.isFresh(telemetryCacheDuration) == true ||
+          _nodeThermalStateRequests.containsKey(node) ||
+          (cached == null &&
+              attemptedAt != null &&
+              _now().difference(attemptedAt) < _thermalPreloadRetryAfter)) {
         continue;
       }
       unawaited(
@@ -458,7 +490,7 @@ class ProxmoxClient {
   }
 
   Future<void> preloadGuestDiskUsage(Iterable<PveResource> guests) async {
-    final futures = <Future<_GuestDiskUsage?>>[];
+    final pending = <PveResource>[];
 
     for (final guest in guests) {
       if (!_shouldLoadGuestDiskUsage(guest)) {
@@ -471,15 +503,23 @@ class ProxmoxClient {
           _guestDiskUsageRequests.containsKey(key)) {
         continue;
       }
+      final failedAt = _guestDiskUsageFailedAt[key];
+      if (failedAt != null &&
+          _now().difference(failedAt) < _guestDiskRetryAfter) {
+        continue;
+      }
 
-      futures.add(_getQemuGuestAgentDiskUsage(guest));
+      pending.add(guest);
     }
 
-    if (futures.isEmpty) {
-      return;
+    for (var i = 0; i < pending.length; i += _guestDiskPreloadBatch) {
+      final end = i + _guestDiskPreloadBatch > pending.length
+          ? pending.length
+          : i + _guestDiskPreloadBatch;
+      await Future.wait(
+        pending.sublist(i, end).map(_getQemuGuestAgentDiskUsage),
+      );
     }
-
-    await Future.wait(futures);
   }
 
   PveResource applyCachedGuestDiskUsage(PveResource guest) {
@@ -498,6 +538,7 @@ class ProxmoxClient {
       }
       return thermalState;
     } finally {
+      _nodeThermalAttemptedAt[node] = _now();
       _nodeThermalStateRequests.remove(node);
     }
   }
@@ -648,6 +689,22 @@ class ProxmoxClient {
     );
   }
 
+  /// The PUT schema only depends on the guest type and the PVE version, so a
+  /// schema that was read successfully is kept for the session. Any failure
+  /// leaves every field editable, as before.
+  Future<GuestConfigEditSchema> _loadEditSchema(String key, String path) async {
+    try {
+      final response = await _request('OPTIONS', path);
+      final schema = GuestConfigEditSchema.fromOptions(response['data']);
+      if (schema.isAvailable) {
+        _editSchemaCache[key] = schema;
+      }
+      return schema;
+    } on Object {
+      return const GuestConfigEditSchema.unavailable();
+    }
+  }
+
   Future<_GuestDiskUsage?> _getQemuGuestAgentDiskUsage(
     PveResource guest, {
     bool useCached = true,
@@ -686,11 +743,18 @@ class ProxmoxClient {
       final usage = _parseGuestAgentDiskUsage(response['data']);
       if (usage != null) {
         _guestDiskUsageCache[key] = _Timed(usage);
+        _guestDiskUsageFailedAt.remove(key);
+      } else {
+        _guestDiskUsageFailedAt[key] = _now();
       }
       return usage;
-    } on ProxmoxApiException {
+    } on ProxmoxApiException catch (error) {
+      if (error.code != ProxmoxErrorCode.sessionExpired) {
+        _guestDiskUsageFailedAt[key] = _now();
+      }
       return _guestDiskUsageCache[key]?.value;
     } on Object {
+      _guestDiskUsageFailedAt[key] = _now();
       return _guestDiskUsageCache[key]?.value;
     } finally {
       _guestDiskUsageRequests.remove(key);
@@ -704,16 +768,16 @@ class ProxmoxClient {
 
     final guestPath = _guestApiPath(guest);
     final path = '/nodes/${guest.node}/$guestPath/${guest.vmid}/config';
-    final response = await _request('GET', path);
-    final data = response['data'];
-
-    var editSchema = const GuestConfigEditSchema.unavailable();
-    try {
-      final optionsResponse = await _request('OPTIONS', path);
-      editSchema = GuestConfigEditSchema.fromOptions(optionsResponse['data']);
-    } on ProxmoxApiException {
-      editSchema = const GuestConfigEditSchema.unavailable();
-    }
+    final schemaKey = '${guest.node}/$guestPath';
+    final cachedSchema = _editSchemaCache[schemaKey];
+    final results = await Future.wait<Object>([
+      _request('GET', path),
+      cachedSchema == null
+          ? _loadEditSchema(schemaKey, path)
+          : Future.value(cachedSchema),
+    ]);
+    final data = (results[0] as Map<String, dynamic>)['data'];
+    final editSchema = results[1] as GuestConfigEditSchema;
 
     if (data is! Map<String, dynamic>) {
       return GuestConfig(
@@ -905,6 +969,9 @@ class ProxmoxClient {
       nextStart: !response.usedFallback && items.isNotEmpty && start > 0
           ? start
           : null,
+      nextLimit: !response.usedFallback && start > 0
+          ? limit.clamp(0, start)
+          : null,
     );
   }
 
@@ -1065,7 +1132,8 @@ class ProxmoxClient {
   }
 
   /// Polls the task until it stops or [timeout] passes. Returns the last
-  /// status seen (still running when it timed out).
+  /// status seen (still running when it timed out). Up to three failed polls
+  /// in a row are ignored, since the task keeps running on the server.
   Future<TaskStatus> waitForTask(
     String node,
     String upid, {
@@ -1074,8 +1142,26 @@ class ProxmoxClient {
     void Function(TaskStatus status)? onStatus,
   }) async {
     final deadline = DateTime.now().add(timeout);
+    var failedPolls = 0;
     while (true) {
-      final status = await getTaskStatus(node, upid);
+      final TaskStatus status;
+      try {
+        status = await getTaskStatus(node, upid);
+      } on ProxmoxApiException catch (error) {
+        if (error.code == ProxmoxErrorCode.sessionExpired ||
+            ++failedPolls > _maxFailedTaskPolls) {
+          rethrow;
+        }
+        await Future<void>.delayed(interval);
+        continue;
+      } on Object {
+        if (++failedPolls > _maxFailedTaskPolls) {
+          rethrow;
+        }
+        await Future<void>.delayed(interval);
+        continue;
+      }
+      failedPolls = 0;
       onStatus?.call(status);
       if (!status.isRunning || !DateTime.now().isBefore(deadline)) {
         return status;
@@ -1433,10 +1519,11 @@ class ProxmoxClient {
     String? authTicket,
     String? csrfToken,
   }) async {
+    final timeout = needsAuth && method != 'GET' && method != 'OPTIONS'
+        ? _writeTimeout
+        : _requestTimeout;
     final uri = _apiUri(path, queryParameters: queryParameters);
-    final request = await _httpClient
-        .openUrl(method, uri)
-        .timeout(_requestTimeout);
+    final request = await _httpClient.openUrl(method, uri).timeout(timeout);
     request.followRedirects = false;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
 
@@ -1481,11 +1568,15 @@ class ProxmoxClient {
       request.contentLength = 0;
     }
 
-    final response = await request.close().timeout(_requestTimeout);
-    final content = await response
-        .transform(utf8.decoder)
-        .join()
-        .timeout(_requestTimeout);
+    final HttpClientResponse response;
+    final String content;
+    try {
+      response = await request.close().timeout(timeout);
+      content = await response.transform(utf8.decoder).join().timeout(timeout);
+    } on TimeoutException {
+      request.abort();
+      rethrow;
+    }
 
     if (response.isRedirect) {
       final location = response.headers.value(HttpHeaders.locationHeader);
@@ -1525,15 +1616,27 @@ class ProxmoxClient {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = decoded['message']?.toString();
+      final message = _errorMessage(decoded);
       throw ProxmoxApiException(
         ProxmoxErrorCode.requestFailed,
-        message: message == null || message.isEmpty ? null : message,
+        message: message,
         values: {'statusCode': response.statusCode},
       );
     }
 
     return decoded;
+  }
+
+  /// PVE puts the per-field reasons of a 400 in `errors`, next to a generic
+  /// `message`. The message stays first so callers can still match on it.
+  static String? _errorMessage(Map<String, dynamic> body) {
+    final message = body['message']?.toString().trim() ?? '';
+    final errors = body['errors'];
+    final details = errors is Map
+        ? errors.entries.map((entry) => '${entry.key}: ${entry.value}')
+        : const Iterable<String>.empty();
+    final text = [if (message.isNotEmpty) message, ...details].join('\n');
+    return text.isEmpty ? null : text;
   }
 
   Map<String, dynamic> _loginData(Map<String, dynamic> response) {

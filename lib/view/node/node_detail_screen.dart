@@ -196,7 +196,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
       rrdPoints: results[1] as List<NodeRrdPoint>,
     );
     _lastDetailData = detail;
-    _loadExtendedThermalStateInBackground(thermalState);
+    _loadExtendedThermalStateInBackground();
     return detail;
   }
 
@@ -229,10 +229,8 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     }
   }
 
-  void _loadExtendedThermalStateInBackground(
-    NodeThermalState visibleThermalState,
-  ) {
-    if (!_shouldLoadExtendedThermalState(visibleThermalState) ||
+  void _loadExtendedThermalStateInBackground() {
+    if (!widget.client.isNodeThermalStateStale(widget.node.name) ||
         _isExtendedThermalLoading) {
       return;
     }
@@ -246,6 +244,7 @@ class _NodeDetailScreenState extends State<NodeDetailScreen> {
     try {
       final extendedThermalState = await widget.client.getNodeThermalState(
         widget.node.name,
+        refresh: true,
       );
       if (!mounted ||
           generation != _extendedThermalGeneration ||

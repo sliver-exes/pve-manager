@@ -249,8 +249,8 @@ class NodeTemperatureSensor {
         text.contains('pkg temp') ||
         _containsSensorName(text, 'tctl') ||
         _containsSensorName(text, 'tdie') ||
-        RegExp(r'\bcpu\b').hasMatch(text) ||
-        RegExp(r'\bcore\s*\d+\b').hasMatch(text);
+        _cpuWord.hasMatch(text) ||
+        _coreNumber.hasMatch(text);
   }
 
   bool get isDiskTemperatureSensor {
@@ -291,7 +291,7 @@ class NodeTemperatureSensor {
         text.contains('/dev/hd') ||
         text.contains('/dev/disk/by') ||
         text.contains('sata') ||
-        RegExp(r'\bata\b').hasMatch(text) ||
+        _ataWord.hasMatch(text) ||
         text.contains('drivetemp') ||
         text.contains('smartctl') && !isNvmeDiskTemperatureSensor;
   }
@@ -358,19 +358,27 @@ bool _isCpuPackageTemperatureSensor(NodeTemperatureSensor sensor) {
       _containsSensorName(text, 'tdie');
 }
 
+final _cpuWord = RegExp(r'\bcpu\b');
+final _coreNumber = RegExp(r'\bcore\s*\d+\b');
+final _ataWord = RegExp(r'\bata\b');
+final _sensorNamePatterns = <String, RegExp>{};
+
 bool _containsSensorName(String text, String name) {
-  return RegExp('(?:^|[^a-z0-9])$name(?:[^a-z0-9]|\$)').hasMatch(text);
+  final pattern = _sensorNamePatterns.putIfAbsent(
+    name,
+    () => RegExp('(?:^|[^a-z0-9])$name(?:[^a-z0-9]|\$)'),
+  );
+  return pattern.hasMatch(text);
 }
 
 bool _isCpuPrimaryTemperatureSensor(NodeTemperatureSensor sensor) {
   final text = sensor.searchableText;
-  return _isCpuPackageTemperatureSensor(sensor) ||
-      RegExp(r'\bcpu\b').hasMatch(text);
+  return _isCpuPackageTemperatureSensor(sensor) || _cpuWord.hasMatch(text);
 }
 
 bool _isCpuCoreTemperatureSensor(NodeTemperatureSensor sensor) {
   final text = sensor.searchableText;
-  return RegExp(r'\bcore\s*\d+\b').hasMatch(text);
+  return _coreNumber.hasMatch(text);
 }
 
 List<NodeDiskTemperature> _buildDiskTemperatures(
