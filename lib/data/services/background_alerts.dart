@@ -36,11 +36,12 @@ Future<void> handleAlertResponse(
   }
   if (response.actionId == alertMuteActionId) {
     final repository = settings ?? AppSettingsRepository.instance;
-    final muted = await repository.getAlertMutedUntil();
-    muted[payload.key] = (clock ?? DateTime.now)()
-        .add(alertMuteDuration)
-        .millisecondsSinceEpoch;
-    await repository.setAlertMutedUntil(muted);
+    await repository.muteAlert(
+      payload.key,
+      (clock ?? DateTime.now)()
+          .add(alertMuteDuration)
+          .millisecondsSinceEpoch,
+    );
     return;
   }
   (inbox ?? AppLinkInbox.instance).post(
@@ -130,6 +131,18 @@ class AlertNotifications {
     return await android?.requestNotificationsPermission() ?? false;
   }
 
+  /// Whether the user allows notifications. Without it a background pass
+  /// would spend a login and a shell per node for alerts nobody sees.
+  static Future<bool> areEnabled() async {
+    await _init();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    // Other platforms have no such switch to read here.
+    return await android?.areNotificationsEnabled() ?? true;
+  }
+
   static Future<void> show({
     required String key,
     required String title,
@@ -180,6 +193,9 @@ class BackgroundAlertRunner {
     final settings = AppSettingsRepository.instance;
     if (!await settings.getBackgroundChecksEnabled() ||
         !await settings.getHardwareProbeEnabled()) {
+      return;
+    }
+    if (notify == null && !await AlertNotifications.areEnabled()) {
       return;
     }
     final thresholds = await settings.getAlertThresholds();
@@ -302,12 +318,20 @@ class BackgroundAlertScheduler {
       await Workmanager().cancelByUniqueName(backgroundAlertTask);
       return;
     }
+    if (!await AlertNotifications.areEnabled()) {
+      // Nothing could be shown, so do not schedule the probe.
+      await Workmanager().cancelByUniqueName(backgroundAlertTask);
+      return;
+    }
     await Workmanager().registerPeriodicTask(
       backgroundAlertTask,
       backgroundAlertTask,
       frequency: Duration(minutes: intervalMinutes),
       existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
-      constraints: Constraints(networkType: NetworkType.connected),
+      constraints: Constraints(
+        networkType: NetworkType.connected,
+        requiresBatteryNotLow: true,
+      ),
     );
   }
 

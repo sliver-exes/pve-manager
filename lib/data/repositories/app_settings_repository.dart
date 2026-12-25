@@ -16,8 +16,13 @@ class AppSettingsRepository {
 
   static const _autoRefreshSecondsKey = 'auto_refresh_seconds';
 
+  /// The plugin hands back its own cached instance after the first call, so
+  /// this is a map lookup, not disk. Not memoised here: tests swap the mock
+  /// store between cases.
+  Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
+
   Future<Duration> getAutoRefreshInterval() async {
-    final preferences = await SharedPreferences.getInstance();
+    final preferences = await _prefs();
     final seconds = preferences.getInt(_autoRefreshSecondsKey);
     if (seconds == null) {
       return defaultAutoRefreshInterval;
@@ -32,7 +37,7 @@ class AppSettingsRepository {
   }
 
   Future<void> setAutoRefreshInterval(Duration interval) async {
-    final preferences = await SharedPreferences.getInstance();
+    final preferences = await _prefs();
     if (!autoRefreshIntervalOptions.contains(interval)) {
       throw ArgumentError.value(interval, 'interval', 'Unsupported interval');
     }
@@ -51,34 +56,60 @@ class AppSettingsRepository {
 
   /// Dashboard state per server; [serverKey] is origin + user.
   Future<DashboardPrefs> getDashboardPrefs(String serverKey) async {
-    final p = await SharedPreferences.getInstance();
+    final p = await _prefs();
     return DashboardPrefs.decode(p.getString('dashboard_prefs|$serverKey'));
   }
 
   Future<void> setDashboardPrefs(String serverKey, DashboardPrefs prefs) async {
-    final p = await SharedPreferences.getInstance();
+    final p = await _prefs();
     await p.setString('dashboard_prefs|$serverKey', prefs.encode());
   }
 
+  /// Drops everything stored for a deleted server: its dashboard prefs and
+  /// display preferences (keyed by [serverKey]) and alert state for
+  /// [alertOrigin] (keys 'origin|node'). Pass a null [alertOrigin] when
+  /// another saved server still uses the same origin.
+  Future<void> forgetServer(String serverKey, {String? alertOrigin}) async {
+    final p = await _prefs();
+    await p.remove('dashboard_prefs|$serverKey');
+    final displayPrefix = 'prefer_display:$serverKey:';
+    for (final key in p.getKeys().where((k) => k.startsWith(displayPrefix))) {
+      await p.remove(key);
+    }
+    if (alertOrigin == null) {
+      return;
+    }
+    await p.reload();
+    final prefix = '$alertOrigin|';
+    for (final key in [_lastNotifiedKey, _mutedUntilKey]) {
+      final map = decodeDedupeMap(p.getString(key));
+      final before = map.length;
+      map.removeWhere((k, _) => k.startsWith(prefix));
+      if (map.length != before) {
+        await p.setString(key, encodeDedupeMap(map));
+      }
+    }
+  }
+
   Future<bool> getPreferDisplay(String serverId, int vmid) async {
-    final preferences = await SharedPreferences.getInstance();
+    final preferences = await _prefs();
     return preferences.getBool(preferDisplayKey(serverId, vmid)) ?? false;
   }
 
   Future<void> setPreferDisplay(String serverId, int vmid, bool value) async {
-    final preferences = await SharedPreferences.getInstance();
+    final preferences = await _prefs();
     await preferences.setBool(preferDisplayKey(serverId, vmid), value);
   }
 
   static const _hardwareProbeKey = 'hardware_probe_enabled';
 
   Future<bool> getHardwareProbeEnabled() async {
-    final preferences = await SharedPreferences.getInstance();
+    final preferences = await _prefs();
     return preferences.getBool(_hardwareProbeKey) ?? true;
   }
 
   Future<void> setHardwareProbeEnabled(bool value) async {
-    final preferences = await SharedPreferences.getInstance();
+    final preferences = await _prefs();
     await preferences.setBool(_hardwareProbeKey, value);
   }
 
@@ -93,7 +124,7 @@ class AppSettingsRepository {
   static const _mutedUntilKey = 'alert_muted_until';
 
   Future<AlertThresholds> getAlertThresholds() async {
-    final p = await SharedPreferences.getInstance();
+    final p = await _prefs();
     return AlertThresholds(
       cpuWarnC: p.getInt(_cpuWarnKey) ?? AlertThresholds.defaultCpuWarnC,
       boardWarnC: p.getInt(_boardWarnKey) ?? AlertThresholds.defaultBoardWarnC,
@@ -102,38 +133,38 @@ class AppSettingsRepository {
   }
 
   Future<void> setCpuWarnC(int value) async =>
-      (await SharedPreferences.getInstance()).setInt(_cpuWarnKey, value);
+      (await _prefs()).setInt(_cpuWarnKey, value);
 
   Future<void> setBoardWarnC(int value) async =>
-      (await SharedPreferences.getInstance()).setInt(_boardWarnKey, value);
+      (await _prefs()).setInt(_boardWarnKey, value);
 
   Future<void> setFanStallEnabled(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(_fanStallKey, value);
+      (await _prefs()).setBool(_fanStallKey, value);
 
   Future<bool> getBackgroundChecksEnabled() async =>
-      (await SharedPreferences.getInstance()).getBool(_bgEnabledKey) ?? false;
+      (await _prefs()).getBool(_bgEnabledKey) ?? false;
 
   Future<void> setBackgroundChecksEnabled(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(_bgEnabledKey, value);
+      (await _prefs()).setBool(_bgEnabledKey, value);
 
   Future<int> getBackgroundIntervalMinutes() async {
-    final value = (await SharedPreferences.getInstance()).getInt(
+    final value = (await _prefs()).getInt(
       _bgIntervalKey,
     );
     return backgroundIntervalOptions.contains(value) ? value! : 60;
   }
 
   Future<void> setBackgroundIntervalMinutes(int value) async =>
-      (await SharedPreferences.getInstance()).setInt(_bgIntervalKey, value);
+      (await _prefs()).setInt(_bgIntervalKey, value);
 
   Future<Map<String, int>> getLastNotified() async {
-    final p = await SharedPreferences.getInstance();
+    final p = await _prefs();
     await p.reload();
     return decodeDedupeMap(p.getString(_lastNotifiedKey));
   }
 
   Future<void> setLastNotified(Map<String, int> value) async =>
-      (await SharedPreferences.getInstance()).setString(
+      (await _prefs()).setString(
         _lastNotifiedKey,
         encodeDedupeMap(value),
       );
@@ -141,13 +172,29 @@ class AppSettingsRepository {
   /// Alert keys (server|node) that are muted, with the time (ms since epoch)
   /// the mute ends.
   Future<Map<String, int>> getAlertMutedUntil() async {
-    final p = await SharedPreferences.getInstance();
+    final p = await _prefs();
     await p.reload();
     return decodeDedupeMap(p.getString(_mutedUntilKey));
   }
 
+  Future<void> _muteQueue = Future<void>.value();
+
+  /// Adds one mute under a lock, so two taps (or a tap during another write)
+  /// in this isolate cannot overwrite each other's entry. The map is re-read
+  /// right before the write, which also narrows the race with the other
+  /// isolate.
+  Future<void> muteAlert(String key, int untilMs) {
+    final run = _muteQueue.then((_) async {
+      final muted = await getAlertMutedUntil();
+      muted[key] = untilMs;
+      await setAlertMutedUntil(muted);
+    });
+    _muteQueue = run.then<void>((_) {}, onError: (_) {});
+    return run;
+  }
+
   Future<void> setAlertMutedUntil(Map<String, int> value) async =>
-      (await SharedPreferences.getInstance()).setString(
+      (await _prefs()).setString(
         _mutedUntilKey,
         encodeDedupeMap(value),
       );
@@ -158,26 +205,26 @@ class AppSettingsRepository {
   static const _hideRecentsKey = 'hide_in_recents';
 
   Future<bool> getAppLockEnabled() async =>
-      (await SharedPreferences.getInstance()).getBool(_lockEnabledKey) ?? false;
+      (await _prefs()).getBool(_lockEnabledKey) ?? false;
 
   Future<void> setAppLockEnabled(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(_lockEnabledKey, value);
+      (await _prefs()).setBool(_lockEnabledKey, value);
 
   Future<AppLockTimeout> getAppLockTimeout() async => AppLockTimeout.fromName(
-    (await SharedPreferences.getInstance()).getString(_lockTimeoutKey),
+    (await _prefs()).getString(_lockTimeoutKey),
   );
 
   Future<void> setAppLockTimeout(AppLockTimeout value) async =>
-      (await SharedPreferences.getInstance()).setString(
+      (await _prefs()).setString(
         _lockTimeoutKey,
         value.name,
       );
 
   Future<bool> getHideInRecents() async =>
-      (await SharedPreferences.getInstance()).getBool(_hideRecentsKey) ?? false;
+      (await _prefs()).getBool(_hideRecentsKey) ?? false;
 
   Future<void> setHideInRecents(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(_hideRecentsKey, value);
+      (await _prefs()).setBool(_hideRecentsKey, value);
 
   // Terminal.
   static const _terminalThemeKey = 'terminal_theme';
@@ -187,37 +234,51 @@ class AppSettingsRepository {
   static const _bellVibrateKey = 'terminal_bell_vibrate';
   static const _themeMigratedKey = 'terminal_theme_black_default';
 
-  /// The old default was "ubuntu" (aubergine); users who still have it never
-  /// chose it, so the first read moves them to the black default. A later
-  /// explicit pick of Ubuntu is kept.
-  Future<TerminalThemeChoice> getTerminalTheme() async {
-    final prefs = await SharedPreferences.getInstance();
-    final stored = prefs.getString(_terminalThemeKey);
+  /// Runs the one-time default migrations (idempotent, flag-guarded) at startup.
+  ///
+  /// The old terminal default was "ubuntu" (aubergine); users who still have
+  /// it never chose it, so they move to the black default. A later explicit
+  /// pick of Ubuntu is kept. Installs on the old "Auto" extra-keys default
+  /// move to "Always".
+  Future<void> migrateLegacyDefaults() async {
+    final prefs = await _prefs();
     if (prefs.getBool(_themeMigratedKey) != true) {
-      await prefs.setBool(_themeMigratedKey, true);
-      if (stored == TerminalThemeChoice.ubuntu.name) {
+      if (prefs.getString(_terminalThemeKey) ==
+          TerminalThemeChoice.ubuntu.name) {
         await prefs.setString(
           _terminalThemeKey,
           TerminalThemeChoice.terminalBlack.name,
         );
-        return TerminalThemeChoice.terminalBlack;
       }
+      await prefs.setBool(_themeMigratedKey, true);
     }
-    return TerminalThemeChoice.fromName(stored);
+    if (prefs.getBool(extraKeysDefaultV2Key) != true) {
+      if (prefs.getString(_extraKeysBarKey) == ExtraKeysBarMode.auto.name) {
+        await prefs.setString(_extraKeysBarKey, ExtraKeysBarMode.always.name);
+      }
+      await prefs.setBool(extraKeysDefaultV2Key, true);
+    }
+  }
+
+  /// Terminal theme. The one-time move off the old default lives in
+  /// [migrateLegacyDefaults]; a getter never writes.
+  Future<TerminalThemeChoice> getTerminalTheme() async {
+    final prefs = await _prefs();
+    return TerminalThemeChoice.fromName(prefs.getString(_terminalThemeKey));
   }
 
   Future<bool> getBrightBold() async =>
-      (await SharedPreferences.getInstance()).getBool(_brightBoldKey) ?? true;
+      (await _prefs()).getBool(_brightBoldKey) ?? true;
 
   Future<void> setBrightBold(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(_brightBoldKey, value);
+      (await _prefs()).setBool(_brightBoldKey, value);
 
   /// Whether BEL vibrates the phone. Off by default: BEL only flashes.
   Future<bool> getBellVibrate() async =>
-      (await SharedPreferences.getInstance()).getBool(_bellVibrateKey) ?? false;
+      (await _prefs()).getBool(_bellVibrateKey) ?? false;
 
   Future<void> setBellVibrate(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(_bellVibrateKey, value);
+      (await _prefs()).setBool(_bellVibrateKey, value);
 
   static const _extraKeysBarKey = 'terminal_extra_keys_bar';
 
@@ -226,33 +287,27 @@ class AppSettingsRepository {
   static const extraKeysDefaultV2Key = 'extra_keys_default_v2';
 
   Future<ExtraKeysBarMode> getExtraKeysBarMode() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(extraKeysDefaultV2Key) != true) {
-      if (prefs.getString(_extraKeysBarKey) == ExtraKeysBarMode.auto.name) {
-        await prefs.setString(_extraKeysBarKey, ExtraKeysBarMode.always.name);
-      }
-      await prefs.setBool(extraKeysDefaultV2Key, true);
-    }
+    final prefs = await _prefs();
     return ExtraKeysBarMode.fromName(prefs.getString(_extraKeysBarKey));
   }
 
   Future<void> setExtraKeysBarMode(ExtraKeysBarMode value) async =>
-      (await SharedPreferences.getInstance()).setString(
+      (await _prefs()).setString(
         _extraKeysBarKey,
         value.name,
       );
 
   Future<void> setTerminalTheme(TerminalThemeChoice value) async =>
-      (await SharedPreferences.getInstance()).setString(
+      (await _prefs()).setString(
         _terminalThemeKey,
         value.name,
       );
 
   Future<bool> getUbuntuPrompt() async =>
-      (await SharedPreferences.getInstance()).getBool(_ubuntuPromptKey) ?? true;
+      (await _prefs()).getBool(_ubuntuPromptKey) ?? true;
 
   Future<void> setUbuntuPrompt(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(_ubuntuPromptKey, value);
+      (await _prefs()).setBool(_ubuntuPromptKey, value);
 
   // Terminal font, size and scrollback.
   static const _fontKey = 'terminal_font';
@@ -260,29 +315,29 @@ class AppSettingsRepository {
   static const _scrollbackKey = 'terminal_scrollback';
 
   Future<TerminalFont> getTerminalFont() async => TerminalFont.fromName(
-    (await SharedPreferences.getInstance()).getString(_fontKey),
+    (await _prefs()).getString(_fontKey),
   );
 
   Future<void> setTerminalFont(TerminalFont value) async =>
-      (await SharedPreferences.getInstance()).setString(_fontKey, value.name);
+      (await _prefs()).setString(_fontKey, value.name);
 
   Future<double> getTerminalFontSize() async {
-    final v = (await SharedPreferences.getInstance()).getDouble(_fontSizeKey);
+    final v = (await _prefs()).getDouble(_fontSizeKey);
     return v == null ? terminalFontSizeDefault : clampTerminalFontSize(v);
   }
 
   Future<void> setTerminalFontSize(double value) async =>
-      (await SharedPreferences.getInstance()).setDouble(
+      (await _prefs()).setDouble(
         _fontSizeKey,
         clampTerminalFontSize(value),
       );
 
   Future<int> getTerminalScrollback() async => sanitizeScrollback(
-    (await SharedPreferences.getInstance()).getInt(_scrollbackKey),
+    (await _prefs()).getInt(_scrollbackKey),
   );
 
   Future<void> setTerminalScrollback(int value) async =>
-      (await SharedPreferences.getInstance()).setInt(
+      (await _prefs()).setInt(
         _scrollbackKey,
         sanitizeScrollback(value),
       );
@@ -292,18 +347,18 @@ class AppSettingsRepository {
   static const _reduceTransparencyKey = 'reduce_transparency';
 
   Future<AccentChoice> getAccent() async => AccentChoice.fromName(
-    (await SharedPreferences.getInstance()).getString(_accentKey),
+    (await _prefs()).getString(_accentKey),
   );
 
   Future<void> setAccent(AccentChoice value) async =>
-      (await SharedPreferences.getInstance()).setString(_accentKey, value.name);
+      (await _prefs()).setString(_accentKey, value.name);
 
   Future<bool> getReduceTransparency() async =>
-      (await SharedPreferences.getInstance()).getBool(_reduceTransparencyKey) ??
+      (await _prefs()).getBool(_reduceTransparencyKey) ??
       false;
 
   Future<void> setReduceTransparency(bool value) async =>
-      (await SharedPreferences.getInstance()).setBool(
+      (await _prefs()).setBool(
         _reduceTransparencyKey,
         value,
       );
@@ -311,14 +366,14 @@ class AppSettingsRepository {
   static const _displayScaleKey = 'display_scale';
 
   Future<double> getDisplayScale() async {
-    final v = (await SharedPreferences.getInstance()).getDouble(
+    final v = (await _prefs()).getDouble(
       _displayScaleKey,
     );
     return v == null ? 1.0 : clampDisplayScale(v);
   }
 
   Future<void> setDisplayScale(double value) async =>
-      (await SharedPreferences.getInstance()).setDouble(
+      (await _prefs()).setDouble(
         _displayScaleKey,
         clampDisplayScale(value),
       );
