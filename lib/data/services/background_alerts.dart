@@ -164,6 +164,10 @@ class AlertNotifications {
 }
 
 class BackgroundAlertRunner {
+  /// WorkManager can kill a task that runs for too long, which would also
+  /// lose the notification bookkeeping, so one pass stops early.
+  static const _deadline = Duration(minutes: 8);
+
   /// One pass over every saved server. [readNode] and [notify] can be
   /// replaced in tests.
   Future<void> run({
@@ -193,12 +197,21 @@ class BackgroundAlertRunner {
     final mutedUntil = await settings.getAlertMutedUntil();
 
     final servers = await ServerRepository.instance.getServers();
+    final started = (clock ?? DateTime.now)();
+    bool outOfTime() =>
+        (clock ?? DateTime.now)().difference(started) >= _deadline;
     for (final server in servers) {
+      if (outOfTime()) {
+        break;
+      }
       final client = server.createClient();
       try {
         await client.login();
         final nodes = await client.getNodes();
         for (final node in nodes.where((n) => n.status == 'online')) {
+          if (outOfTime()) {
+            break;
+          }
           NodeHardware? hardware;
           try {
             hardware = readNode != null
@@ -248,6 +261,7 @@ class BackgroundAlertRunner {
       } finally {
         client.close();
       }
+      await settings.setLastNotified(lastNotified);
     }
     await settings.setLastNotified(lastNotified);
   }
