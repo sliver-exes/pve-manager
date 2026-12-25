@@ -120,14 +120,15 @@ BoxDecoration glassCardHighlight(
 /// A [GlassCard] look around a sliver, so a long list inside it builds its
 /// rows lazily. Rows touching the card edge round their own corners.
 class SliverGlassCard extends StatelessWidget {
-  const SliverGlassCard({required this.sliver, super.key});
+  const SliverGlassCard({required this.sliver, this.color, super.key});
 
   final Widget sliver;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedSliver(
-      decoration: glassCardDecoration(context),
+      decoration: glassCardDecoration(context, color: color),
       sliver: DecoratedSliver(
         decoration: glassCardHighlight(context),
         position: DecorationPosition.foreground,

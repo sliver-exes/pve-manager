@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,16 @@ PveServerConfig _server({
     authMode: authMode,
     certSha256: certSha256,
   );
+}
+
+class _FakeCertificate implements X509Certificate {
+  _FakeCertificate(this.der);
+
+  @override
+  final Uint8List der;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -134,6 +145,35 @@ void main() {
         ).sendsPasswordOverHttp,
         isFalse,
       );
+    });
+  });
+
+  group('ProxmoxClient.acceptCertificate', () {
+    final cert = _FakeCertificate(Uint8List.fromList(utf8.encode('abc')));
+    final fingerprint = certificateFingerprint(cert.der);
+
+    test('offers to trust an unpinned certificate when errors are ignored', () {
+      final client = _server().createClient();
+      addTearDown(client.close);
+      expect(client.acceptCertificate(cert), isFalse);
+      expect(client.rejectedFingerprint, fingerprint);
+    });
+
+    test('never offers to trust one when errors are not ignored', () {
+      final client = _server()
+          .copyWith(ignoreCertificateErrors: false)
+          .createClient();
+      addTearDown(client.close);
+      expect(client.acceptCertificate(cert), isFalse);
+      expect(client.rejectedFingerprint, isNull);
+    });
+
+    test('pins the next certificate of a pre-pinning server', () {
+      final client = _server(certSha256: adoptNextCertificate).createClient();
+      addTearDown(client.close);
+      expect(client.acceptCertificate(cert), isTrue);
+      expect(client.adoptedFingerprint, fingerprint);
+      expect(client.certificatePin, fingerprint);
     });
   });
 }

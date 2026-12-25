@@ -382,6 +382,7 @@ class _GuestPanelState extends State<GuestPanel> {
     const inner = Radius.circular(AppRadius.card - 1);
     final last = guests.length - 1;
     return SliverGlassCard(
+      color: Theme.of(context).colorScheme.surface,
       sliver: SliverList.separated(
         itemCount: guests.length,
         separatorBuilder: (_, _) => const Divider(height: 1),

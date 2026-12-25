@@ -1861,7 +1861,11 @@ class ProxmoxClient {
         adoptedFingerprint = fingerprint;
         return true;
       case CertificateVerdict.reject:
-        rejectedFingerprint = fingerprint;
+        // Only a server that allows self-signed certificates can be asked
+        // to trust one; otherwise a dialog could never fix the connection.
+        if (ignoreCertificateErrors) {
+          rejectedFingerprint = fingerprint;
+        }
         return false;
     }
   }
