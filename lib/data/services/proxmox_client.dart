@@ -1029,6 +1029,8 @@ class ProxmoxClient {
     return '/nodes/${guest.node}/${guest.type}/${guest.vmid}';
   }
 
+  static const terminalPingInterval = Duration(seconds: 15);
+
   Future<ProxmoxTerminalConnection> connectTerminalWebSocket({
     required String apiPath,
     required NodeTerminalSession session,
@@ -1041,6 +1043,10 @@ class ProxmoxClient {
         headers: _authenticatedSocketHeaders,
         customClient: client,
       ).timeout(_requestTimeout);
+      // dart:io pings every interval and drops the socket when nothing at all
+      // (pong or data) arrives for another interval, so a dead link ends the
+      // stream within about 30 s and the screen can offer Reconnect.
+      socket.pingInterval = terminalPingInterval;
 
       return ProxmoxTerminalConnection(socket, client);
     } on Object {
