@@ -1023,7 +1023,8 @@ class _SavingOverlay extends StatelessWidget {
 }
 
 /// One hairline row of the configuration list: icon, label, value, and a lock
-/// or disk menu on the right. Editable rows show a chevron and the row highlight on press; read-only rows are dimmed and ignore taps.
+/// or disk menu on the right. Editable rows show a chevron and the row
+/// highlight on press; read-only rows are dimmed and ignore taps.
 class _ConfigRow extends StatelessWidget {
   const _ConfigRow({
     required this.icon,

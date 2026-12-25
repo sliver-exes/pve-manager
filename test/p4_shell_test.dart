@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pve_manager/core/security/app_lock_controller.dart';
+import 'package:pve_manager/data/models/proxmox_auth_mode.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/home/widgets/server_form_dialog.dart';
 import 'package:pve_manager/view/lock/app_lock_gate.dart';
@@ -97,7 +98,7 @@ void main() {
   ) async {
     await tester.pumpWidget(_app(const Scaffold(body: ServerFormDialog())));
     await tester.pumpAndSettle();
-    expect(find.byType(SegmentedButton<dynamic>), findsNothing);
+    expect(find.byType(SegmentedButton<ProxmoxAuthMode>), findsOneWidget);
     expect(find.byType(ChoiceChip), findsNothing);
   });
 }
