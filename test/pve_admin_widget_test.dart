@@ -11,6 +11,7 @@ import 'package:pve_manager/data/services/proxmox_client.dart';
 import 'package:pve_manager/l10n/generated/app_localizations.dart';
 import 'package:pve_manager/view/dashboard/widgets/guest_panel.dart';
 import 'package:pve_manager/view/guest/guest_admin_actions.dart';
+import 'package:pve_manager/view/guest/guest_config_screen.dart';
 import 'package:pve_manager/view/guest/guest_snapshots_screen.dart';
 import 'package:pve_manager/view/node/task_log_screen.dart';
 
@@ -484,6 +485,47 @@ void main() {
           .onPressed,
       isNotNull,
     );
+  });
+
+  group('memory dialog balloon value', () {
+    String? balloon({
+      Map<String, String> original = const {'memory': '4096'},
+      String memory = '4096',
+      String minimum = '4096',
+      bool ballooning = true,
+      bool edited = false,
+    }) => memoryBalloonValue(
+      original: original,
+      memory: memory,
+      minimumMemory: minimum,
+      ballooning: ballooning,
+      edited: edited,
+    );
+
+    test('no balloon key and an untouched minimum sends nothing', () {
+      expect(balloon(), isNull);
+      expect(balloon(memory: '2048'), isNull);
+    });
+
+    test('an existing minimum is capped when memory is lowered', () {
+      expect(
+        balloon(
+          original: const {'memory': '4096', 'balloon': '3072'},
+          memory: '2048',
+          minimum: '3072',
+        ),
+        '2048',
+      );
+    });
+
+    test('an edited minimum is sent, capped at the memory size', () {
+      expect(balloon(minimum: '1024', edited: true), '1024');
+      expect(balloon(memory: '2048', minimum: '3000', edited: true), '2048');
+    });
+
+    test('turning the device off sends 0', () {
+      expect(balloon(ballooning: false, edited: true), '0');
+    });
   });
 
   testWidgets('eject asks for confirmation', (tester) async {

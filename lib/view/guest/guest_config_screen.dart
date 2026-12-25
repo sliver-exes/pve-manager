@@ -2011,6 +2011,8 @@ class _MemoryConfigDialogState extends State<_MemoryConfigDialog> {
   late final TextEditingController _memoryController;
   late final TextEditingController _minimumMemoryController;
   late final TextEditingController _sharesController;
+  late final String _initialMinimumMemory;
+  late final bool _initialBallooning;
   late bool _ballooningEnabled;
   late bool _ksmEnabled;
   late final bool _sharesEditable;
@@ -2023,11 +2025,15 @@ class _MemoryConfigDialogState extends State<_MemoryConfigDialog> {
     final memory = values['memory'] ?? '';
     final balloon = values['balloon'];
     _memoryController = TextEditingController(text: memory);
+    _initialMinimumMemory = balloon == null || balloon == '0'
+        ? memory
+        : balloon;
     _minimumMemoryController = TextEditingController(
-      text: balloon == null || balloon == '0' ? memory : balloon,
+      text: _initialMinimumMemory,
     );
     _sharesController = TextEditingController(text: values['shares']);
-    _ballooningEnabled = balloon != '0';
+    _initialBallooning = balloon != '0';
+    _ballooningEnabled = _initialBallooning;
     _ksmEnabled = values['allow-ksm'] != '0';
     _sharesEditable = widget.config.isEditable('shares');
     _ksmEditable = widget.config.isEditable('allow-ksm');
@@ -2136,7 +2142,18 @@ class _MemoryConfigDialogState extends State<_MemoryConfigDialog> {
     }
 
     setIfChanged('memory', memory);
-    setIfChanged('balloon', _ballooningEnabled ? minimumMemory : '0');
+    final balloon = memoryBalloonValue(
+      original: original,
+      memory: memory,
+      minimumMemory: minimumMemory,
+      ballooning: _ballooningEnabled,
+      edited:
+          _ballooningEnabled != _initialBallooning ||
+          minimumMemory != _initialMinimumMemory.trim(),
+    );
+    if (balloon != null) {
+      setIfChanged('balloon', balloon);
+    }
 
     if (_sharesEditable) {
       if (shares.isEmpty) {
@@ -2156,6 +2173,32 @@ class _MemoryConfigDialogState extends State<_MemoryConfigDialog> {
 
     Navigator.of(context).pop(values);
   }
+}
+
+/// The `balloon` value the memory dialog should send, or null to leave the
+/// setting alone. A missing key means "same as memory", so it is only written
+/// when the user changed it, and never above the memory size.
+@visibleForTesting
+String? memoryBalloonValue({
+  required Map<String, String> original,
+  required String memory,
+  required String minimumMemory,
+  required bool ballooning,
+  required bool edited,
+}) {
+  if (!ballooning) {
+    return '0';
+  }
+  final balloon = edited ? minimumMemory : original['balloon'];
+  if (balloon == null) {
+    return null;
+  }
+  final minimum = int.tryParse(balloon);
+  final limit = int.tryParse(memory);
+  if (minimum != null && limit != null && minimum > limit) {
+    return memory;
+  }
+  return balloon;
 }
 
 class _NumberField extends StatelessWidget {
