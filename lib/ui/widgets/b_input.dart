@@ -65,7 +65,9 @@ class BInput extends StatelessWidget {
         labelText: label,
         errorText: errorText,
         prefixIcon: prefixIcon == null ? null : Icon(prefixIcon, size: 18),
-        suffix: suffix,
+        // suffixIcon, not suffix: a plain suffix is hidden until the label
+        // floats, so a trailing action would vanish on an empty field.
+        suffixIcon: suffix,
       ),
     );
   }
