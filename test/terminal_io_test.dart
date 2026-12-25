@@ -319,4 +319,19 @@ void main() {
       expect(frames.last, terminalInputFrame('\x1b'));
     });
   });
+
+  group('paste and mode reset', () {
+    test('sanitizePaste removes ESC and C1 characters', () {
+      expect(sanitizePaste('a\x1b[201~rm -rf /\n'), 'a[201~rm -rf /\n');
+      expect(sanitizePaste('x\u0090y\u009bz'), 'xyz');
+      expect(sanitizePaste('plain text'), 'plain text');
+    });
+
+    test('terminalModeReset leaves alt screen, mouse and paste modes', () {
+      for (final mode in ['1049', '1000', '1002', '1003', '1006', '1', '2004']) {
+        expect(terminalModeReset, contains('\x1b[?${mode}l'));
+      }
+      expect(terminalModeReset, contains('\x1b[?25h'));
+    });
+  });
 }

@@ -107,7 +107,7 @@ class XtermSurface implements TerminalSurface {
   }
 
   @override
-  void paste(String text) => _terminal.paste(text);
+  void paste(String text) => _terminal.paste(sanitizePaste(text));
 
   @override
   String? get selectedText {
